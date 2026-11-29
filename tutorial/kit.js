@@ -60,8 +60,8 @@ const ARM_NAMES = {
 };
 const JOINT_NAMES = { 1: 'shoulder pan', 2: 'shoulder lift', 3: 'elbow', 4: 'wrist flex', 5: 'wrist roll', 6: 'gripper', 7: 'turning the head', 8: 'tilting the head', 9: 'left wheel', 10: 'right wheel' };
 const FIXED = {
-  'T.baseL': ['Arm base, left half', 'Printed. Carries the left turntable.'],
-  'T.baseR': ['Arm base, right half', 'Printed. Carries the right turntable.'],
+  'T.baseL': ['Arm base (left half)', 'Printed. Carries the left turntable.'],
+  'T.baseR': ['Arm base (right half)', 'Printed. Carries the right turntable.'],
   'T.center': ['Centre shell', 'Printed. Bridges the two halves; the neck stands on it and cables run through it.'],
   'T.tableL': ['Arm turntable', 'Printed. Lets you choose which way the left arm faces.'],
   'T.tableR': ['Arm turntable', 'Printed. Lets you choose which way the right arm faces.'],
@@ -99,15 +99,15 @@ export function describe(id) {
     const side = m[1] === 'L' ? 'left' : 'right';
     const n = m[1] === 'L' ? 9 : 10;
     const map = {
-      mount: ['Wheel mount, ' + side, 'Printed. Cradles the corner of the cart frame and holds the wheel motor.'],
+      mount: [`${side === 'left' ? 'Left' : 'Right'} wheel mount`, 'Printed. Cradles the corner of the cart frame and holds the wheel motor.'],
       clip: ['Tube clip', 'Printed. Closes over the cart tube; two screws.'],
       hub: ['Wheel hub', 'Printed. Bolts to the motor horn; its boss runs in the bearing.'],
       cap: ['Wheel cap', 'Printed. Clamps the wheel against the hub with five long screws.'],
-      wheel: ['Walker wheel, 5 in', '127 mm wheel with a grey tyre. Sold as a replacement wheel for walking frames.'],
+      wheel: ['Walker wheel (5 in)', '127 mm wheel with a grey tyre. Sold as a replacement wheel for walking frames.'],
       bearing: ['Bearing 30×37×4', 'Thin bearing that takes the load off the motor shaft.'],
     };
     if (map[m[2]]) return { name: map[m[2]][0], note: map[m[2]][1] };
-    if (/^s\d+$/.test(m[2])) return { name: `Drive motor, ${side} · ID ${n}`, note: `STS3215 12 V motor. On the right arm's control board.` };
+    if (/^s\d+$/.test(m[2])) return { name: `${side === 'left' ? 'Left' : 'Right'} drive motor · ID ${n}`, note: `STS3215 12 V motor. On the right arm's control board.` };
     if (/\.hd$/.test(m[2])) return { name: `Drive horn · motor W${n}`, note: '' };
   }
   m = /^([LR])\.(\w+)$/.exec(id);

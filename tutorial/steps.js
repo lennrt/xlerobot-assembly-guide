@@ -192,8 +192,12 @@ function compactArm(s) {
   };
   for (const [g, list] of groups) {
     const actions = list.flatMap((st) => st.actions.map((a) => ({ ...a, dur: (a.dur ?? ({ place: 1.7, seat: 1.2, screws: 1.5, cable: 1.6, joint: 1.1, bench: 1.4 })[a.do] ?? 1) * speed })));
+    // hardware a step lists by hand (nuts, screws without an animated anchor) carries over too
+    const extra = new Map();
+    for (const st of list) for (const [k, n] of st.hardware || []) extra.set(k, (extra.get(k) || 0) + n);
     out.push({ id: `${s}.${g.replace(/\W+/g, '').toLowerCase()}`, title: `Right arm · ${g.toLowerCase()}`, view: list[list.length - 1].view,
       text: `${blurb[g]} Same steps and screws as the left arm.`, source: 'so101', actions, focus: g === 'Camera and board' ? [`${s}.*`] : undefined,
+      hardware: extra.size ? [...extra] : undefined,
       tips: g === 'Joint 1' ? ['The two arms are identical. Only the labels differ: this arm uses motors R1 to R6.'] : undefined });
   }
   return out;

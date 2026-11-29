@@ -6,7 +6,7 @@ This is the text of the interactive guide, step by step. It is generated from `t
 
 67 steps in 10 chapters. 9 steps are marked **Check this step**: they are not in a written manual yet, so compare them with the official assembly video.
 
-Screws used by the whole build: 124 × M3 × 6, 80 × M2 × 6, 18 × M3 × 8, 6 × M3 nut, 12 × M3 × 12, 10 × M3 × 35.
+Screws used by the whole build: 124 × M3 × 6, 84 × M2 × 6, 20 × M3 × 8, 8 × M3 nut, 12 × M3 × 12, 10 × M3 × 35.
 
 ## Chapters
 
@@ -444,7 +444,7 @@ Gather for this chapter:
 - Motors: R1, R2, R3, R4, R5, R6
 - Horns: 11, from the motor boxes
 - Parts: Arm base, Base motor holder, Shoulder, Shoulder motor holder, Upper arm, Forearm, Wrist motor holder, Wrist, Gripper body, Moving jaw, Wrist camera mount, Wrist camera, Controller mounting plate, Control board · right arm
-- Screws: 50 × M3 × 6, 28 × M2 × 6
+- Screws: 50 × M3 × 6, 32 × M2 × 6, 2 × M3 × 8, 2 × M3 nut
 - Cables: 6 × motor cable (3-pin)
 - Tools: 2.5 mm hex key, Phillips PH0/PH1
 
@@ -523,7 +523,7 @@ Gripper body, motor 6 with both horns, moving jaw. Same steps and screws as the 
 
 Wrist camera, control board, the six-motor cable chain, then a range check. Same steps and screws as the left arm.
 
-- **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
+- **Screws:** 8 × M2 × 6 (Phillips PH0/PH1), 2 × M3 × 8 (2.5 mm hex key), 2 × M3 nut
 - **Source:** From the LeRobot SO-101 assembly guide.
 
 ## 5. Head
@@ -601,7 +601,7 @@ The platform that carries both arms and the neck.
 Gather for this chapter:
 
 - Built earlier: The head, the left arm, the right arm
-- Parts: Arm base, left half, Arm base, right half, Centre shell, Neck, 2 × Arm turntable
+- Parts: Arm base (left half), Arm base (right half), Centre shell, Neck, 2 × Arm turntable
 - Screws: 16 × M3 × 8, 12 × M3 × 12, 4 × M3 nut
 - Tools: 2.5 mm hex key
 
@@ -701,7 +701,7 @@ Gather for this chapter:
 
 - Motors: W9, W10
 - Horns: 2, from the motor boxes
-- Parts: Wheel mount, left, 2 × Bearing 30×37×4, 2 × Wheel hub, 2 × Walker wheel, 5 in, 2 × Wheel cap, Wheel mount, right
+- Parts: Left wheel mount, 2 × Bearing 30×37×4, 2 × Wheel hub, 2 × Walker wheel (5 in), 2 × Wheel cap, Right wheel mount
 - Screws: 8 × M2 × 6, 10 × M3 × 6, 10 × M3 × 35
 - Tools: Phillips PH0/PH1, 2.5 mm hex key
 
