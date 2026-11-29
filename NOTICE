@@ -1,0 +1,25 @@
+XLeRobot assembly guide — third-party notices
+
+The mesh pack in assets/ (meshes.bin, meshes.json) and the kinematic data in assets/cad.json
+are derived works of the following open-hardware projects, both licensed under the Apache
+License, Version 2.0. Copies of the licences are in licenses/.
+
+1. XLeRobot — https://github.com/Vector-Wangel/XLeRobot
+   Commit de51ed34cfe29ba1ca6d910a8e656fff6fd949ae
+   Files used: hardware/step/XLeRobot_040/XLeRobot040_armbase.step,
+   hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step,
+   hardware/step/RGBD_Gimbal/Assembly_RGBD_Gimbal.step (servo positions only).
+   Changes: individual solids tessellated to triangle meshes, converted from millimetres to
+   metres, quantised; parts the STEP files store loose are re-seated in src/engine/robot.js.
+
+2. SO-ARM100 (SO-101) — https://github.com/TheRobotStudio/SO-ARM100
+   Commit 141aea7bcac2744d92998e30268c413202a56f96
+   Files used: Simulation/SO101/assets/*.stl, Simulation/SO101/so101_new_calib_camera.urdf.
+   Changes: meshes decimated and quantised; the servo mesh cut into body and horn; link,
+   joint and visual transforms copied from the URDF into assets/cad.json.
+
+The exact source file and commit for every mesh are recorded per mesh in assets/meshes.json.
+
+three.js r170 (vendor/three/) — Copyright 2010-2024 three.js authors, MIT licence
+(licenses/three-LICENSE.txt). The addons under vendor/three/addons/ are unmodified except
+that their import of 'three' is rewritten to a relative path.
