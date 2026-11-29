@@ -333,7 +333,11 @@ export class Rig {
     const rig = this;
     const prep = function (renderer) {
       const frame = renderer.info.render.frame;
-      if (rig._ghostFrame !== frame) { rig._ghostFrame = frame; renderer.clearDepth(); }
+      if (rig._ghostFrame !== frame) {
+        rig._ghostFrame = frame;
+        renderer.state.buffers.depth.setMask(true); // the clear is skipped if the last object drawn did not write depth
+        renderer.clearDepth();
+      }
     };
     const dress = (o) => { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
     let g;
