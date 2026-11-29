@@ -147,15 +147,16 @@ Every step names where it comes from. Of the 76 with-cart steps: 33 follow the S
 
 Checked on 2026-11-29 UTC, in headless Chromium with software rendering:
 
-- `node tools/check.mjs` reports no problems for either build option, and `node tools/export_steps.mjs --check` confirms the text listings in `docs/` match the steps. To see that it catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one.
-- All 76 with-cart steps and all 67 kit-only steps render with no console errors, both part-way through the step and at its end.
-- An interaction test passes: autoplay and step-by-step stop, next/previous by button and keyboard, the exploded-view slider, the chapter drawer, switching build option while keeping the step, the scrubber, tapping a part, a deep link (`#cart-c-wheelL`), the `?tweak=1` editor applying an edited step, the viewpoint buttons, the blue copies and their switch, the chapter lists, the offer to continue on a second visit, and a phone-width layout that does not scroll sideways.
+- `node tools/check.mjs` reports no problems for either build option, and `node tools/export_steps.mjs --check` confirms the listings and manuals in `docs/` match the steps. To see that the check catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one. It also reported the cables that an earlier version left on the table when the overview ended.
+- All 76 with-cart steps and all 67 kit-only steps render with no console errors, both part-way through the step and at its end. Contact sheets of every with-cart step, at both moments, were looked at after the camera framing changed.
+- Interaction tests pass: autoplay and step-by-step stop, next/previous by button and keyboard, the exploded-view slider, the chapter drawer, switching build option while keeping the step, the scrubber, tapping a part, a deep link (`#cart-c-wheelL`), the `?tweak=1` editor applying an edited step, the viewpoint buttons, the blue copies and their switch, the chapter lists, the offer to continue on a second visit, and a phone-width layout that does not scroll sideways.
+- Graphics levels: with Auto, slow frames during playback stepped the picture down and the View drawer said so; Sharp and Fast set full detail and the light picture; `?gfx=sharp` overrides the stored choice.
 - Presentation mode hides the controls, and seeking away and back gives the same camera position.
-- The recorder rendered the overview chapter (26 s, 624 frames) and the head chapter (37 s, 899 frames) at 1280×720 and 24 fps as `.mp4`, and short clips as `.webm`, `.gif` and `.webp`, plus an upright dark clip. Frames from both chapters were looked at. The whole build has not been rendered in one piece.
-- The hosted-page build, laid out the way such a host serves it, loads and compiles with no errors.
-- The base64 mesh fallback used by the hosted-page build loads all 33 meshes when `meshes.bin` is absent.
+- All 143 step pictures were rendered and looked at as contact sheets; both manuals were printed to PDF (32 and 28 A4 pages) and a sample of pages was looked at.
+- The recorder rendered chapters at 1280×720 as `.mp4` with chapter markers, wrote the subtitle and chapter files for the whole with-cart build, and wrote short clips as `.webm`, `.gif` and `.webp`, a caption-free clip, and an upright dark clip.
+- The hosted-page build, laid out the way such a host serves it, loads and compiles with no errors, and the base64 mesh fallback loads all 33 meshes when `meshes.bin` is absent.
 
-Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available), the recorder with a GPU or in a visible window (`--headed`), and whether a hosted copy runs inside a host's own page frame.
+Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available, so the automatic graphics step-down has only been seen under software rendering), the recorder with a GPU or in a visible window (`--headed`), how the manuals print from browsers other than Chromium, and whether a hosted copy runs inside a host's own page frame.
 
 ## Found a wrong step?
 
