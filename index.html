@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- page:begin -->
+<title>XLeRobot Assembly</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="src/app.css" data-inline>
+<!-- page:head-end -->
+</head>
+<body>
+<!-- page:body -->
+<div id="app" data-ready="0">
+  <header class="bar" id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <strong>XLeRobot 0.4.0</strong>
+        <span>unofficial assembly guide</span>
+      </div>
+    </div>
+    <div class="variant" role="radiogroup" aria-label="Build option">
+      <button type="button" role="radio" id="variant-kit" data-variant="kit" aria-checked="false">Kit only</button>
+      <button type="button" role="radio" id="variant-cart" data-variant="cart" aria-checked="true">With IKEA cart</button>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="ghost" id="btn-toc" aria-expanded="false" aria-controls="toc"><span class="ico ico-list" aria-hidden="true"></span><span class="lbl">Chapters</span></button>
+      <button type="button" class="ghost" id="btn-settings" aria-expanded="false" aria-controls="settings"><span class="ico ico-sliders" aria-hidden="true"></span><span class="lbl">View</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="stage" aria-label="3D view">
+      <div id="labels" aria-hidden="true"></div>
+      <svg id="leaders" aria-hidden="true"></svg>
+      <div id="stage-hud">
+        <div class="hud-chip" id="hud-step"></div>
+        <button type="button" class="hud-btn" id="btn-reframe" title="Re-centre the view on this step"><span class="ico ico-target" aria-hidden="true"></span><span class="sr">Re-centre view</span></button>
+      </div>
+      <div id="pick" hidden></div>
+      <div id="hint">Drag to orbit · pinch or scroll to zoom · tap a part to identify it</div>
+      <div id="loading">
+        <div class="load-card">
+          <div class="load-title">Loading parts</div>
+          <div class="load-bar"><i id="load-fill"></i></div>
+          <div class="load-note" id="load-note">Reading part list</div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="panel" aria-live="polite">
+      <div class="panel-inner">
+        <div class="kicker" id="p-kicker"></div>
+        <h1 id="p-title"></h1>
+        <div class="optional" id="p-optional" hidden></div>
+        <div class="body" id="p-text"></div>
+        <div id="p-widget"></div>
+        <div id="p-table"></div>
+        <ul class="hardware" id="p-hardware"></ul>
+        <ul class="notes warn" id="p-warn"></ul>
+        <ul class="notes tip" id="p-tips"></ul>
+        <div class="parts" id="p-parts"></div>
+        <div class="source" id="p-source"></div>
+        <div id="p-tweak" hidden></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="bar" id="transport">
+    <div class="tp-buttons">
+      <button type="button" class="tp" id="btn-prev" title="Previous step (left arrow)"><span class="ico ico-prev" aria-hidden="true"></span><span class="sr">Previous step</span></button>
+      <button type="button" class="tp primary" id="btn-play" title="Play or pause (space)"><span class="ico ico-play" aria-hidden="true"></span><span class="sr" id="play-label">Play</span></button>
+      <button type="button" class="tp" id="btn-next" title="Next step (right arrow)"><span class="ico ico-next" aria-hidden="true"></span><span class="sr">Next step</span></button>
+    </div>
+    <div class="scrub">
+      <div class="scrub-track" id="scrub-track">
+        <div class="scrub-chapters" id="scrub-chapters"></div>
+        <div class="scrub-fill" id="scrub-fill"></div>
+        <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Position in the build">
+      </div>
+      <div class="scrub-meta"><span id="tp-chapter"></span><span id="tp-count"></span></div>
+    </div>
+    <div class="tp-opts">
+      <label class="chk" title="Stop at the end of every step"><input type="checkbox" id="opt-stepwise" checked><span>Step by step</span></label>
+      <label class="sel"><span class="sr">Speed</span>
+        <select id="opt-speed" aria-label="Playback speed">
+          <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2.5">2.5×</option>
+        </select>
+      </label>
+    </div>
+  </footer>
+
+  <nav id="toc" class="drawer" hidden aria-label="Chapters">
+    <div class="drawer-head"><strong>Chapters</strong><button type="button" class="ghost" id="toc-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
+    <div class="drawer-body" id="toc-body"></div>
+  </nav>
+
+  <div id="settings" class="drawer right" hidden aria-label="View options">
+    <div class="drawer-head"><strong>View</strong><button type="button" class="ghost" id="settings-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
+    <div class="drawer-body">
+      <fieldset><legend>Printed parts</legend><div class="swatches" id="set-filament"></div><p class="fine">Kits come in different colours. Pick the one that matches yours.</p></fieldset>
+      <fieldset id="set-cart-wrap"><legend>Cart colour</legend><div class="swatches" id="set-cart"></div></fieldset>
+      <fieldset><legend>Camera</legend>
+        <label class="chk"><input type="checkbox" id="opt-follow" checked><span>Frame each step automatically</span></label>
+        <label class="chk"><input type="checkbox" id="opt-labels" checked><span>Part labels in the 3D view</span></label>
+      </fieldset>
+      <fieldset><legend>About this guide</legend>
+        <p class="fine" id="about-text"></p>
+      </fieldset>
+    </div>
+  </div>
+  <div id="scrim" hidden></div>
+</div>
+<script type="module" src="src/main.js"></script>
+<!-- page:end -->
+</body>
+</html>

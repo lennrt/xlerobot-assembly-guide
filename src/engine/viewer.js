@@ -1,0 +1,255 @@
+// Renderer, camera, lights, ground mat and the render loop. Knows nothing about the robot.
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { OrbitControls } from '../../vendor/three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
+
+export const VIEWS = {
+  front: [0.0, 0.42, 1],
+  frontRight: [0.62, 0.48, 0.62],
+  frontLeft: [-0.62, 0.48, 0.62],
+  right: [1, 0.34, 0.08],
+  left: [-1, 0.34, 0.08],
+  rear: [0.05, 0.42, -1],
+  rearRight: [0.62, 0.48, -0.62],
+  rearLeft: [-0.62, 0.48, -0.62],
+  top: [0.0, 1, 0.36],
+  high: [0.35, 0.95, 0.55],
+  low: [0.6, 0.16, 0.7],
+  under: [0.55, -0.5, 0.67],
+};
+
+export class Viewer {
+  constructor(container, { reducedMotion = false } = {}) {
+    this.container = container;
+    this.reducedMotion = reducedMotion;
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', '3D assembly view');
+    container.prepend(canvas);
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    } catch (e) {
+      throw new Error('WebGL is not available in this browser, so the 3D view cannot start.');
+    }
+    this.renderer = renderer;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
+    this.camera.position.set(1.2, 0.9, 1.6);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.09;
+    this.controls.minDistance = 0.06;
+    this.controls.maxDistance = 7;
+    this.controls.maxPolarAngle = Math.PI * 0.93;
+    this.controls.zoomSpeed = 0.9;
+    this.controls.target.set(0, 0.2, 0);
+    this.userMoved = false;
+    this.controls.addEventListener('start', () => { this.userMoved = true; this._camAnim = null; this.onUserCamera?.(); });
+    this.controls.addEventListener('change', () => { this.dirty = true; });
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.55;
+    pmrem.dispose();
+
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.55);
+    this.scene.add(this.hemi);
+    this.key = new THREE.DirectionalLight(0xfff4e6, 2.3);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.bias = -0.0002;
+    this.key.shadow.normalBias = 0.012;
+    this.key.shadow.radius = 3;
+    this.scene.add(this.key, this.key.target);
+    this.fill = new THREE.DirectionalLight(0xdfe9ff, 0.5);
+    this.scene.add(this.fill, this.fill.target);
+
+    // ground: a large matte floor and, on top of it, the cutting mat with a centimetre grid
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.95, metalness: 0 }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.position.y = -0.0012;
+    this.floor.receiveShadow = true;
+    this.scene.add(this.floor);
+    this.mat = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }));
+    this.mat.rotation.x = -Math.PI / 2;
+    this.mat.receiveShadow = true;
+    this.scene.add(this.mat);
+    this.scene.fog = new THREE.Fog(0xdfe3e8, 6, 13);
+
+    this.dirty = true;
+    this.frameCallbacks = [];
+    this._camAnim = null;
+    this._last = performance.now();
+    this._resize = this._resize.bind(this);
+    this.ro = new ResizeObserver(this._resize);
+    this.ro.observe(container);
+    this._resize();
+    this._loop = this._loop.bind(this);
+    requestAnimationFrame(this._loop);
+  }
+
+  setMatBounds(box, margin = 0.12) {
+    const w = box.max.x - box.min.x + margin * 2;
+    const d = box.max.z - box.min.z + margin * 2;
+    this.mat.scale.set(w, d, 1);
+    this.mat.position.set((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
+    this.matSize = [w, d];
+    this._paintMat();
+    this.dirty = true;
+  }
+
+  setTheme({ bg, floor, mat, grid, gridBold, dark }) {
+    this.theme = { bg, floor, mat, grid, gridBold, dark };
+    this.scene.background = new THREE.Color(bg);
+    this.scene.fog.color.set(bg);
+    this.floor.material.color.set(floor);
+    this.hemi.intensity = dark ? 0.38 : 0.55;
+    this.scene.environmentIntensity = dark ? 0.42 : 0.55;
+    this.key.intensity = dark ? 2.0 : 2.3;
+    this._paintMat();
+    this.dirty = true;
+  }
+
+  _paintMat() {
+    if (!this.theme || !this.matSize) return;
+    const [w, d] = this.matSize;
+    // one tile = 10 cm with 1 cm minor lines
+    const px = 256;
+    const c = document.createElement('canvas');
+    c.width = c.height = px;
+    const g = c.getContext('2d');
+    g.fillStyle = this.theme.mat;
+    g.fillRect(0, 0, px, px);
+    g.strokeStyle = this.theme.grid;
+    g.lineWidth = 1;
+    for (let i = 1; i < 10; i++) {
+      const p = Math.round((i / 10) * px) + 0.5;
+      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, px); g.moveTo(0, p); g.lineTo(px, p); g.stroke();
+    }
+    g.strokeStyle = this.theme.gridBold;
+    g.lineWidth = 2.5;
+    g.strokeRect(0, 0, px, px);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(w / 0.1, d / 0.1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    this.mat.material.map?.dispose();
+    this.mat.material.map = tex;
+    this.mat.material.needsUpdate = true;
+  }
+
+  _resize() {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.size = [w, h];
+    this.dirty = true;
+    this.onResize?.(w, h);
+  }
+
+  // Camera pose that frames a world-space box from a direction.
+  poseFor(box, dir = VIEWS.frontRight, { pad = 1.22, minRadius = 0.05, offset } = {}) {
+    const centre = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(minRadius, box.getSize(new THREE.Vector3()).length() / 2);
+    const d = new THREE.Vector3(...(Array.isArray(dir) ? dir : VIEWS[dir] || VIEWS.frontRight)).normalize();
+    const vFov = (this.camera.fov * Math.PI) / 180;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * this.camera.aspect);
+    const fov = Math.min(vFov, hFov);
+    const dist = (radius * pad) / Math.sin(fov / 2);
+    const target = centre.clone();
+    if (offset) target.add(new THREE.Vector3(...offset));
+    return { target, position: target.clone().addScaledVector(d, dist) };
+  }
+
+  setPose(pose) {
+    this.camera.position.copy(pose.position);
+    this.controls.target.copy(pose.target);
+    this.camera.lookAt(pose.target);
+    this._fitClip();
+    this.dirty = true;
+  }
+
+  // Ease toward a pose in real time (used when the viewer, not the timeline, drives the camera).
+  flyTo(pose, seconds = 0.9) {
+    if (this.reducedMotion || seconds <= 0) { this.setPose(pose); return; }
+    this._camAnim = { from: { position: this.camera.position.clone(), target: this.controls.target.clone() }, to: pose, t: 0, seconds };
+  }
+
+  _fitClip() {
+    const d = this.camera.position.distanceTo(this.controls.target);
+    this.camera.near = Math.max(0.004, d * 0.02);
+    this.camera.far = Math.max(20, d * 12);
+    this.camera.updateProjectionMatrix();
+    // fog only softens the far floor; it must never reach what the camera is framing
+    this.scene.fog.near = Math.max(4, d * 2.2);
+    this.scene.fog.far = Math.max(11, d * 5.5);
+  }
+
+  _updateLights() {
+    const t = this.controls.target;
+    const d = Math.max(0.35, this.camera.position.distanceTo(t));
+    const span = Math.min(3.2, Math.max(0.35, d * 0.62));
+    this.key.position.set(t.x + span * 0.9, t.y + span * 2.4, t.z + span * 1.3);
+    this.key.target.position.copy(t);
+    const cam = this.key.shadow.camera;
+    cam.left = -span; cam.right = span; cam.top = span; cam.bottom = -span;
+    cam.near = 0.05; cam.far = span * 6;
+    cam.updateProjectionMatrix();
+    this.fill.position.set(t.x - span * 1.6, t.y + span * 1.1, t.z - span * 0.7);
+    this.fill.target.position.copy(t);
+  }
+
+  onFrame(cb) { this.frameCallbacks.push(cb); }
+
+  _loop(now) {
+    const dt = Math.min(0.1, (now - this._last) / 1000);
+    this._last = now;
+    for (const cb of this.frameCallbacks) cb(dt, now);
+    if (this._camAnim) {
+      const a = this._camAnim;
+      a.t = Math.min(1, a.t + dt / a.seconds);
+      const k = a.t * a.t * (3 - 2 * a.t);
+      this.camera.position.lerpVectors(a.from.position, a.to.position, k);
+      this.controls.target.lerpVectors(a.from.target, a.to.target, k);
+      if (a.t >= 1) this._camAnim = null;
+      this.dirty = true;
+    }
+    if (this.controls.update()) this.dirty = true;
+    if (this.dirty) {
+      this._fitClip();
+      this._updateLights();
+      this.renderer.render(this.scene, this.camera);
+      this.frames = (this.frames || 0) + 1;
+      this.dirty = false;
+      this.afterRender?.();
+    }
+    requestAnimationFrame(this._loop);
+  }
+
+  // world point -> CSS pixels inside the container (null when behind the camera)
+  project(v, out = {}) {
+    const p = v.clone().project(this.camera);
+    if (p.z > 1 || p.z < -1) return null;
+    out.x = (p.x * 0.5 + 0.5) * this.size[0];
+    out.y = (-p.y * 0.5 + 0.5) * this.size[1];
+    return out;
+  }
+
+  raycastFromEvent(ev) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, this.camera);
+    return rc;
+  }
+}

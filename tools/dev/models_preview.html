@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procedural models preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #dfe3e8; font: 12px/1.3 ui-monospace, Menlo, monospace; color: #1b1f24; overflow: hidden; }
+  canvas { display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  #labels div { position: absolute; transform: translate(-50%, 0); background: rgba(255,255,255,.82); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+  #hud { position: absolute; left: 8px; top: 6px; background: rgba(255,255,255,.82); padding: 3px 7px; border-radius: 3px; }
+  #hud a { color: #0b57d0; margin-right: 8px; }
+</style>
+</head>
+<body>
+<div id="labels"></div>
+<div id="hud"></div>
+<!--
+  Dev page for src/models. Serve the project root and open:
+    tools/dev/models_preview.html               every model, each scaled to fit one cell
+    ?only=<model name>                          one model at true scale (e.g. ?only=cart.tray)
+    ?only=cart                                  the assembled cart from cartLayout()
+    ?only=screws                                one of every screw kind
+    &view=iso|iso2|front|side|top|under|low     camera direction    &open=0..1 (box.shipping)
+    &locking=1 (cart.castor)                    &zoom=1.6           &paint=hex (cart colour)
+    &anchors=0 hides the red anchor markers     &hud=0 hides the link bar
+-->
+<script type="module">
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { OrbitControls } from '../../vendor/three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
+import { Materials } from '../../src/engine/materials.js';
+import { buildModel, buildScrew, cartLayout, MODEL_NAMES, SCREW_KINDS, triCount } from '../../src/models/index.js';
+
+const q = new URLSearchParams(location.search);
+const only = q.get('only');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe3e8);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = 0.75;
+
+const M = new Materials();
+if (q.get('paint')) { M.get('cartPaint').color.set('#' + q.get('paint')); M.get('cartMesh').color.set('#' + q.get('paint')); }
+const root = new THREE.Group();
+scene.add(root);
+const labels = [];
+const report = {};
+
+function add(obj, label, x = 0, z = 0, scale = 1) {
+  const holder = new THREE.Group();
+  holder.add(obj);
+  holder.scale.setScalar(scale);
+  holder.position.set(x, 0, z);
+  root.add(holder);
+  holder.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(holder);
+  holder.position.y -= b.min.y; // rest on the ground
+  labels.push({ text: label, pos: new THREE.Vector3((b.min.x + b.max.x) / 2, 0, b.max.z + 0.012 * Math.max(1, scale * 0.0) + 0.01) });
+  return holder;
+}
+
+function assembledCart() {
+  const g = new THREE.Group();
+  const L = cartLayout();
+  for (const e of [L.frame, ...L.posts, ...L.trays, ...L.clamps, ...L.castors]) {
+    const o = buildModel(e.model, M, e.opts);
+    o.position.fromArray(e.position);
+    o.quaternion.fromArray(e.quaternion);
+    g.add(o);
+  }
+  return g;
+}
+
+if (only === 'cart') {
+  const c = assembledCart();
+  report.cart = triCount(c);
+  add(c, `assembled cart — ${report.cart} tris`);
+} else if (only === 'screws') {
+  SCREW_KINDS.forEach((k, i) => {
+    const s = buildScrew(M, k, i % 2 ? 'zinc' : 'steelDark');
+    s.rotation.z = Math.PI / 2; // lie it down, head to the left
+    report[k] = triCount(s);
+    add(s, `${k} — ${report[k]} tris`, (i - (SCREW_KINDS.length - 1) / 2) * 0.03, 0);
+    const up = buildScrew(M, k, i % 2 ? 'zinc' : 'steelDark');
+    add(up, '', (i - (SCREW_KINDS.length - 1) / 2) * 0.03, -0.03);
+  });
+} else if (only) {
+  const o = buildModel(only, M, { open: +(q.get('open') || 0), locking: q.get('locking') === '1' });
+  report[only] = o.userData.triangles;
+  add(o, `${only} — ${o.userData.triangles} tris — ${o.userData.size.map((v) => (v * 1000).toFixed(0)).join(' x ')} mm`);
+  if (q.get('anchors') !== '0') for (const [k, v] of Object.entries(o.userData.anchors || {})) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(Math.max(...o.userData.size) * 0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2d55 }));
+    dot.position.copy(v);
+    o.add(dot);
+  }
+} else {
+  const cell = 0.34, cols = 5;
+  MODEL_NAMES.forEach((name, i) => {
+    const o = buildModel(name, M, { open: name === 'box.shipping' ? 0.8 : 0, locking: true });
+    report[name] = o.userData.triangles;
+    const s = Math.min(0.26 / Math.max(...o.userData.size), 12);
+    add(o, `${name} ×${s.toFixed(1)}`, (i % cols - (cols - 1) / 2) * cell, (Math.floor(i / cols) - 1.5) * cell, s);
+  });
+}
+
+root.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(root);
+const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+const rad = size.length() / 2;
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(rad * 6, 0.2), 64), new THREE.MeshStandardMaterial({ color: 0xd3d8de, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(c.x, -rad * 0.0005, c.z);
+ground.receiveShadow = true;
+scene.add(ground);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+sun.position.set(c.x + rad * 1.2, c.y + rad * 2.6, c.z + rad * 1.6);
+sun.target.position.copy(c);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = -rad * 1.3; sc.right = rad * 1.3; sc.top = rad * 1.3; sc.bottom = -rad * 1.3; sc.near = rad * 0.1; sc.far = rad * 8;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = rad * 0.004;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.35));
+
+const dirs = { iso: [1, 0.75, 1.15], iso2: [-1.1, 0.7, 1], back: [-0.9, 0.7, -1.2], front: [0, 0.18, 1], side: [1, 0.18, 0], top: [0, 1, 0.001], under: [0.9, -0.6, 1.1], low: [1, 0.22, 1.2] };
+const d = new THREE.Vector3(...(dirs[q.get('view')] || dirs.iso)).normalize();
+const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, rad * 0.02, rad * 60);
+const dist = (rad / Math.sin((cam.fov * Math.PI) / 360)) * 1.02 / (+(q.get('zoom') || 1));
+cam.position.copy(c).addScaledVector(d, dist);
+const controls = new OrbitControls(cam, renderer.domElement);
+controls.target.copy(c);
+controls.update();
+
+const labelRoot = document.getElementById('labels');
+const els = labels.filter((l) => l.text).map((l) => { const e = document.createElement('div'); e.textContent = l.text; labelRoot.appendChild(e); return [e, l.pos]; });
+function draw() {
+  renderer.render(scene, cam);
+  const v = new THREE.Vector3();
+  for (const [e, p] of els) {
+    v.copy(p).project(cam);
+    e.style.left = ((v.x + 1) / 2) * innerWidth + 'px';
+    e.style.top = ((1 - v.y) / 2) * innerHeight + 'px';
+    e.style.display = v.z < 1 ? '' : 'none';
+  }
+}
+controls.addEventListener('change', draw);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); draw(); });
+const hud = document.getElementById('hud');
+hud.innerHTML = `<a href="?">all</a><a href="?only=cart">cart</a><a href="?only=screws">screws</a>` + MODEL_NAMES.map((n) => `<a href="?only=${n}">${n}</a>`).join('');
+if (q.get('hud') === '0') hud.hidden = true;
+draw();
+window.__tris = report;
+window.__ready = true;
+</script>
+</body>
+</html>

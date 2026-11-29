@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>robot debug</title><style>html,body{margin:0;background:#fff}canvas{display:block}.l{position:absolute;font:12px monospace;background:rgba(255,255,255,.7);padding:0 3px}</style></head><body>
+<script type="module">
+// Developer page: renders the seated robot (no timeline) from several directions.
+// ?views=iso,front&only=L.,T.&hide=C.&w=1600&h=1000&q=shoulder_lift:-0.5
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
+import { loadAssets } from '../../src/engine/assets.js';
+import { buildRobot } from '../../src/engine/robot.js';
+import { Rig } from '../../src/engine/rig.js';
+import { Materials } from '../../src/engine/materials.js';
+import { SCREWS } from '../../src/models/dims.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1600, H = +q.get('h') || 1000;
+let models = null;
+try { models = await import('../../src/models/index.js'); } catch (e) { console.warn('models not available', e.message); }
+const stub = () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), new THREE.MeshStandardMaterial({ color: 0xff00ff })); g.add(m); return g; };
+const assets = await loadAssets('../../assets/');
+const M = new Materials(); M.setFilament(q.get('filament') || 'white');
+const cartParts = models && !q.get('nocart') ? models.cartLayout() : null;
+const robot = buildRobot(assets, cartParts);
+const rig = new Rig({ robot, assets, materials: M, buildModel: models ? models.buildModel : stub, screwGeometry: models ? models.screwGeometry : () => new THREE.CylinderGeometry(0.002, 0.002, 0.008) });
+window.rig = rig; window.robot = robot;
+const S = new Map();
+for (const kv of (q.get('q') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); for (const f of Object.values(robot.frames)) if (f.jointName === k || f.id === k) S.set(`f.${f.id}.q`, +v); }
+if (q.get('explode')) S.set('x.explode', +q.get('explode'));
+rig.evaluate(S);
+const only = q.get('only'), hide = q.get('hide');
+const ids = [];
+for (const it of rig.items.values()) { let v = true; if (only && !only.split(',').some((s) => it.part.id.startsWith(s))) v = false; if (hide && hide.split(',').some((s) => it.part.id.startsWith(s))) v = false; it.object.visible = v; if (v) ids.push(it.part.id); }
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setScissorTest(true); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.add(rig.root);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const dl = new THREE.DirectionalLight(0xffffff, 2.2); scene.add(dl);
+const box = rig.boxOf(ids); const c = box.getCenter(new THREE.Vector3()); const rad = box.getSize(new THREE.Vector3()).length() / 2 * 1.05;
+const views = (q.get('views') || 'iso,iso2,front,top').split(',');
+const dirs = { iso: [1, 0.7, 1], iso2: [-1, 0.7, 1], iso3: [1, 0.7, -1], iso4: [-1, 0.7, -1], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0.001], bottom: [0, -1, 0.001], left: [-1, 0, 0], right: [1, 0, 0], under: [1, -0.7, 1], under2: [-1, -0.7, 1] };
+const cols = Math.ceil(Math.sqrt(views.length * W / H)), rows = Math.ceil(views.length / cols), vw = W / cols, vh = H / rows;
+views.forEach((v, i) => { const cx = i % cols, cy = Math.floor(i / cols); const d = new THREE.Vector3(...dirs[v]).normalize(); const asp = vw / vh;
+  const cam = new THREE.OrthographicCamera(-rad * asp, rad * asp, rad, -rad, 0.001, rad * 20); cam.position.copy(c).addScaledVector(d, rad * 5); cam.lookAt(c);
+  dl.position.copy(cam.position).add(new THREE.Vector3(rad, rad * 3, rad)); dl.target.position.copy(c); dl.target.updateMatrixWorld();
+  r.setViewport(cx * vw, H - (cy + 1) * vh, vw, vh); r.setScissor(cx * vw, H - (cy + 1) * vh, vw, vh); r.setClearColor(i % 2 ? 0xeef0f2 : 0xf7f8f9); r.clear(); r.render(scene, cam);
+  const e = document.createElement('div'); e.className = 'l'; e.style.left = (cx * vw + 6) + 'px'; e.style.top = (cy * vh + 4) + 'px'; e.textContent = v; document.body.appendChild(e); });
+const info = document.createElement('div'); info.className = 'l'; info.style.left = '6px'; info.style.top = (H - 18) + 'px'; const sz = box.getSize(new THREE.Vector3()); info.textContent = `parts=${ids.length} size(mm) x=${(sz.x * 1000).toFixed(0)} y=${(sz.y * 1000).toFixed(0)} z=${(sz.z * 1000).toFixed(0)} min=(${box.min.toArray().map((x) => (x * 1000).toFixed(0))})`; document.body.appendChild(info);
+window.__ready = true;
+</script></body></html>

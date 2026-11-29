@@ -1,0 +1,771 @@
+// App controller: loads the assets, builds the robot for the chosen build option, compiles the
+// timeline and wires the 3D view to the step sheet and the transport.
+import * as THREE from '../vendor/three/three.module.min.js';
+import { loadAssets } from './engine/assets.js';
+import { Materials, FILAMENTS } from './engine/materials.js';
+import { buildRobot } from './engine/robot.js';
+import { Rig } from './engine/rig.js';
+import { compileTimeline } from './engine/timeline.js';
+import { computeLayout } from './engine/layout.js';
+import { Viewer, VIEWS } from './engine/viewer.js';
+import { Cables } from './engine/cables.js';
+import { buildModel, screwGeometry, cartLayout } from './models/index.js';
+import { SCREWS } from './models/dims.js';
+import { chapters as CHAPTERS } from '../tutorial/steps.js';
+import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const TWEAK = params.has('tweak');
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const CART_COLOURS = { sage: ['Grey-green', 0x8fa39a], white: ['White', 0xe7e5df], yellow: ['Yellow', 0xe2b227], black: ['Black', 0x2a2c30] };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('xle.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('xle.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+};
+
+const app = {
+  variant: 'cart', assets: null, materials: null, viewer: null, rig: null, cables: null, tl: null, robot: null,
+  layout: null, index: 0, u: 0, playing: false, speed: 1, stepwise: true, follow: true, showLabels: true,
+  explodeOverride: null, selected: null, poseCache: new Map(), chaptersData: CHAPTERS, labelEls: [], state: null,
+  layoutScrews: [], dirty: true,
+};
+window.__xle = app; // handy in the console and for automated checks
+app.api = { goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id) };
+
+// ------------------------------------------------------------------------------------ boot
+async function boot() {
+  const stage = $('stage');
+  try {
+    app.viewer = new Viewer(stage, { reducedMotion });
+  } catch (e) { return fail(e.message); }
+  applyTheme();
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  try {
+    app.assets = await loadAssets(new URL('../assets/', import.meta.url).href, (p, note) => { $('load-fill').style.width = `${Math.round(p * 100)}%`; $('load-note').textContent = note; });
+  } catch (e) { return fail(`${e.message}. If you opened index.html straight from disk, serve the folder instead: see README.md.`); }
+
+  app.materials = new Materials();
+  const fil = store.get('filament', 'graphite');
+  app.materials.setFilament(fil);
+  setCartColour(store.get('cart', 'sage'), false);
+  app.speed = +store.get('speed', 1) || 1;
+  app.stepwise = store.get('stepwise', true);
+  app.follow = store.get('follow', true);
+  app.showLabels = store.get('labels', true);
+  $('opt-speed').value = String(app.speed);
+  $('opt-stepwise').checked = app.stepwise;
+  $('opt-follow').checked = app.follow;
+  $('opt-labels').checked = app.showLabels;
+
+  const fromHash = parseHash();
+  const variant = params.get('variant') || fromHash?.variant || store.get('variant', 'cart');
+  buildVariant(VARIANTS[variant] ? variant : 'cart');
+  wireUi();
+  const startId = params.get('step') || fromHash?.step;
+  const start = startId ? app.tl.steps.findIndex((s) => s.id === startId) : -1;
+  goTo(start >= 0 ? start : 0, { u: params.has('u') ? +params.get('u') : (start >= 0 ? 1 : 0), fly: false });
+  $('app').dataset.ready = '1';
+  app.viewer.onFrame(tick);
+  app.viewer.afterRender = updateLabels;
+  app.viewer.onResize = () => { app.poseCache.clear(); if (app.follow && !app.viewer.userMoved) frameStep(false); };
+  app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); };
+  if (!reducedMotion && !startId && !params.has('static')) play();
+  setTimeout(() => $('hint').classList.add('gone'), 9000);
+}
+
+function fail(message) {
+  const card = document.querySelector('.load-card');
+  card.classList.add('error');
+  card.querySelector('.load-title').textContent = 'Could not start the 3D view';
+  $('load-note').textContent = message;
+  $('load-fill').style.width = '0%';
+}
+
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function applyTheme() {
+  const dark = cssVar('color-scheme').includes('dark') || getComputedStyle(document.documentElement).colorScheme.includes('dark');
+  app.viewer.setTheme({ bg: cssVar('--scene-bg'), floor: cssVar('--scene-floor'), mat: cssVar('--scene-mat'), grid: cssVar('--scene-grid'), gridBold: cssVar('--scene-grid-bold'), dark });
+  app.rig?.setAccent(cssVar('--scene-accent'));
+  app.dirty = true;
+}
+
+// --------------------------------------------------------------------------- build a variant
+function buildVariant(variant) {
+  const v = app.viewer;
+  if (app.rig) { v.scene.remove(app.rig.root); v.scene.remove(app.cables.group); for (const m of app.layoutScrews) v.scene.remove(m); }
+  app.layoutScrews = [];
+  app.variant = variant;
+  app.poseCache.clear();
+  app.selected = null;
+  app.explodeOverride = null;
+
+  const robot = buildRobot(app.assets, cartLayout());
+  const rig = new Rig({ robot, assets: app.assets, materials: app.materials, buildModel, screwGeometry, accent: cssVar('--scene-accent') });
+  for (const lp of LOOSE_PARTS) rig.addLoosePart({ ...lp, frame: 'world', local: new THREE.Matrix4(), loose: true }, buildModel);
+  const cables = new Cables({ rig, materials: app.materials, defs: cableDefs(variant) });
+  const tl = compileTimeline({ chapters: app.chaptersData, variant, rig, spots: SPOTS, dims: SCREWS });
+
+  // fastener totals -> a cell per screw size in the layout
+  const totals = {};
+  for (const s of rig.screwSets.values()) totals[s.kind] = (totals[s.kind] || 0) + s.anchors.length;
+  for (const st of tl.steps) for (const [k, n] of st.hardware || []) totals[k] = (totals[k] || 0) + n;
+  const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
+  const groups = layoutGroups(robot, variant);
+  const fg = groups.find((g) => g.id === 'fasteners');
+  if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: Math.max(0.03, SCREWS[k][1] + 0.022) }));
+  for (const g of groups) g.parts = g.parts.filter((id) => tl.helpers.partActive.has(id));
+  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
+  rig.slots = layout.slots;
+
+  // static rows of screws in the fastener cells
+  const lying = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+  for (const k of kinds) {
+    const cell = layout.extras.get('screws:' + k);
+    if (!cell) continue;
+    const n = Math.min(7, totals[k]);
+    const mesh = new THREE.InstancedMesh(screwGeometry(k), app.materials.get(k.startsWith('M2') ? 'steel' : 'steelDark'), n);
+    const m = new THREE.Matrix4();
+    const headR = SCREWS[k][2] / 2;
+    for (let i = 0; i < n; i++) {
+      m.compose(new THREE.Vector3(cell.x + (i - (n - 1) / 2) * 0.014, headR + 0.0004, cell.z + SCREWS[k][1] / 2), lying, new THREE.Vector3(1, 1, 1));
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.castShadow = true;
+    app.layoutScrews.push(mesh);
+    v.scene.add(mesh);
+  }
+  app.totals = totals;
+
+  // the mat covers the layout and the work area in front of it
+  const matBox = layout.bounds.clone();
+  matBox.expandByPoint(new THREE.Vector3(-1.35, 0, 1.3));
+  matBox.expandByPoint(new THREE.Vector3(1.35, 0, 1.3));
+  v.setMatBounds(matBox, 0.14);
+
+  v.scene.add(rig.root);
+  v.scene.add(cables.group);
+  Object.assign(app, { robot, rig, cables, tl, layout });
+  if (tl.warnings.length) console.warn('[xlerobot] timeline warnings:\n' + [...new Set(tl.warnings)].join('\n'));
+
+  buildLabels();
+  buildToc();
+  buildScrubChapters();
+  for (const b of document.querySelectorAll('.variant button')) b.setAttribute('aria-checked', String(b.dataset.variant === variant));
+  $('set-cart-wrap').hidden = variant !== 'cart';
+  $('about-text').innerHTML = `An unofficial guide to the ${esc(KIT.product)}, not produced or endorsed by its makers or sellers. The 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). Steps marked <em>Check this step</em> are not in the written manual yet: compare them with the official assembly video.`;
+  store.set('variant', variant);
+}
+
+// --------------------------------------------------------------------------------- playback
+function currentStep() { return app.tl.steps[app.index]; }
+
+function goTo(index, { u = 0, fly = true, autoplay = false } = {}) {
+  const n = app.tl.steps.length;
+  app.index = Math.max(0, Math.min(n - 1, index));
+  app.u = Math.max(0, Math.min(1, u));
+  app.explodeOverride = null;
+  app.selected = null;
+  $('pick').hidden = true;
+  app.viewer.userMoved = false;
+  renderPanel();
+  applyState();
+  if (app.follow) frameStep(fly);
+  if (autoplay) play(); else updateTransport();
+  updateHash();
+}
+
+function play() {
+  if (app.u >= 1) {
+    if (app.index >= app.tl.steps.length - 1) { app.index = 0; app.u = 0; renderPanel(); if (app.follow) frameStep(true); }
+    else { goTo(app.index + 1, { autoplay: true }); return; }
+  }
+  app.playing = true;
+  updateTransport();
+}
+function pause() { app.playing = false; updateTransport(); }
+
+function next() {
+  if (app.u < 1 && !app.playing && app.u > 0) { app.u = 1; applyState(); updateTransport(); return; }
+  if (app.index < app.tl.steps.length - 1) goTo(app.index + 1, { autoplay: true });
+  else { app.u = 1; pause(); applyState(); }
+}
+function prev() {
+  if (app.u > 0.25 || app.index === 0) goTo(app.index, { autoplay: !reducedMotion });
+  else goTo(app.index - 1, { autoplay: !reducedMotion });
+}
+
+function tick(dt) {
+  if (app.playing) {
+    const st = currentStep();
+    app.u += (dt * app.speed) / Math.max(0.05, st.duration);
+    if (app.u >= 1) {
+      app.u = 1;
+      if (app.stepwise || app.index >= app.tl.steps.length - 1) { app.playing = false; }
+      else { goTo(app.index + 1, { autoplay: true }); return; }
+    }
+    applyState();
+    updateTransport();
+    if (app.follow && !app.viewer.userMoved && cameraPhase() !== app.camPhase) frameStep(true);
+  } else if (app.dirty) {
+    applyState();
+  }
+}
+
+function applyState() {
+  const S = app.tl.stateAt(app.index, app.u);
+  if (app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
+  if (app.selected) S.set(`p.${app.selected}.hl`, 1);
+  app.state = S;
+  app.rig.evaluate(S);
+  app.cables.evaluate(S);
+  app.viewer.dirty = true;
+  app.dirty = false;
+}
+
+// ----------------------------------------------------------------------------------- camera
+function focusIds(step, S) {
+  const { expand, partActive } = app.tl.helpers;
+  const robotParts = () => Object.keys(app.robot.parts).filter((id) => partActive.has(id) && !app.robot.parts[id].loose && (S.get(`p.${id}.stage`) ?? 1) >= 1 && (S.get(`p.${id}.vis`) ?? 1) > 0);
+  if (step.focus === 'robot') return robotParts();
+  if (Array.isArray(step.focus)) return expand(step.focus).filter((id) => partActive.has(id) && ((S.get(`p.${id}.stage`) ?? 1) >= 1 || step.touched.includes(id)));
+  const ids = step.touched.filter((id) => !id.includes(':'));
+  return ids.length ? ids : robotParts();
+}
+
+// A step that ends by carrying its sub-assembly to a parking spot has two framings: the work
+// itself, then (phase 'after') where the sub-assembly ends up.
+function poseForStep(i, phase = 'main') {
+  const key = `${i}:${phase}:${app.viewer.size.join('x')}`;
+  if (app.poseCache.has(key)) return app.poseCache.get(key);
+  const step = app.tl.steps[i];
+  let box;
+  if (step.focus === 'layout') {
+    box = app.layout.bounds.clone();
+    box.max.y = 0.1;
+  } else {
+    const fu = phase === 'after' ? 1 : (step.focusU ?? 1);
+    const S = app.tl.stateAt(i, fu);
+    app.rig.evaluate(S);
+    const ids = focusIds(step, S);
+    box = app.rig.boxOf(ids);
+    // include where this step's parts hover before they are pushed home
+    if (!step.overview && phase !== 'after') {
+      const S2 = app.tl.stateAt(i, fu * 0.5);
+      app.rig.evaluate(S2);
+      const staged = ids.filter((id) => step.touched.includes(id) && (S2.get(`p.${id}.stage`) ?? 1) >= 0.999);
+      if (staged.length) box.union(app.rig.boxOf(staged));
+    }
+    // context: already-fitted parts right next to the action, so the step is not shown in a void
+    if (!step.focus && !box.isEmpty() && phase !== 'after') {
+      app.rig.evaluate(S);
+      const near = box.clone().expandByScalar(0.035);
+      const ctx = new THREE.Box3();
+      const size = new THREE.Vector3();
+      for (const [id, item] of app.rig.items) {
+        if (ids.includes(id) || !item.object.visible || app.robot.parts[id].loose) continue;
+        if ((S.get(`p.${id}.stage`) ?? 1) < 1) continue;
+        app.rig.boxOf([id], ctx);
+        if (ctx.isEmpty() || !ctx.intersectsBox(near)) continue;
+        if (ctx.getSize(size).length() > 0.36) continue;
+        box.union(ctx);
+      }
+    }
+    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 0.2, 0.4), new THREE.Vector3(0.5, 0.4, 0.5));
+    app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
+  }
+  const pose = app.viewer.poseFor(box, step.view || 'frontRight', { pad: step.pad ?? (step.focus === 'layout' ? 1.0 : step.focus === 'robot' ? 1.12 : 1.3), minRadius: 0.07 });
+  app.poseCache.set(key, pose);
+  return pose;
+}
+
+function cameraPhase() {
+  const st = currentStep();
+  return (st.focusU ?? 1) < 1 && app.u > st.focusU ? 'after' : 'main';
+}
+function frameStep(fly = true) {
+  app.camPhase = cameraPhase();
+  const pose = poseForStep(app.index, app.camPhase);
+  if (fly && !reducedMotion) app.viewer.flyTo(pose, 1.0); else app.viewer.setPose(pose);
+}
+
+// ------------------------------------------------------------------------------- step sheet
+const SCREW_SVG = (kind) => {
+  const d = SCREWS[kind];
+  if (!d) return '<svg width="34" height="20" viewBox="0 0 34 20" aria-hidden="true"><path d="M8 4h10l5 6-5 6H8l-5-6z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+  // drawn to one common scale so the sizes can be compared: 1 mm = 2.2 px (capped)
+  const k = 2200;
+  const len = Math.min(40, d[1] * k);
+  const head = d[2] * k;
+  const hh = Math.max(3, d[3] * k);
+  const sh = d[0] * k;
+  const w = Math.ceil(hh + len + 4);
+  const cy = 10;
+  return `<svg width="${w}" height="20" viewBox="0 0 ${w} 20" aria-hidden="true"><rect x="1" y="${cy - head / 2}" width="${hh}" height="${head}" rx="1.4" fill="currentColor"/><rect x="${1 + hh}" y="${cy - sh / 2}" width="${len}" height="${sh}" fill="currentColor" opacity="0.7"/></svg>`;
+};
+
+function stepHardware(step) {
+  const counts = new Map();
+  for (const a of step.actions || []) if (a.do === 'screws' && (!a.variants || a.variants.includes(app.variant))) counts.set(a.kind, (counts.get(a.kind) || 0) + [].concat(a.at).length);
+  for (const [k, n] of step.hardware || []) counts.set(k, (counts.get(k) || 0) + n);
+  return [...counts];
+}
+
+function renderPanel() {
+  const step = currentStep();
+  const ch = app.tl.chapters[step.chapterIndex];
+  const chNo = step.chapterIndex + 1;
+  $('p-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>${step.kicker ? `<span>· ${esc(step.kicker)}</span>` : ''}`;
+  $('p-title').textContent = step.title;
+  $('p-text').innerHTML = `<p>${step.text || ''}</p>`;
+  const opt = $('p-optional');
+  if (ch.optional && step.indexInChapter === 0) {
+    opt.hidden = false;
+    opt.innerHTML = `<span>${esc(ch.optional)}</span>`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Skip chapter';
+    b.addEventListener('click', () => { const nextCh = app.tl.chapters[step.chapterIndex + 1]; if (nextCh) goTo(nextCh.first, { autoplay: !reducedMotion }); });
+    opt.append(b);
+  } else opt.hidden = true;
+
+  const hw = stepHardware(step);
+  $('p-hardware').innerHTML = hw.map(([k, n]) => {
+    const f = FASTENERS[k];
+    return `<li>${SCREW_SVG(k)}<span class="qty">${n}×</span><span class="what"><b>${esc(f ? f.name : k)}</b><span>${esc(f ? f.tool : '')}</span></span></li>`;
+  }).join('');
+  $('p-warn').innerHTML = (step.warn || []).map((t) => `<li>${t}</li>`).join('');
+  $('p-tips').innerHTML = (step.tips || []).map((t) => `<li>${t}</li>`).join('');
+
+  // parts used in this step
+  const ids = step.touched.filter((id) => !id.includes(':') && app.robot.parts[id] && app.robot.parts[id].kind !== 'horn');
+  const pe = $('p-parts');
+  pe.innerHTML = '';
+  if (ids.length && ids.length <= 14) {
+    const h = document.createElement('div');
+    h.className = 'parts-h';
+    h.textContent = 'In this step';
+    pe.append(h);
+    const seen = new Set();
+    for (const id of ids) {
+      const name = describe(id).name;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.addEventListener('click', () => select(app.selected === id ? null : id));
+      b.dataset.part = id;
+      pe.append(b);
+    }
+  }
+
+  const src = SOURCES[step.source];
+  $('p-source').innerHTML = src ? `<span class="badge${src.check ? ' derived' : ''}">${esc(src.label)}</span><span>${esc(src.title)}${src.href ? ` <a href="${src.href}" target="_blank" rel="noopener">Open it</a>` : ''}</span>` : '';
+
+  $('p-table').innerHTML = step.table === 'motors' ? motorTable() : step.table === 'kit' ? kitTable() : '';
+  const w = $('p-widget');
+  w.innerHTML = '';
+  if (step.widget === 'explode') {
+    w.innerHTML = `<div class="widget"><label for="explode-range"><span>Exploded view</span><span id="explode-val"></span></label><input type="range" id="explode-range" min="0" max="100" value="100"></div>`;
+    const r = $('explode-range');
+    const sync = () => { $('explode-val').textContent = `${r.value}%`; };
+    r.addEventListener('input', () => { pause(); app.u = 1; app.explodeOverride = r.value / 100; sync(); applyState(); updateTransport(); });
+    sync();
+  }
+  $('hud-step').textContent = `${VARIANTS[app.variant].short} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
+  $('panel').scrollTop = 0;
+  highlightToc();
+  if (TWEAK) renderTweak();
+}
+
+function motorTable() {
+  let html = '<table class="ids"><tbody>';
+  for (const b of MOTOR_PLAN) {
+    html += `<tr><th colspan="2">${esc(b.title)}</th></tr>`;
+    for (const [id, what] of b.rows) html += `<tr><td>ID ${esc(id)}</td><td>${esc(what)}</td></tr>`;
+  }
+  return html + '</tbody></table>';
+}
+
+function kitTable() {
+  let html = '<table class="ids"><tbody><tr><th colspan="2">In the kit</th></tr>';
+  for (const [n, what] of KIT.inTheKit) html += `<tr><td>${esc(n)} ×</td><td>${esc(what)}</td></tr>`;
+  html += '<tr><th colspan="2">You supply</th></tr>';
+  for (const [what, note] of KIT.youSupply) html += `<tr><td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td></tr>`;
+  return html + '</tbody></table>';
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+// ---------------------------------------------------------------------------------- transport
+function updateTransport() {
+  const st = currentStep();
+  const t = app.tl.timeOf(app.index, app.u);
+  const frac = app.tl.total > 0 ? t / app.tl.total : 0;
+  $('scrub').value = String(Math.round(frac * 1000));
+  $('scrub-fill').style.width = `${frac * 100}%`;
+  const ch = app.tl.chapters[st.chapterIndex];
+  $('tp-chapter').textContent = ch.title;
+  $('tp-count').textContent = `${app.index + 1} / ${app.tl.steps.length}`;
+  const ico = $('btn-play').querySelector('.ico');
+  const atEnd = app.u >= 1;
+  ico.className = 'ico ' + (app.playing ? 'ico-pause' : atEnd && app.stepwise ? 'ico-replay' : 'ico-play');
+  $('play-label').textContent = app.playing ? 'Pause' : atEnd ? 'Replay this step' : 'Play';
+  $('btn-prev').disabled = app.index === 0 && app.u === 0;
+}
+
+function buildScrubChapters() {
+  const el = $('scrub-chapters');
+  el.innerHTML = '';
+  for (const ch of app.tl.chapters) {
+    const a = app.tl.steps[ch.first].t0;
+    const last = app.tl.steps[ch.first + ch.count - 1];
+    const i = document.createElement('i');
+    i.style.flex = `${(last.t0 + last.duration - a)} 1 0`;
+    if (ch.optional) i.className = 'opt';
+    i.title = ch.title;
+    el.append(i);
+  }
+}
+
+function buildToc() {
+  const body = $('toc-body');
+  body.innerHTML = '';
+  app.tl.chapters.forEach((ch, ci) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'toc-ch';
+    wrap.dataset.ch = String(ci);
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.innerHTML = `<span class="n">${ci + 1}</span><span class="t"><b>${esc(ch.title)}</b><span>${esc(ch.summary || '')}</span></span><span class="c">${ch.count}</span>`;
+    head.addEventListener('click', () => { goTo(ch.first, { autoplay: !reducedMotion }); closeDrawers(); });
+    wrap.append(head);
+    const ul = document.createElement('ul');
+    ul.className = 'toc-steps';
+    for (let k = 0; k < ch.count; k++) {
+      const st = app.tl.steps[ch.first + k];
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.step = String(st.index);
+      b.innerHTML = `<span class="i">${ci + 1}.${String(k + 1).padStart(2, '0')}</span><span>${esc(st.title)}</span>`;
+      b.addEventListener('click', () => { goTo(st.index, { autoplay: !reducedMotion }); closeDrawers(); });
+      li.append(b);
+      ul.append(li);
+    }
+    wrap.append(ul);
+    body.append(wrap);
+  });
+}
+function highlightToc() {
+  const st = currentStep();
+  for (const el of document.querySelectorAll('.toc-ch')) {
+    const cur = +el.dataset.ch === st.chapterIndex;
+    el.classList.toggle('current', cur);
+    el.querySelector('.toc-steps').hidden = !cur;
+  }
+  for (const b of document.querySelectorAll('.toc-steps button')) {
+    if (+b.dataset.step === st.index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  }
+}
+
+// ------------------------------------------------------------------------------------- labels
+function buildLabels() {
+  const host = $('labels');
+  host.innerHTML = '';
+  app.labelEls = [];
+  const add = (cls, html, pos, opts = {}) => {
+    const el = document.createElement('div');
+    el.className = 'lbl3d ' + cls;
+    el.innerHTML = html;
+    host.append(el);
+    app.labelEls.push({ el, pos, ...opts });
+  };
+  for (const g of app.layout.groups) {
+    add('group', `${esc(g.title)}${g.supplied ? '<span class="you">you supply</span>' : ''}${g.note ? `<small>${esc(g.note)}</small>` : ''}`,
+      new THREE.Vector3(g.box.x0, 0, g.box.z1 + 0.012), { kind: 'group' });
+  }
+  for (const [id, cell] of app.layout.extras) {
+    const k = id.split(':')[1];
+    add('qty', `${esc(FASTENERS[k]?.name || k)} · ${app.totals[k]}×`, new THREE.Vector3(cell.x, 0.004, cell.z - cell.d / 2 + 0.004), { kind: 'qty' });
+  }
+  // one floating label for the selected part and up to three for the parts being fitted
+  for (let i = 0; i < 4; i++) add('part', '', new THREE.Vector3(), { kind: 'part', slot: i });
+  $('leaders').innerHTML = '';
+}
+
+const _box = new THREE.Box3();
+function updateLabels() {
+  const v = app.viewer;
+  if (!app.labelEls.length || !app.state) return;
+  const camDist = v.camera.position.distanceTo(v.controls.target);
+  const step = currentStep();
+  const layoutView = step.focus === 'layout' || step.chapter === 'prep';
+  const groupsOk = camDist < 12;
+  const out = {};
+  // which parts get a callout: the selection first, then what this step is fitting right now
+  const callouts = [];
+  if (app.selected && app.rig.items.get(app.selected)?.object.visible) callouts.push(app.selected);
+  if (app.showLabels && app.u < 0.98) {
+    for (const id of step.touched) {
+      if (callouts.length >= 3) break;
+      if (id.includes(':') || callouts.includes(id)) continue;
+      const p = app.robot.parts[id];
+      if (!p || p.kind === 'horn') continue;
+      const hl = app.state.get(`p.${id}.hl`) || 0;
+      const moving = (app.state.get(`p.${id}.seat`) ?? 1) < 1 || (app.state.get(`p.${id}.stage`) ?? 1) < 1;
+      if (hl > 0.5 && moving) callouts.push(id);
+    }
+  }
+  let lines = '';
+  const used = [];
+  const taken = [];
+  const free = (x, y, w, h) => {
+    for (const r of taken) if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return false;
+    taken.push([x, y, w, h]);
+    return true;
+  };
+  for (const L of app.labelEls) {
+    let show = false;
+    let x = 0;
+    let y = 0;
+    if (L.kind === 'group' || L.kind === 'qty') {
+      show = app.showLabels && layoutView && groupsOk;
+      if (show) { const p = v.project(L.pos, out); if (!p) show = false; else { x = p.x; y = p.y + (L.kind === 'qty' ? 0 : 4); } }
+      if (show && L.kind === 'qty' && camDist > 3.4) show = false;
+      if (show) {
+        if (!L.w) { L.el.style.display = ''; L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+        const rx = L.kind === 'group' ? x : x - L.w / 2;
+        const ry = L.kind === 'group' ? y : y - L.h / 2;
+        if (rx < 4 || rx + L.w > v.size[0] - 4 || ry < 40 || ry + L.h > v.size[1] - 4 || !free(rx - 3, ry - 2, L.w + 6, L.h + 4)) show = false;
+      }
+    } else {
+      const id = callouts[L.slot];
+      if (id) {
+        app.rig.boxOf([id], _box);
+        if (!_box.isEmpty()) {
+          const c = _box.getCenter(new THREE.Vector3());
+          const p = v.project(c, out);
+          if (p) {
+            const top = v.project(new THREE.Vector3(c.x, _box.max.y, c.z), {});
+            const ax = p.x;
+            const ay = p.y;
+            x = ax + 70;
+            y = (top ? top.y : ay) - 34;
+            // keep callouts apart and on screen
+            for (const u of used) if (Math.abs(u.y - y) < 24 && Math.abs(u.x - x) < 150) y = u.y - 26;
+            x = Math.max(70, Math.min(v.size[0] - 80, x));
+            y = Math.max(52, Math.min(v.size[1] - 20, y));
+            used.push({ x, y });
+            if (L.el.dataset.part !== id) { L.el.textContent = describe(id).name; L.el.dataset.part = id; }
+            lines += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + 10).toFixed(1)}"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="2.6"/>`;
+            show = true;
+          }
+        }
+      }
+    }
+    if (show) {
+      L.el.style.display = '';
+      L.el.style.transform = L.kind === 'group' ? `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` : `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    } else L.el.style.display = 'none';
+  }
+  $('leaders').innerHTML = lines;
+}
+
+// ------------------------------------------------------------------------------------ picking
+function select(id) {
+  app.selected = id;
+  const card = $('pick');
+  if (!id) { card.hidden = true; }
+  else {
+    const d = describe(id);
+    const part = app.robot.parts[id];
+    const where = part?.supplied || part?.loose || id.startsWith('C.') || id.startsWith('E.') ? 'You supply this' : 'In the kit';
+    card.hidden = false;
+    card.innerHTML = `<h3>${esc(d.name)}</h3><p>${esc(d.note || '')}</p><div class="id">${esc(where)}${TWEAK ? ` · id ${esc(id)} · frame ${esc(part?.frame || '')}` : ''}</div>`;
+  }
+  for (const b of document.querySelectorAll('#p-parts button')) b.setAttribute('aria-pressed', String(b.dataset.part === id));
+  app.dirty = true;
+  applyState();
+  if (TWEAK) renderTweak();
+}
+
+function wirePicking() {
+  const canvas = app.viewer.renderer.domElement;
+  let down = null;
+  // event timestamps, not handler time: a slow frame between the two events must not turn a tap into a drag
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const quick = e.timeStamp - down.t < 450;
+    down = null;
+    if (moved > 6 || !quick) return;
+    const hit = app.rig.pick(app.viewer.raycastFromEvent(e));
+    select(hit ? (hit.id === app.selected ? null : hit.id) : null);
+  });
+}
+
+// ----------------------------------------------------------------------------------------- UI
+function closeDrawers() {
+  for (const id of ['toc', 'settings']) $(id).hidden = true;
+  $('scrim').hidden = true;
+  $('btn-toc').setAttribute('aria-expanded', 'false');
+  $('btn-settings').setAttribute('aria-expanded', 'false');
+}
+function openDrawer(id, btn) {
+  closeDrawers();
+  $(id).hidden = false;
+  $('scrim').hidden = false;
+  $(btn).setAttribute('aria-expanded', 'true');
+  if (id === 'toc') document.querySelector('.toc-ch.current')?.scrollIntoView({ block: 'nearest' });
+}
+
+function setCartColour(key, persist = true) {
+  const c = CART_COLOURS[key] || CART_COLOURS.sage;
+  app.materials.get('cartPaint').color.set(c[1]);
+  app.materials.get('cartMesh').color.set(c[1]);
+  app.cartColour = key in CART_COLOURS ? key : 'sage';
+  app.rig?.refreshLooks();
+  if (persist) store.set('cart', app.cartColour);
+  app.dirty = true;
+  for (const b of document.querySelectorAll('#set-cart button')) b.setAttribute('aria-pressed', String(b.dataset.key === app.cartColour));
+}
+
+function wireUi() {
+  for (const b of document.querySelectorAll('.variant button')) {
+    b.addEventListener('click', () => {
+      if (b.dataset.variant === app.variant) return;
+      const id = currentStep().id;
+      pause();
+      buildVariant(b.dataset.variant);
+      const same = app.tl.steps.findIndex((s) => s.id === id);
+      goTo(same >= 0 ? same : 0, { u: same >= 0 ? 1 : 0, fly: false });
+      if (same < 0 && !reducedMotion) play();
+    });
+  }
+  $('btn-play').addEventListener('click', () => {
+    if (app.playing) pause();
+    else if (app.u >= 1 && app.stepwise) { app.u = 0; app.explodeOverride = null; app.playing = true; if (app.follow) frameStep(true); updateTransport(); }
+    else play();
+  });
+  $('btn-next').addEventListener('click', next);
+  $('btn-prev').addEventListener('click', prev);
+  $('btn-reframe').addEventListener('click', () => { app.viewer.userMoved = false; frameStep(true); });
+  $('scrub').addEventListener('input', (e) => {
+    const wanted = +e.target.value; // read before pause() refreshes the slider from the current position
+    pause();
+    const { index, u } = app.tl.locate((wanted / 1000) * app.tl.total);
+    const changed = index !== app.index;
+    app.index = index; app.u = u; app.explodeOverride = null;
+    if (changed) { renderPanel(); if (app.follow) frameStep(true); updateHash(); }
+    applyState();
+    updateTransport();
+  });
+  $('opt-speed').addEventListener('change', (e) => { app.speed = +e.target.value; store.set('speed', app.speed); });
+  $('opt-stepwise').addEventListener('change', (e) => { app.stepwise = e.target.checked; store.set('stepwise', app.stepwise); updateTransport(); });
+  $('opt-follow').addEventListener('change', (e) => { app.follow = e.target.checked; store.set('follow', app.follow); if (app.follow) frameStep(true); });
+  $('opt-labels').addEventListener('change', (e) => { app.showLabels = e.target.checked; store.set('labels', app.showLabels); app.viewer.dirty = true; });
+  $('btn-toc').addEventListener('click', () => ($('toc').hidden ? openDrawer('toc', 'btn-toc') : closeDrawers()));
+  $('btn-settings').addEventListener('click', () => ($('settings').hidden ? openDrawer('settings', 'btn-settings') : closeDrawers()));
+  $('toc-close').addEventListener('click', closeDrawers);
+  $('settings-close').addEventListener('click', closeDrawers);
+  $('scrim').addEventListener('click', closeDrawers);
+
+  const fil = $('set-filament');
+  for (const [key, f] of Object.entries(FILAMENTS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.innerHTML = `<i style="background:#${f.color.toString(16).padStart(6, '0')}"></i>${esc(f.label)}`;
+    b.setAttribute('aria-pressed', String(app.materials.filament === key));
+    b.addEventListener('click', () => {
+      app.materials.setFilament(key);
+      store.set('filament', key);
+      app.rig.refreshLooks();
+      for (const o of fil.children) o.setAttribute('aria-pressed', String(o.dataset.key === key));
+      app.dirty = true;
+    });
+    fil.append(b);
+  }
+  const cc = $('set-cart');
+  for (const [key, c] of Object.entries(CART_COLOURS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.innerHTML = `<i style="background:#${c[1].toString(16).padStart(6, '0')}"></i>${esc(c[0])}`;
+    b.setAttribute('aria-pressed', String(app.cartColour === key));
+    b.addEventListener('click', () => setCartColour(key));
+    cc.append(b);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    else if (e.key === ' ') { $('btn-play').click(); e.preventDefault(); }
+    else if (e.key === 'Escape') closeDrawers();
+  });
+  window.addEventListener('hashchange', () => {
+    const h = parseHash();
+    if (!h) return;
+    if (h.variant !== app.variant && VARIANTS[h.variant]) { pause(); buildVariant(h.variant); }
+    const i = app.tl.steps.findIndex((s) => s.id === h.step);
+    if (i >= 0 && i !== app.index) goTo(i, { u: 1 });
+  });
+  wirePicking();
+}
+
+// #cart-L-j1-horns  <->  variant "cart", step id "L.j1.horns"
+function parseHash() {
+  const m = /^#(kit|cart)-([A-Za-z0-9-]+)$/.exec(location.hash || '');
+  if (!m) return null;
+  const want = m[2];
+  const all = CHAPTERS.flatMap((c) => c.steps || []);
+  const st = all.find((s) => s.id.replace(/[^A-Za-z0-9]+/g, '-') === want);
+  return { variant: m[1], step: st?.id };
+}
+function updateHash() {
+  const h = `#${app.variant}-${currentStep().id.replace(/[^A-Za-z0-9]+/g, '-')}`;
+  if (location.hash !== h) { try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }
+}
+
+// -------------------------------------------------------------------------------- tweak mode
+// ?tweak=1 turns the step sheet into an editor: change the JSON of the current step, press
+// Apply to recompile and preview, then copy it back into tutorial/steps.js.
+function renderTweak() {
+  const host = $('p-tweak');
+  host.hidden = false;
+  const step = currentStep();
+  const authored = app.chaptersData.flatMap((c) => c.steps || []).find((s) => s.id === step.id);
+  const clean = (({ id, title, text, view, focus, pad, source, tips, warn, hardware, actions }) => ({ id, title, text, view, focus, pad, source, tips, warn, hardware, actions }))(authored || step);
+  const sel = app.selected;
+  const anchors = sel ? Object.keys(app.robot.anchors).filter((a) => a.startsWith(sel + ':')) : [];
+  host.innerHTML = `<h2>Tweak this step</h2>
+    <textarea id="tw-json" spellcheck="false"></textarea>
+    <div class="row"><button type="button" id="tw-apply">Apply</button><button type="button" id="tw-copy">Copy JSON</button><button type="button" id="tw-cam">Copy camera</button></div>
+    <pre id="tw-info"></pre>`;
+  $('tw-json').value = JSON.stringify(clean, null, 2);
+  const warn = [...new Set(app.tl.warnings)];
+  $('tw-info').textContent = `views: ${Object.keys(VIEWS).join(', ')}\nspots: ${Object.keys(SPOTS).join(', ')}\n${sel ? `selected: ${sel}\nanchors: ${anchors.join(', ') || '(none)'}\n` : 'tap a part to see its id and anchors\n'}${warn.length ? `\nwarnings:\n${warn.join('\n')}` : ''}`;
+  $('tw-apply').addEventListener('click', () => {
+    let edited;
+    try { edited = JSON.parse($('tw-json').value); } catch (e) { $('tw-info').textContent = 'JSON error: ' + e.message; return; }
+    app.chaptersData = app.chaptersData.map((c) => ({ ...c, steps: (c.steps || []).map((s) => (s.id === step.id ? { ...s, ...edited } : s)) }));
+    const keep = app.index;
+    buildVariant(app.variant);
+    goTo(keep, { autoplay: true });
+  });
+  const copy = (text) => navigator.clipboard?.writeText(text).catch(() => { $('tw-json').select(); });
+  $('tw-copy').addEventListener('click', () => copy($('tw-json').value));
+  $('tw-cam').addEventListener('click', () => {
+    const c = app.viewer.camera.position.clone().sub(app.viewer.controls.target).normalize();
+    copy(`view: [${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}]`);
+  });
+}
+
+boot();
