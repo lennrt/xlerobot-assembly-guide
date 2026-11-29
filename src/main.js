@@ -238,6 +238,7 @@ function applyState() {
   const S = app.tl.stateAt(app.index, app.u);
   if (app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
   if (app.selected) S.set(`p.${app.selected}.hl`, 1);
+  if (currentStep().overview) S.set('x.ghost', 0); // the overview flies everything at once: no destinations to point out
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
@@ -640,7 +641,10 @@ function updateLabels() {
       const p = app.robot.parts[id];
       if (!p || p.kind === 'horn') continue;
       const hl = app.state.get(`p.${id}.hl`) || 0;
-      const moving = (app.state.get(`p.${id}.seat`) ?? 1) < 1 || (app.state.get(`p.${id}.stage`) ?? 1) < 1;
+      // only parts that have left the layout and are not home yet: a part that is merely
+      // pointed out where it lies (numbering the motors) needs no callout
+      const stage = app.state.get(`p.${id}.stage`) ?? 1;
+      const moving = stage > 0.001 && ((app.state.get(`p.${id}.seat`) ?? 1) < 1 || stage < 1);
       if (hl > 0.5 && moving) callouts.push(id);
     }
   }

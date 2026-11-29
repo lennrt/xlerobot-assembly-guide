@@ -150,4 +150,9 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(`\nrecord_video: ${e.message}`); process.exit(1); });
+main().catch((e) => {
+  // an error raised inside the page arrives wrapped, with a stack: keep the sentence
+  const message = String(e.message).split('\n')[0].replace(/^page\.\w+: (Error: )?/, '');
+  console.error(`\nrecord_video: ${message}`);
+  process.exit(1);
+});

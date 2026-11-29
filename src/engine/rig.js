@@ -185,7 +185,7 @@ export class Rig {
   evaluate(S) {
     const ex = S.get('x.explode') || 0;
     const frames = this.robot.frames;
-    const ghosting = this.ghostOn && ex <= 0.001;
+    const ghosting = this.ghostOn && ex <= 0.001 && S.get('x.ghost') !== 0;
     this._flight.clear();
     for (const id of this.frameOrder) {
       const f = frames[id];

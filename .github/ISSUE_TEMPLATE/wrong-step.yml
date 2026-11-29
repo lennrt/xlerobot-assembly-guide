@@ -1,0 +1,42 @@
+name: A step is wrong or unclear
+description: The guide shows something that does not match the kit, the official manual or the official assembly video.
+title: "Step <id>: "
+body:
+  - type: input
+    id: step
+    attributes:
+      label: Which step?
+      description: The end of the page address while the step is open, for example `#cart-c-wheelL`.
+      placeholder: "#cart-c-wheelL"
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Build option
+      options:
+        - With IKEA cart
+        - Kit only
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What the guide shows
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What is right
+      description: Say how you know - the kit in your hands, the official video (with the time in the video), or a page of the manual. A photo helps.
+    validations:
+      required: true
+  - type: input
+    id: kit
+    attributes:
+      label: Your kit
+      description: Where and roughly when you bought it. Kits change between batches.
+    validations:
+      required: false
