@@ -648,7 +648,8 @@ function updateLabels() {
         if (!_box.isEmpty()) {
           const c = _box.getCenter(new THREE.Vector3());
           const p = v.project(c, out);
-          if (p) {
+          // no callout while the part is still outside the picture: its label would sit at the edge, pointing off-screen
+          if (p && p.x >= 0 && p.x <= v.size[0] && p.y >= 0 && p.y <= v.size[1]) {
             const top = v.project(new THREE.Vector3(c.x, _box.max.y, c.z), {});
             const ax = p.x;
             const ay = p.y;
