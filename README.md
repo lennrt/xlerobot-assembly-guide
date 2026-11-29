@@ -4,7 +4,12 @@ An interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit (dual arm +
 
 This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers.
 
-The same steps as plain text, for reading, searching or printing: [with the IKEA cart](docs/steps-cart.md), [kit only](docs/steps-kit.md).
+The same steps without the 3D page:
+
+| | With the IKEA cart | Kit only |
+| --- | --- | --- |
+| Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-kit.md](docs/steps-kit.md) |
+| Printable manual (open in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
 
 ![The overview chapter: every part flies into place, then the exploded view closes into the finished robot](docs/demo.gif)
 
@@ -18,6 +23,8 @@ The animation above is the guide's overview chapter, recorded with [`tools/recor
 | A step in progress. The part being fitted is orange; the blue copy marks where it goes. | The first step of a chapter lists the motors, parts, screws, cables and tools it needs. |
 
 ![Every part laid out, first step](docs/preview-layout.png)
+
+![Two pages of the printable manual: what a chapter needs, then one picture and its instructions per step](docs/preview-manual.png)
 
 ## Two build options
 
@@ -38,12 +45,13 @@ Any static file server or static host works. Opening `index.html` straight from 
 
 - **Move around:** drag to orbit, scroll or pinch to zoom, tap a part to see what it is. **Front, Back, Left, Right, Top** look at the current step from a fixed side; the target button goes back to the step's own view.
 - **Step through:** the arrow keys or the buttons step, space plays. With **Step by step** on, playback stops at the end of every step.
-- **Where a part goes:** while a part is on its way, a see-through blue copy shows the place it will be fitted. The same happens for a whole sub-assembly, such as an arm going onto its turntable.
+- **Where a part goes:** while a part is on its way, a see-through blue copy shows the place it will be fitted. The same happens for a whole sub-assembly, such as an arm going onto its turntable. In the wiring steps, the cable being connected is highlighted.
 - **Before a chapter:** the first step of each chapter lists what the chapter needs: motors, parts, sub-assemblies built earlier, screws, cables and tools. "Check what you have" counts the screws of the whole build.
-- **Coming back:** the page remembers the step you stopped at and offers to continue there. The address also names the step (for example `#cart-c-wheelL`), so a link opens the guide at that step.
+- **Coming back:** the page remembers the step you stopped at and offers to continue there. The address also names the step (for example `#cart-c-wheelL`), so a link opens the guide at that step. **Chapters** ticks off what is behind you and links to the printable manual.
 - **View** changes the colour of the printed parts and the cart, and turns the labels and the blue copies on or off. The slider in the "How it goes together" step sets the exploded view.
+- **Graphics** (under View) is Auto by default: the page starts at full detail and switches to a lighter picture if the device draws slowly while things move. Sharp and Fast force one or the other.
 
-URL options: `?variant=kit|cart`, `?step=<id>`, `?tweak=1` (step editor), `?present=1` (captions instead of controls, for recording).
+URL options: `?variant=kit|cart`, `?step=<id>`, `?gfx=auto|sharp|fast`, `?tweak=1` (step editor), `?present=1` (captions instead of controls, for recording; add `&caption=0` for the picture alone).
 
 ## Changing the steps
 
@@ -54,14 +62,23 @@ Everything you are likely to change is data in two files:
 
 `?tweak=1` adds an editor to the step sheet: edit the current step's JSON, press **Apply** to recompile and replay it, then copy it back into `steps.js`. Tapping a part in that mode shows its id and the fastener anchors on it.
 
-After a change, run the self-check and regenerate the text listings. Both need only Node (tested with Node 22):
+After a change, run the self-check and regenerate the listings and manuals. Both need only Node (tested with Node 22):
 
 ```sh
 node tools/check.mjs          # look for mistakes in the steps
-node tools/export_steps.mjs   # rewrite docs/steps-cart.md and docs/steps-kit.md
+node tools/export_steps.mjs   # rewrite docs/steps-*.md and docs/manual-*.html
 ```
 
-`npm run check` runs the first and then confirms that the listings are up to date. The listings make a change to the steps reviewable as a text diff.
+`npm run check` runs the first and then confirms that the generated files are up to date. The listings make a change to the steps reviewable as a text diff.
+
+If a step now looks different, redo its picture too. This needs Playwright (see [Recording a video](#recording-a-video)):
+
+```sh
+node tools/render_steps.cjs --only h.base,h.yaw   # or no --only, for every step
+node tools/render_steps.cjs --pdf-only            # print the manuals to docs/manual-*.pdf
+```
+
+Each picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named.
 
 It builds the robot from the mesh pack, compiles both build options and reports unknown part, anchor, cable, screw-size, source, view and bench-spot names, parts that are never fitted, parts without a name or a place in the parts layout, and steps that do not end where the next one starts. It also prints the step count, the screw totals and how many steps come from each source. The same warnings appear in the browser console when the page compiles the steps. The check does not draw anything, so it cannot tell whether a step looks right.
 
@@ -73,7 +90,8 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 | --- | --- |
 | `tutorial/steps.js`, `tutorial/kit.js` | Step data and kit catalogue (edit these) |
 | `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
-| `docs/steps-cart.md`, `docs/steps-kit.md` | Every step as plain text (generated) |
+| `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual (generated) |
+| `docs/steps/` | One picture per step and build option (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
 | `src/engine/timeline.js` | Compiles steps into tweens; `stateAt(step, progress)` is a pure function, so any moment can be shown directly |
 | `src/engine/rig.js`, `cables.js`, `layout.js`, `viewer.js` | Posing, cables, the parts layout, and the renderer/camera |
@@ -81,7 +99,8 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 | `assets/` | Generated mesh pack (`meshes.bin`, `meshes.json`) and `cad.json` |
 | `tools/build_meshes.py` | Regenerates `assets/` from the upstream CAD |
 | `tools/check.mjs` | Self-check for the step data; runs in Node without a browser |
-| `tools/export_steps.mjs` | Writes the plain-text step listings in `docs/` |
+| `tools/export_steps.mjs` | Writes the listings and printable manuals in `docs/` |
+| `tools/render_steps.cjs` | Renders the step pictures, and prints the manuals to PDF |
 | `tools/record_video.cjs` | Renders the build to a video file, frame by frame |
 | `tools/serve.sh` | Loopback static server |
 | `tools/build_hosted_page.py` | Single-file page builder for hosts that wrap the page in their own document (re-encodes the mesh pack as base64 text, which the loader falls back to) |
@@ -99,6 +118,8 @@ node tools/record_video.cjs --variant kit --from w.motor --to w.right --size 128
 ```
 
 It opens the page with `?present=1`, where a caption replaces the controls and the camera is a function of the build clock, steps the clock by 1/fps and sends a screenshot of every frame to ffmpeg. Nothing plays in real time, so a slow machine takes longer but produces the same frames. The file extension picks the format (`.mp4`, `.webm`, `.gif`, `.webp`). Options: `--size`, `--fps`, `--speed`, `--from` and `--to` (step ids), `--theme light|dark`, `--scale`, `--quality`, `--labels on|off`, `--hold`, `--software`, `--headed`; `--help` lists them. An upright size such as `1080x1920` moves the caption to the bottom.
+
+An `.mp4` or `.webm` gets a chapter marker for every chapter of the guide. `--subtitles` also writes `<out>.srt` (the text of every step, timed), `<out>.chapters.txt` (a chapter list to paste into a video description) and `<out>.ffmeta`; `--captions off` leaves the caption box out of the picture, for use with the subtitle file. `--sidecars-only` writes those files for a range without rendering, which is how to add chapters to a video rendered in pieces: `ffmpeg -i video.mp4 -i video.ffmeta -map_metadata 1 -map_chapters 1 -c copy out.mp4`.
 
 The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×720 frame took between 0.6 and 1.1 seconds on the four-core machine this was tested on, which puts the whole build at 24 fps at around two hours. A GPU should be far quicker; that has not been measured. Several runs at once did not help there, because software rendering already uses every core.
 

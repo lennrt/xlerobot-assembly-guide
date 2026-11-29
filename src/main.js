@@ -67,6 +67,8 @@ async function boot() {
   app.showLabels = store.get('labels', true);
   app.ghost = store.get('ghost', true);
   $('opt-ghost').checked = app.ghost;
+  // graphics: 'auto' starts sharp and steps down if the picture cannot keep up; ?gfx= overrides
+  setGraphics(PRESENT ? 'sharp' : GFX[params.get('gfx')] ? params.get('gfx') : store.get('gfx', 'auto'), false);
   if (PRESENT) { $('app').dataset.present = CAPTION ? '1' : 'clean'; app.stepwise = false; app.follow = true; app.speed = 1; }
   $('opt-speed').value = String(app.speed);
   $('opt-stepwise').checked = app.stepwise;
@@ -587,16 +589,32 @@ function buildToc() {
     wrap.append(ul);
     body.append(wrap);
   });
+  // the same steps laid out for paper, if this copy of the guide was published with its docs/ folder
+  const manual = new URL(`../docs/manual-${app.variant}.html`, import.meta.url).href;
+  const variant = app.variant;
+  fetch(manual, { method: 'HEAD' }).then((r) => {
+    if (!r.ok || variant !== app.variant || body.querySelector('.toc-print')) return;
+    const a = document.createElement('a');
+    a.className = 'toc-print';
+    a.href = manual;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.innerHTML = '<b>Printable manual</b><span>Every step with its picture, laid out for paper or PDF.</span>';
+    body.append(a);
+  }).catch(() => { /* no docs folder here: no link */ });
 }
 function highlightToc() {
   const st = currentStep();
   for (const el of document.querySelectorAll('.toc-ch')) {
-    const cur = +el.dataset.ch === st.chapterIndex;
+    const ci = +el.dataset.ch;
+    const cur = ci === st.chapterIndex;
     el.classList.toggle('current', cur);
+    el.classList.toggle('done', ci < st.chapterIndex); // everything before the current step is behind you
     el.querySelector('.toc-steps').hidden = !cur;
   }
   for (const b of document.querySelectorAll('.toc-steps button')) {
     if (+b.dataset.step === st.index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    b.classList.toggle('done', +b.dataset.step < st.index);
   }
 }
 
@@ -763,6 +781,21 @@ function openDrawer(id, btn) {
   if (id === 'toc') document.querySelector('.toc-ch.current')?.scrollIntoView({ block: 'nearest' });
 }
 
+const GFX = { auto: ['Auto', 'Sharp at first; drops to a lighter picture if this device cannot keep up.'], sharp: ['Sharp', 'Full detail and soft shadows.'], fast: ['Fast', 'Fewer pixels and no shadows, for slow phones and old laptops.'] };
+function setGraphics(mode, persist = true) {
+  app.gfx = GFX[mode] ? mode : 'auto';
+  app.viewer.autoQuality = app.gfx === 'auto';
+  app.viewer.onQuality = showGraphics;
+  app.viewer.setQuality(app.gfx === 'fast' ? 2 : 0);
+  if (persist) store.set('gfx', app.gfx);
+  showGraphics();
+}
+function showGraphics() {
+  for (const b of document.querySelectorAll('#set-gfx button')) b.setAttribute('aria-pressed', String(b.dataset.key === app.gfx));
+  const note = $('gfx-note');
+  if (note) note.textContent = app.gfx === 'auto' && app.viewer.quality > 0 ? 'Auto has switched to a lighter picture because this device was drawing slowly. Choose Sharp to force full detail.' : GFX[app.gfx][1];
+}
+
 function setCartColour(key, persist = true) {
   const c = CART_COLOURS[key] || CART_COLOURS.sage;
   app.materials.get('cartPaint').color.set(c[1]);
@@ -841,6 +874,15 @@ function wireUi() {
     });
     fil.append(b);
   }
+  for (const [key, g] of Object.entries(GFX)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.textContent = g[0];
+    b.addEventListener('click', () => setGraphics(key));
+    $('set-gfx').append(b);
+  }
+  showGraphics();
   const cc = $('set-cart');
   for (const [key, c] of Object.entries(CART_COLOURS)) {
     const b = document.createElement('button');

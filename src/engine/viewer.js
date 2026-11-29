@@ -90,6 +90,13 @@ export class Viewer {
 
     this.dirty = true;
     this.frameCallbacks = [];
+    // graphics level: 0 sharp, 1 lighter, 2 fast. In auto mode it only ever steps down, when
+    // frames stay slow while the picture is moving (see _loop).
+    this.quality = 0;
+    this.autoQuality = false;
+    this._slowFrames = 0;
+    this._frameMs = 16;
+    this._moving = false;
     this._camAnim = null;
     this._last = performance.now();
     this._resize = this._resize.bind(this);
@@ -262,8 +269,34 @@ export class Viewer {
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
-    if (this.dirty) this.renderNow();
+    const draw = this.dirty;
+    if (draw) this.renderNow();
+    // Only frames that follow a drawn frame say anything about speed: an idle page draws nothing.
+    if (this.autoQuality && draw && this._moving && this.quality < 2) {
+      this._frameMs = this._frameMs * 0.9 + dt * 100;
+      this._slowFrames = this._frameMs > 45 ? this._slowFrames + 1 : 0;
+      if (this._slowFrames >= 40) { this.setQuality(this.quality + 1); this.onQuality?.(this.quality); }
+    }
+    this._moving = draw;
     requestAnimationFrame(this._loop);
+  }
+
+  // 0: full pixel density and soft shadows. 1: fewer pixels, smaller shadow map. 2: one pixel
+  // per CSS pixel and no shadows. Costs one hitch while the shaders are rebuilt.
+  setQuality(level) {
+    this.quality = Math.max(0, Math.min(2, level));
+    this._slowFrames = 0;
+    this._frameMs = 16;
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(this.quality === 0 ? Math.min(dpr, 2) : this.quality === 1 ? Math.min(dpr, 1.25) : 1);
+    const size = this.quality === 0 ? 2048 : 1024;
+    if (this.key.shadow.mapSize.x !== size) {
+      this.key.shadow.mapSize.set(size, size);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+    }
+    this.key.castShadow = this.quality < 2;
+    this._resize();
   }
 
   // Draw the scene right now. The loop calls this when something changed; frame-by-frame
