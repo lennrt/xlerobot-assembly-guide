@@ -100,7 +100,7 @@ node tools/record_video.cjs --variant kit --from w.motor --to w.right --size 128
 
 It opens the page with `?present=1`, where a caption replaces the controls and the camera is a function of the build clock, steps the clock by 1/fps and sends a screenshot of every frame to ffmpeg. Nothing plays in real time, so a slow machine takes longer but produces the same frames. The file extension picks the format (`.mp4`, `.webm`, `.gif`, `.webp`). Options: `--size`, `--fps`, `--speed`, `--from` and `--to` (step ids), `--theme light|dark`, `--scale`, `--quality`, `--labels on|off`, `--hold`, `--software`, `--headed`; `--help` lists them. An upright size such as `1080x1920` moves the caption to the bottom.
 
-The whole with-cart build is 6 min 21 s at normal speed. On a machine with no GPU expect roughly half a second per 1280×720 frame.
+The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×720 frame took between 0.6 and 1.1 seconds on the four-core machine this was tested on, which puts the whole build at 24 fps at around two hours. A GPU should be far quicker; that has not been measured. Several runs at once did not help there, because software rendering already uses every core.
 
 ## Sources
 
@@ -130,7 +130,8 @@ Checked on 2026-11-29 UTC, in headless Chromium with software rendering:
 - All 76 with-cart steps and all 67 kit-only steps render with no console errors, both part-way through the step and at its end.
 - An interaction test passes: autoplay and step-by-step stop, next/previous by button and keyboard, the exploded-view slider, the chapter drawer, switching build option while keeping the step, the scrubber, tapping a part, a deep link (`#cart-c-wheelL`), the `?tweak=1` editor applying an edited step, the viewpoint buttons, the blue copies and their switch, the chapter lists, the offer to continue on a second visit, and a phone-width layout that does not scroll sideways.
 - Presentation mode hides the controls, and seeking away and back gives the same camera position.
-- The recorder wrote short clips as `.mp4` (1280×720, 236 frames), `.webm`, `.gif` and `.webp`, plus an upright dark clip. The whole build has not been rendered in one piece.
+- The recorder rendered the overview chapter (26 s, 624 frames) and the head chapter (37 s, 899 frames) at 1280×720 and 24 fps as `.mp4`, and short clips as `.webm`, `.gif` and `.webp`, plus an upright dark clip. Frames from both chapters were looked at. The whole build has not been rendered in one piece.
+- The hosted-page build, laid out the way such a host serves it, loads and compiles with no errors.
 - The base64 mesh fallback used by the hosted-page build loads all 33 meshes when `meshes.bin` is absent.
 
 Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available), the recorder with a GPU or in a visible window (`--headed`), and whether a hosted copy runs inside a host's own page frame.
