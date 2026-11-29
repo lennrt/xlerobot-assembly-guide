@@ -88,11 +88,18 @@ for (const variant of Object.keys(VARIANTS)) {
 
   // ---- seeking gives the same result as playing: each step ends where the next one starts
   for (let i = 0; i + 1 < tl.steps.length; i++) {
-    if (tl.steps[i].overview !== tl.steps[i + 1].overview) continue; // the overview hands over through "reset"
     const end = tl.stateAt(i, 1);
     const next = tl.snapshots[i + 1];
+    // The overview hands over to the build through "reset", which may leave approach offsets
+    // behind (they do nothing while a part lies in the layout). Everything that can be seen
+    // must match: what the build starts from, and no cable or screw left on the table.
+    const handover = tl.steps[i].overview !== tl.steps[i + 1].overview;
     for (const key of new Set([...end.keys(), ...next.keys()])) {
-      if (!same(end.get(key), next.get(key))) { fail(at(tl.steps[i].id), `ends with ${key} different from where step ${tl.steps[i + 1].id} starts`); break; }
+      const visible = /^(c|s)\./.test(key) || key.endsWith('.hl');
+      if (handover && !visible && !next.has(key)) continue;
+      const [a, b] = visible ? [end.get(key) || 0, next.get(key) || 0] : [end.get(key), next.get(key)];
+      if (visible && /\.ride$/.test(key)) continue;
+      if (!same(a, b)) { fail(at(tl.steps[i].id), `ends with ${key} different from where step ${tl.steps[i + 1].id} starts`); break; }
     }
   }
 

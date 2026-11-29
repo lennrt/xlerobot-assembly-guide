@@ -363,8 +363,11 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
           if (!target) break;
           const keys = new Set([...target.keys(), ...R.keys()]);
           const nParts = Math.max(1, placeCounter);
+          // channels the target never mentions: highlights, cables and screws go back to nothing
+          // (the layout has no cables or screws in it), everything else is left alone
+          const clears = (key) => key.endsWith('.hl') || /^c\..+\.draw$/.test(key) || /^s\..+\.(vis|seat)$/.test(key);
           for (const key of keys) {
-            const to = target.has(key) ? target.get(key) : (key.endsWith('.hl') ? 0 : undefined);
+            const to = target.has(key) ? target.get(key) : (clears(key) ? 0 : undefined);
             const from = R.get(key);
             if (to === undefined || to === from) continue;
             if (key.endsWith('.hl')) continue;

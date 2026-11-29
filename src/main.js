@@ -240,6 +240,11 @@ function applyState() {
   if (app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
   if (app.selected) S.set(`p.${app.selected}.hl`, 1);
   if (currentStep().overview) S.set('x.ghost', 0); // the overview flies everything at once: no destinations to point out
+  // how much of the build is lying in the parts layout right now (its captions need parts under them)
+  let lying = 0;
+  const active = app.tl.helpers.partActive;
+  for (const id of active) if ((S.get(`p.${id}.stage`) ?? 1) < 0.02) lying++;
+  app.layoutShare = active.size ? lying / active.size : 0;
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
@@ -632,7 +637,7 @@ function updateLabels() {
     let x = 0;
     let y = 0;
     if (L.kind === 'group' || L.kind === 'qty') {
-      show = app.showLabels && layoutView && groupsOk;
+      show = app.showLabels && layoutView && groupsOk && app.layoutShare > 0.85;
       if (show) { const p = v.project(L.pos, out); if (!p) show = false; else { x = p.x; y = p.y + (L.kind === 'qty' ? 0 : 4); } }
       if (show && L.kind === 'qty' && camDist > 3.4) show = false;
       if (show) {

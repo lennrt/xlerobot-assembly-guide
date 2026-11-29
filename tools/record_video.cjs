@@ -128,7 +128,9 @@ async function main() {
 
     const started = Date.now();
     for (let n = 0; n < frames; n++) {
-      const t = Math.min(range.t1, range.t0 + (n * speed) / fps);
+      // stop a hair before the end of the range: the instant a step ends is also the start of the
+      // next one, and the closing hold must keep showing the step that was recorded
+      const t = Math.min(range.t1 - 1e-4, range.t0 + (n * speed) / fps);
       await page.evaluate((time) => { window.__xle.api.seek(time); return new Promise((r) => requestAnimationFrame(r)); }, t);
       const shot = await page.screenshot({ type: 'jpeg', quality: 95 });
       if (!ffmpeg.stdin.write(shot)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
