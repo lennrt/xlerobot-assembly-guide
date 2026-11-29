@@ -434,7 +434,10 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     if (lastIdx > 0 && timed[lastIdx].act.do === 'bench' && timed.slice(0, lastIdx).some((t) => t.act.do !== 'bench' && t.act.do !== 'wait')) {
       focusU = Math.max(0, norm(timed[lastIdx].start) - 1e-4);
     }
-    return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU };
+    // The moment that sums the step up in one picture: every action done, what is new still
+    // highlighted, and (if the step ends by parking its sub-assembly) before it is carried away.
+    const stillU = Math.max(0, Math.min(focusU, fadeOutA - 1e-4));
+    return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU, stillU };
   };
 
   // pass 1: the build itself (everything that is not the overview) from the initial state

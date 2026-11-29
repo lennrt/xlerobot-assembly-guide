@@ -21,6 +21,8 @@ export const VIEWS = {
 // The fixed viewpoints offered as buttons in the 3D view.
 export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top']];
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 export class Viewer {
   constructor(container, { reducedMotion = false } = {}) {
     this.container = container;
@@ -163,8 +165,11 @@ export class Viewer {
 
   // Move the picture inside the frame by a fraction of its width and height (positive = right
   // and up), so that what the camera looks at clears an overlay such as the video caption.
-  setViewShift(fx = 0, fy = 0) {
+  // `frame` is the share of the width and height, around that shifted centre, that poseFor
+  // may fill.
+  setViewShift(fx = 0, fy = 0, frame = [1, 1]) {
     this.shift = [fx, fy];
+    this.frame = frame;
     this._applyShift();
     this.camera.updateProjectionMatrix();
     this.dirty = true;
@@ -177,18 +182,30 @@ export class Viewer {
     else if (this.camera.view) this.camera.clearViewOffset();
   }
 
-  // Camera pose that frames a world-space box from a direction.
-  poseFor(box, dir = VIEWS.frontRight, { pad = 1.22, minRadius = 0.05, offset } = {}) {
+  // Camera pose that frames a world-space box from a direction: the nearest position at which
+  // all eight corners of the box are inside the picture, with `pad` to spare (1.3 = the box
+  // may reach 1/1.3 of the way from the centre to the edge it comes closest to).
+  poseFor(box, dir = VIEWS.frontRight, { pad = 1.22, minRadius = 0.05 } = {}) {
     const centre = box.getCenter(new THREE.Vector3());
-    const radius = Math.max(minRadius, box.getSize(new THREE.Vector3()).length() / 2);
-    const d = new THREE.Vector3(...(Array.isArray(dir) ? dir : VIEWS[dir] || VIEWS.frontRight)).normalize();
-    const vFov = (this.camera.fov * Math.PI) / 180;
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * this.camera.aspect);
-    const fov = Math.min(vFov, hFov);
-    const dist = (radius * pad) / Math.sin(fov / 2);
-    const target = centre.clone();
-    if (offset) target.add(new THREE.Vector3(...offset));
-    return { target, position: target.clone().addScaledVector(d, dist) };
+    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const r0 = half.length();
+    if (r0 < 1e-6) half.setScalar(minRadius / Math.sqrt(3)); else if (r0 < minRadius) half.multiplyScalar(minRadius / r0);
+    const back = new THREE.Vector3(...(Array.isArray(dir) ? dir : VIEWS[dir] || VIEWS.frontRight)).normalize(); // from the box toward the camera
+    const right = new THREE.Vector3().crossVectors(UP, back);
+    if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
+    right.normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const [fw, fh] = this.frame || [1, 1];
+    const tv = Math.tan((this.camera.fov * Math.PI) / 360) * fh;
+    const th = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect * fw;
+    let dist = 0;
+    const c = new THREE.Vector3();
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      c.set(sx * half.x, sy * half.y, sz * half.z);
+      // a corner nearer the camera looks larger, so each corner asks for its own distance
+      dist = Math.max(dist, c.dot(back) + pad * Math.max(Math.abs(c.dot(right)) / th, Math.abs(c.dot(up)) / tv));
+    }
+    return { target: centre, position: centre.clone().addScaledVector(back, dist) };
   }
 
   setPose(pose) {

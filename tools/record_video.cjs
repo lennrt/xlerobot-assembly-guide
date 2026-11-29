@@ -8,7 +8,12 @@
 // driven by the timeline), steps the build clock by 1/fps, and pipes a screenshot of every
 // frame to ffmpeg. Nothing is played back in real time, so a slow machine only takes longer;
 // the result is the same. The output format follows the file extension: .mp4, .webm, .gif
-// or .webp.
+// or .webp. An .mp4 or .webm gets a chapter marker for every chapter of the guide.
+//
+//   --subtitles        also write <out>.srt (the text of every step, timed), <out>.chapters.txt
+//                      (a chapter list for a video description) and <out>.ffmeta
+//   --captions off     leave the caption box out of the picture (use with --subtitles)
+//   --sidecars-only    write those three files for the range and render nothing
 //
 // Needs ffmpeg on the PATH and Playwright with its Chromium:
 //   npm install --no-save playwright && npx playwright install chromium
@@ -16,6 +21,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -32,6 +38,9 @@ const OPTIONS = {
   quality: ['18', 'x264/VP9 quality (CRF): lower is better and larger'],
   hold: ['1.5', 'seconds to hold the last frame'],
   labels: ['on', 'part callouts in the 3D view: on or off'],
+  captions: ['on', 'the caption box in the picture: on or off'],
+  subtitles: [false, 'also write <out>.srt, <out>.chapters.txt and <out>.ffmeta'],
+  'sidecars-only': [false, 'write the subtitle and chapter files and render nothing'],
   software: [false, 'force software rendering (no GPU)'],
   headed: [false, 'show the browser window while recording'],
 };
@@ -50,7 +59,7 @@ function parseArgs(argv) {
 }
 function usage() {
   console.log('usage: node tools/record_video.cjs [options]\n');
-  for (const [k, [d, help]] of Object.entries(OPTIONS)) console.log(`  --${k.padEnd(9)} ${help}${d !== '' && d !== false ? ` (default ${d})` : ''}`);
+  for (const [k, [d, help]] of Object.entries(OPTIONS)) console.log(`  --${k.padEnd(14)} ${help}${d !== '' && d !== false ? ` (default ${d})` : ''}`);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -67,13 +76,44 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-function encoderArgs(out, fps, quality) {
-  const input = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
+// ------------------------------------------------------------------- chapters and subtitles
+const plain = (html) => String(html || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+const clock = (sec, sep) => {
+  const ms = Math.max(0, Math.round(sec * 1000));
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
+};
+
+// steps: [{ t0, d, no, title, text, chapter }] on the build clock -> times in the video
+function sidecars(steps, { t0, speed, hold, title }) {
+  const at = (t) => (t - t0) / speed;
+  const end = at(steps[steps.length - 1].t0 + steps[steps.length - 1].d) + hold;
+  const chapters = [];
+  for (const s of steps) {
+    const last = chapters[chapters.length - 1];
+    if (last && last.title === s.chapter) last.end = at(s.t0 + s.d); else chapters.push({ title: s.chapter, start: at(s.t0), end: at(s.t0 + s.d) });
+  }
+  chapters[chapters.length - 1].end = end;
+  const srt = steps.map((s, i) => {
+    const stop = i === steps.length - 1 ? end : at(s.t0 + s.d) - 0.05;
+    return `${i + 1}\n${clock(at(s.t0), ',')} --> ${clock(stop, ',')}\n${s.no} ${s.title}\n${plain(s.text)}\n`;
+  }).join('\n');
+  const stamp = (sec) => { const t = Math.floor(sec); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const list = chapters.map((c) => `${stamp(c.start)} ${c.title}`).join('\n') + '\n';
+  const esc = (v) => String(v).replace(/([=;#\\\n])/g, '\\$1');
+  const ffmeta = [';FFMETADATA1', `title=${esc(title)}`, ...chapters.flatMap((c) => ['[CHAPTER]', 'TIMEBASE=1/1000', `START=${Math.round(c.start * 1000)}`, `END=${Math.round(c.end * 1000)}`, `title=${esc(c.title)}`])].join('\n') + '\n';
+  return { srt, list, ffmeta, chapters };
+}
+
+function encoderArgs(out, fps, quality, meta) {
+  const frames = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
+  // chapter markers travel in a second input; only the container formats that can hold them get it
+  const input = meta ? [...frames, '-i', meta, '-map', '0:v', '-map_metadata', '1', '-map_chapters', '1'] : frames;
   switch (path.extname(out).toLowerCase()) {
     case '.mp4': return [...input, '-c:v', 'libx264', '-preset', 'slow', '-crf', quality, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
     case '.webm': return [...input, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(+quality + 14), '-pix_fmt', 'yuv420p', out];
-    case '.gif': return [...input, '-filter_complex', 'split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', '-loop', '0', out];
-    case '.webp': return [...input, '-c:v', 'libwebp_anim', '-lossless', '0', '-q:v', '72', '-compression_level', '5', '-loop', '0', out];
+    case '.gif': return [...frames, '-filter_complex', 'split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', '-loop', '0', out];
+    case '.webp': return [...frames, '-c:v', 'libwebp_anim', '-lossless', '0', '-q:v', '72', '-compression_level', '5', '-loop', '0', out];
     default: throw new Error(`unsupported output type "${path.extname(out)}": use .mp4, .webm, .gif or .webp`);
   }
 }
@@ -96,10 +136,11 @@ async function main() {
   const args = ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(o.software ? ['--use-gl=angle', '--use-angle=swiftshader'] : [])];
   const browser = await chromium.launch({ headless: !o.headed, args });
   let ffmpeg;
+  let metaFile = null;
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +o.scale, colorScheme: o.theme === 'dark' ? 'dark' : 'light' });
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}${o.captions === 'off' ? '&caption=0' : ''}`);
     await page.waitForFunction('document.getElementById("app").dataset.ready === "1"', null, { timeout: 180000 });
     await page.evaluate(() => document.fonts.ready);
 
@@ -111,15 +152,28 @@ async function main() {
       const a = find(from, 0);
       const b = find(to, steps.length - 1);
       if (b < a) throw new Error('--to comes before --from');
-      return { t0: steps[a].t0, t1: steps[b].t0 + steps[b].duration, steps: b - a + 1, variant: app.variant };
+      const cues = steps.slice(a, b + 1).map((s) => ({ t0: s.t0, d: s.duration, title: s.title, text: s.text, chapter: app.tl.chapters[s.chapterIndex].title, no: `${s.chapterIndex + 1}.${String(s.indexInChapter + 1).padStart(2, '0')}` }));
+      return { t0: steps[a].t0, t1: steps[b].t0 + steps[b].duration, steps: b - a + 1, variant: app.variant, cues, title: `${document.querySelector('.brand-text strong')?.textContent || document.title} assembly` };
     }, [o.from, o.to, o.labels !== 'off']);
     if (range.variant !== o.variant) throw new Error(`unknown build option "${o.variant}": use cart or kit`);
+
+    const side = sidecars(range.cues, { t0: range.t0, speed, hold: +o.hold, title: `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}` });
+    const stem = out.replace(/\.[^.\\/]+$/, '');
+    if (o.subtitles || o['sidecars-only']) {
+      fs.writeFileSync(`${stem}.srt`, side.srt);
+      fs.writeFileSync(`${stem}.chapters.txt`, side.list);
+      fs.writeFileSync(`${stem}.ffmeta`, side.ffmeta);
+      console.log(`wrote ${stem}.srt, .chapters.txt and .ffmeta (${range.cues.length} steps, ${side.chapters.length} chapters)`);
+    }
+    if (o['sidecars-only']) return;
+    const withChapters = ['.mp4', '.webm'].includes(path.extname(out).toLowerCase());
+    if (withChapters) { metaFile = path.join(os.tmpdir(), `xlerobot-${process.pid}.ffmeta`); fs.writeFileSync(metaFile, side.ffmeta); }
 
     const span = (range.t1 - range.t0) / speed;
     const frames = Math.max(1, Math.round(span * fps)) + Math.round(+o.hold * fps);
     console.log(`${range.steps} steps, ${span.toFixed(1)} s of video (+${o.hold} s hold), ${frames} frames at ${width * o.scale}x${height * o.scale} -> ${out}`);
 
-    ffmpeg = spawn('ffmpeg', encoderArgs(out, fps, o.quality), { stdio: ['pipe', 'inherit', 'inherit'] });
+    ffmpeg = spawn('ffmpeg', encoderArgs(out, fps, o.quality, metaFile), { stdio: ['pipe', 'inherit', 'inherit'] });
     const done = new Promise((resolve, reject) => {
       ffmpeg.on('error', (e) => reject(new Error(e.code === 'ENOENT' ? 'ffmpeg was not found on the PATH' : e.message)));
       ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with code ${code}`))));
@@ -147,6 +201,7 @@ async function main() {
     console.log(`wrote ${out} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);
   } finally {
     if (ffmpeg && ffmpeg.exitCode === null) ffmpeg.kill();
+    if (metaFile) fs.rmSync(metaFile, { force: true });
     await browser.close();
     server.close();
   }

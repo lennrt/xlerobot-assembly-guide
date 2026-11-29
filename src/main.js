@@ -21,6 +21,8 @@ const TWEAK = params.has('tweak');
 // ?present=1 swaps the controls for captions and drives the camera from the timeline alone,
 // so any moment looks the same every time it is shown. tools/record_video.cjs uses it.
 const PRESENT = params.has('present');
+const CAPTION = PRESENT && params.get('caption') !== '0'; // &caption=0: the picture alone
+const STILL = PRESENT && params.has('still'); // &still=1: one picture per step, new parts named (tools/render_steps.cjs)
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CART_COLOURS = { sage: ['Grey-green', 0x8fa39a], white: ['White', 0xe7e5df], yellow: ['Yellow', 0xe2b227], black: ['Black', 0x2a2c30] };
 
@@ -38,7 +40,7 @@ const app = {
 window.__xle = app; // handy in the console and for automated checks
 app.api = {
   goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id),
-  seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u),
+  seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u), still: (i) => still(i),
 };
 
 // ------------------------------------------------------------------------------------ boot
@@ -65,7 +67,7 @@ async function boot() {
   app.showLabels = store.get('labels', true);
   app.ghost = store.get('ghost', true);
   $('opt-ghost').checked = app.ghost;
-  if (PRESENT) { $('app').dataset.present = '1'; app.stepwise = false; app.follow = true; app.speed = 1; }
+  if (PRESENT) { $('app').dataset.present = CAPTION ? '1' : 'clean'; app.stepwise = false; app.follow = true; app.speed = 1; }
   $('opt-speed').value = String(app.speed);
   $('opt-stepwise').checked = app.stepwise;
   $('opt-follow').checked = app.follow;
@@ -74,6 +76,7 @@ async function boot() {
   const fromHash = parseHash();
   const variant = params.get('variant') || fromHash?.variant || store.get('variant', 'cart');
   const saved = store.get('pos', null); // where the last visit stopped; read before it is overwritten
+  presentShift(); // before any camera pose is worked out
   buildVariant(VARIANTS[variant] ? variant : 'cart');
   wireUi();
   const startId = params.get('step') || fromHash?.step;
@@ -84,7 +87,6 @@ async function boot() {
   app.viewer.onFrame(tick);
   app.viewer.afterRender = updateLabels;
   app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if (app.follow && !app.viewer.userMoved) frameStep(false); };
-  presentShift();
   app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); if (app.viewOverride) { app.viewOverride = null; syncViewButtons(); } };
   if (!reducedMotion && !startId && !params.has('static')) play();
   setTimeout(() => $('hint').classList.add('gone'), 9000);
@@ -282,13 +284,22 @@ function poseForStep(i, phase = 'main', view = null) {
     box = app.layout.bounds.clone();
     box.max.y = 0.1;
   } else {
-    const fu = phase === 'after' ? 1 : (step.focusU ?? 1);
+    // 'still' frames the finished step alone, without the room the moving parts needed
+    const fu = phase === 'after' ? 1 : phase === 'still' ? step.stillU : (step.focusU ?? 1);
     const S = app.tl.stateAt(i, fu);
     app.rig.evaluate(S);
     const ids = focusIds(step, S);
     box = app.rig.boxOf(ids);
+    // a part that is left hovering has its destination (the blue copy) in the picture too
+    if (!step.overview) {
+      const dest = new THREE.Box3();
+      for (const id of ids) {
+        if (!step.touched.includes(id) || !S.get(`p.${id}.off`)) continue;
+        if ((S.get(`p.${id}.stage`) ?? 1) >= 1 && (S.get(`p.${id}.seat`) ?? 1) < 1) box.union(app.rig.seatedBox(id, dest));
+      }
+    }
     // include where this step's parts hover before they are pushed home
-    if (!step.overview && phase !== 'after') {
+    if (!step.overview && phase === 'main') {
       const S2 = app.tl.stateAt(i, fu * 0.5);
       app.rig.evaluate(S2);
       const staged = ids.filter((id) => step.touched.includes(id) && (S2.get(`p.${id}.stage`) ?? 1) >= 0.999);
@@ -315,7 +326,7 @@ function poseForStep(i, phase = 'main', view = null) {
     }
     app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
   }
-  const pose = app.viewer.poseFor(box, view || step.view || 'frontRight', { pad: step.pad ?? (step.focus === 'layout' ? 1.0 : step.focus === 'robot' ? 1.12 : 1.3), minRadius: 0.07 });
+  const pose = app.viewer.poseFor(box, view || step.view || 'frontRight', { pad: (step.pad ?? (step.focus === 'layout' ? 1.06 : step.focus === 'robot' ? 1.14 : 1.3)) * (STILL && step.focus === 'layout' ? 1.25 : 1), minRadius: 0.07 });
   app.poseCache.set(key, pose);
   return pose;
 }
@@ -329,6 +340,21 @@ function frameStep(fly = true) {
   if (PRESENT) { app.viewer.setPose(cameraAt(app.index, app.u)); return; }
   const pose = poseForStep(app.index, app.camPhase, app.viewOverride);
   if (fly && !reducedMotion) app.viewer.flyTo(pose, 1.0); else app.viewer.setPose(pose);
+}
+
+// Draw the one picture that sums a step up (see stillU in timeline.js), from the step's own
+// viewpoint. Used with ?present=1&caption=0&still=1 to make the pictures of the printed manual.
+function still(i) {
+  const st = app.tl.steps[i];
+  app.playing = false;
+  const changed = i !== app.index;
+  app.index = i; app.u = st.stillU; app.explodeOverride = null;
+  if (changed) { app.viewOverride = null; renderPanel(); updateHash(); }
+  applyState();
+  app.viewer.setPose(poseForStep(i, 'still'));
+  updateTransport();
+  app.viewer.renderNow();
+  return { index: i, id: st.id, title: st.title };
 }
 
 // The camera as a function of the build clock alone: ease in from where the previous step
@@ -347,12 +373,17 @@ function cameraAt(i, u) {
   return pose;
 }
 
-// In presentation mode the caption covers part of the frame: slide the picture clear of it
-// (to the right on a wide frame, upward on an upright one).
+// How much of the picture the camera may fill. The page keeps clear of the buttons along the
+// top and the hint along the bottom. In presentation mode the caption covers part of the
+// frame, so the picture slides clear of it: to the right on a wide frame, upward on an
+// upright one. Without a caption (stills) only a margin for the part names is kept.
 function presentShift() {
-  if (!PRESENT) return;
   const [w, h] = app.viewer.size;
-  if (w >= h) app.viewer.setViewShift(0.19, 0); else app.viewer.setViewShift(0, 0.13);
+  if (!PRESENT) app.viewer.setViewShift(0, 0, [0.96, 0.82]);
+  else if (!CAPTION) app.viewer.setViewShift(0, 0, [1.2, 1.1]); // a part fills well under its bounding box, and nothing moves in a still
+  else if (w >= h) app.viewer.setViewShift(0.19, 0, [0.58, 0.94]);
+  else app.viewer.setViewShift(0, 0.13, [0.94, 0.68]);
+  app.poseCache.clear();
 }
 
 function syncViewButtons() {
@@ -606,7 +637,13 @@ function updateLabels() {
   // which parts get a callout: the selection first, then what this step is fitting right now
   const callouts = [];
   if (app.selected && app.rig.items.get(app.selected)?.object.visible) callouts.push(app.selected);
-  if (app.showLabels && app.u < 0.98) {
+  if (STILL) {
+    // a still names what this step adds, wherever it is by now
+    for (const id of step.placed) {
+      if (callouts.length >= 4) break;
+      if (app.robot.parts[id].kind !== 'horn' && !callouts.some((c) => describe(c).name === describe(id).name)) callouts.push(id);
+    }
+  } else if (app.showLabels && app.u < 0.98) {
     for (const id of step.touched) {
       if (callouts.length >= 3) break;
       if (id.includes(':') || callouts.includes(id)) continue;

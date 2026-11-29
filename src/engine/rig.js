@@ -309,6 +309,10 @@ export class Rig {
             const gm = this._ghost(item).matrix.multiplyMatrices(fw, part.local);
             if (rideD) { const e = gm.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
           }
+        } else if (!off && hl > 0.02 && stage > 0.01 && stage < 0.99) {
+          // a part put straight down (the first of a sub-assembly): mark the spot while it flies over
+          ga = clamp01(stage * 8) * clamp01((1 - stage) * 2.5) * clamp01(hl * 3);
+          if (ga > 0.004) this._ghost(item).matrix.multiplyMatrices(fw, part.local);
         }
       }
       if (item.ghost) {
@@ -484,6 +488,14 @@ export class Rig {
       box.union(b);
     }
     return box;
+  }
+
+  // World box of a part where it will sit once fitted, for the current frame poses.
+  seatedBox(id, box = new THREE.Box3()) {
+    const item = this.items.get(id);
+    if (!item) return box.makeEmpty();
+    const local = item.object.isMesh ? item.object.geometry.boundingBox : item.object.userData.localBox;
+    return box.copy(local).applyMatrix4(this.seatedWorld(id, _m));
   }
 
   pick(raycaster) {
