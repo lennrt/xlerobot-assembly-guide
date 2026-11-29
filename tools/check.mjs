@@ -7,40 +7,27 @@
 //
 // It exits with status 1 if anything is wrong. It does not draw anything, so it cannot tell
 // whether a step looks right: for that, open the page.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as THREE from '../vendor/three/three.module.min.js';
-import { parseAssets } from '../src/engine/assets.js';
-import { Materials } from '../src/engine/materials.js';
-import { buildRobot } from '../src/engine/robot.js';
-import { Rig } from '../src/engine/rig.js';
-import { Cables } from '../src/engine/cables.js';
-import { compileTimeline } from '../src/engine/timeline.js';
 import { computeLayout } from '../src/engine/layout.js';
 import { VIEWS } from '../src/engine/viewer.js';
-import { buildModel, screwGeometry, cartLayout } from '../src/models/index.js';
 import { SCREWS } from '../src/models/dims.js';
-import { chapters } from '../tutorial/steps.js';
-import { VARIANTS, ASSEMBLIES, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, ASSEMBLIES, describe, layoutGroups, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { stepHardware } from '../tutorial/summary.js';
+import { readPack, loadAssets, compile } from './lib/build.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel));
 const problems = [];
 const notes = [];
 const fail = (where, what) => problems.push(`${where}: ${what}`);
 
 // ------------------------------------------------------------------------------- mesh pack
-const manifest = JSON.parse(read('assets/meshes.json'));
-const cad = JSON.parse(read('assets/cad.json'));
-const bin = read('assets/meshes.bin');
+const pack = readPack();
+const { manifest, bin } = pack;
 if (bin.byteLength !== manifest.bytes) fail('assets', `meshes.bin is ${bin.byteLength} bytes but meshes.json says ${manifest.bytes}`);
 for (const [name, m] of Object.entries(manifest.meshes)) {
   const end = Math.max(m.pos + m.v * 6, m.nrm + m.v * 3, m.idx + m.tris * 3 * (m.idxType === 'u16' ? 2 : 4));
   if (end > bin.byteLength) fail('assets', `mesh ${name} runs past the end of meshes.bin`);
   if (!m.source) fail('assets', `mesh ${name} does not record its source file`);
 }
-const assets = parseAssets(manifest, cad, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+const assets = loadAssets(pack);
 
 // ------------------------------------------------------------------------------ static data
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
@@ -58,14 +45,9 @@ const same = (a, b) => {
 const summary = {};
 for (const variant of Object.keys(VARIANTS)) {
   const at = (step) => `${variant} · ${step}`;
-  const robot = buildRobot(assets, cartLayout());
-  const materials = new Materials();
-  const rig = new Rig({ robot, assets, materials, buildModel, screwGeometry });
-  for (const lp of LOOSE_PARTS) rig.addLoosePart({ ...lp, frame: 'world', local: new THREE.Matrix4(), loose: true }, buildModel);
-  const defs = cableDefs(variant);
-  const cables = new Cables({ rig, materials, defs });
-  let tl;
-  try { tl = compileTimeline({ chapters, variant, rig, spots: SPOTS, dims: SCREWS }); } catch (e) { fail(variant, `the steps do not compile: ${e.message}`); continue; }
+  let built;
+  try { built = compile(assets, variant); } catch (e) { fail(variant, `the steps do not compile: ${e.message}`); continue; }
+  const { robot, rig, cables, defs, tl } = built;
   const active = tl.helpers.partActive;
 
   for (const w of new Set(tl.warnings)) fail(variant, w);
@@ -92,7 +74,6 @@ for (const variant of Object.keys(VARIANTS)) {
       if (a.do === 'screws') {
         if (!SCREWS[a.kind]) fail(at(st.id), `screw size "${a.kind}" has no dimensions in src/models/dims.js`);
         if (!FASTENERS[a.kind]) fail(at(st.id), `screw size "${a.kind}" has no entry in FASTENERS (tutorial/kit.js)`);
-        totals[a.kind] = (totals[a.kind] || 0) + [].concat(a.at).length;
       }
       if (a.do === 'cable') for (const id of [].concat(a.id)) {
         if (!defs.some((d) => d.id === id)) fail(at(st.id), `cable "${id}" is not defined in cableDefs (tutorial/kit.js)`);
@@ -100,10 +81,8 @@ for (const variant of Object.keys(VARIANTS)) {
       if (a.do === 'bench' || a.do === 'detach') { if (typeof a.to === 'string' && !SPOTS[a.to]) fail(at(st.id), `bench spot "${a.to}" is not in SPOTS (tutorial/kit.js)`); }
       if ((a.do === 'attach' || a.do === 'bench' || a.do === 'detach') && !robot.frames[a.frame]?.detachable) fail(at(st.id), `"${a.frame}" is not a sub-assembly that can be moved`);
     }
-    for (const [k, n] of st.hardware || []) {
-      if (!(n > 0)) fail(at(st.id), `hardware "${k}" needs a count`);
-      totals[k] = (totals[k] || 0) + n;
-    }
+    for (const [k, n] of st.hardware || []) if (!(n > 0)) fail(at(st.id), `hardware "${k}" needs a count`);
+    for (const [k, n] of stepHardware(st, variant)) totals[k] = (totals[k] || 0) + n;
     for (const f of st.attached) if (!(f in ASSEMBLIES) && robot.frames[f].parent !== 'cart' && robot.frames[f].parent !== 'world') notes.push(`${at(st.id)}: sub-assembly "${f}" has no name in ASSEMBLIES`);
   }
 

@@ -4,6 +4,8 @@ An interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit (dual arm +
 
 This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers.
 
+The same steps as plain text, for reading, searching or printing: [with the IKEA cart](docs/steps-cart.md), [kit only](docs/steps-kit.md).
+
 ![The finished robot in the guide's last chapter](docs/preview-finished.png)
 
 | | |
@@ -48,11 +50,14 @@ Everything you are likely to change is data in two files:
 
 `?tweak=1` adds an editor to the step sheet: edit the current step's JSON, press **Apply** to recompile and replay it, then copy it back into `steps.js`. Tapping a part in that mode shows its id and the fastener anchors on it.
 
-After a change, run the self-check. It needs only Node (tested with Node 22):
+After a change, run the self-check and regenerate the text listings. Both need only Node (tested with Node 22):
 
 ```sh
-node tools/check.mjs
+node tools/check.mjs          # look for mistakes in the steps
+node tools/export_steps.mjs   # rewrite docs/steps-cart.md and docs/steps-kit.md
 ```
+
+`npm run check` runs the first and then confirms that the listings are up to date. The listings make a change to the steps reviewable as a text diff.
 
 It builds the robot from the mesh pack, compiles both build options and reports unknown part, anchor, cable, screw-size, source, view and bench-spot names, parts that are never fitted, parts without a name or a place in the parts layout, and steps that do not end where the next one starts. It also prints the step count, the screw totals and how many steps come from each source. The same warnings appear in the browser console when the page compiles the steps. The check does not draw anything, so it cannot tell whether a step looks right.
 
@@ -62,7 +67,9 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 
 | Path | Role |
 | --- | --- |
-| `tutorial/` | Step data and kit catalogue (edit these) |
+| `tutorial/steps.js`, `tutorial/kit.js` | Step data and kit catalogue (edit these) |
+| `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
+| `docs/steps-cart.md`, `docs/steps-kit.md` | Every step as plain text (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
 | `src/engine/timeline.js` | Compiles steps into tweens; `stateAt(step, progress)` is a pure function, so any moment can be shown directly |
 | `src/engine/rig.js`, `cables.js`, `layout.js`, `viewer.js` | Posing, cables, the parts layout, and the renderer/camera |
@@ -70,6 +77,7 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 | `assets/` | Generated mesh pack (`meshes.bin`, `meshes.json`) and `cad.json` |
 | `tools/build_meshes.py` | Regenerates `assets/` from the upstream CAD |
 | `tools/check.mjs` | Self-check for the step data; runs in Node without a browser |
+| `tools/export_steps.mjs` | Writes the plain-text step listings in `docs/` |
 | `tools/record_video.cjs` | Renders the build to a video file, frame by frame |
 | `tools/serve.sh` | Loopback static server |
 | `tools/build_hosted_page.py` | Single-file page builder for hosts that wrap the page in their own document (re-encodes the mesh pack as base64 text, which the loader falls back to) |
@@ -114,7 +122,7 @@ Every step names where it comes from. Of the 76 with-cart steps: 33 follow the S
 
 Checked on 2026-11-29 UTC, in headless Chromium with software rendering:
 
-- `node tools/check.mjs` reports no problems for either build option. To see that it catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one.
+- `node tools/check.mjs` reports no problems for either build option, and `node tools/export_steps.mjs --check` confirms the text listings in `docs/` match the steps. To see that it catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one.
 - All 76 with-cart steps and all 67 kit-only steps render with no console errors, both part-way through the step and at its end.
 - An interaction test passes: autoplay and step-by-step stop, next/previous by button and keyboard, the exploded-view slider, the chapter drawer, switching build option while keeping the step, the scrubber, tapping a part, a deep link (`#cart-c-wheelL`), the `?tweak=1` editor applying an edited step, the viewpoint buttons, the blue copies and their switch, the chapter lists, the offer to continue on a second visit, and a phone-width layout that does not scroll sideways.
 - Presentation mode hides the controls, and seeking away and back gives the same camera position.

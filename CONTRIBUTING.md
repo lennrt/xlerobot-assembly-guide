@@ -16,8 +16,9 @@ Differences in kit contents (parts, screw sizes, cable lengths) are welcome too.
 
 1. Edit [`tutorial/steps.js`](tutorial/steps.js). The header of the file explains every field and action. Names, descriptions and the kit list are in [`tutorial/kit.js`](tutorial/kit.js).
 2. Run `node tools/check.mjs`. It must end with "No problems found."
-3. Look at the step: `./tools/serve.sh`, then open the page with `?tweak=1` to get the part ids, the anchor names and a live editor.
-4. In the pull request, say what you compared the step with.
+3. Run `node tools/export_steps.mjs` to regenerate the text listings in `docs/`, and commit them with your change. Their diff shows a reviewer exactly what changed in the sequence.
+4. Look at the step: `./tools/serve.sh`, then open the page with `?tweak=1` to get the part ids, the anchor names and a live editor.
+5. In the pull request, say what you compared the step with.
 
 Keep one topic to a pull request.
 

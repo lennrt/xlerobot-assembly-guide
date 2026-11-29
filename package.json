@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "scripts": {
     "start": "tools/serve.sh",
-    "check": "node tools/check.mjs",
+    "check": "node tools/check.mjs && node tools/export_steps.mjs --check",
+    "steps": "node tools/export_steps.mjs",
     "record": "node tools/record_video.cjs"
   }
 }

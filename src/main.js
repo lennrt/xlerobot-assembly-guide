@@ -12,7 +12,8 @@ import { Cables } from './engine/cables.js';
 import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
 import { chapters as CHAPTERS } from '../tutorial/steps.js';
-import { VARIANTS, KIT, MOTOR_PLAN, ASSEMBLIES, cableKind, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { chapterNeeds, stepHardware as hardwareOf } from '../tutorial/summary.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -153,7 +154,7 @@ function buildVariant(variant) {
     v.scene.add(mesh);
   }
   app.totals = totals;
-  app.needs = chapterNeeds(tl, robot);
+  app.needs = chapterNeeds(tl, robot, variant).map(needsRows);
 
   // the mat covers the layout and the work area in front of it
   const matBox = layout.bounds.clone();
@@ -372,51 +373,21 @@ const SCREW_SVG = (kind) => {
   return `<svg width="${w}" height="20" viewBox="0 0 ${w} 20" aria-hidden="true"><rect x="1" y="${cy - head / 2}" width="${hh}" height="${head}" rx="1.4" fill="currentColor"/><rect x="${1 + hh}" y="${cy - sh / 2}" width="${len}" height="${sh}" fill="currentColor" opacity="0.7"/></svg>`;
 };
 
-function stepHardware(step) {
-  const counts = new Map();
-  for (const a of step.actions || []) if (a.do === 'screws' && (!a.variants || a.variants.includes(app.variant))) counts.set(a.kind, (counts.get(a.kind) || 0) + [].concat(a.at).length);
-  for (const [k, n] of step.hardware || []) counts.set(k, (counts.get(k) || 0) + n);
-  return [...counts];
-}
+const stepHardware = (step) => hardwareOf(step, app.variant);
 
-// What a chapter consumes, so it can be gathered before starting: the parts that leave the
-// layout in it, the sub-assemblies built earlier that it brings in, and its screws and tools.
-function chapterNeeds(tl, robot) {
-  return tl.chapters.map((ch) => {
-    if (ch.overview || ch.id === 'prep') return null;
-    const steps = tl.steps.slice(ch.first, ch.first + ch.count);
-    const parts = new Map();
-    const motors = [];
-    let horns = 0;
-    for (const st of steps) for (const id of st.placed) {
-      const p = robot.parts[id];
-      if (p.kind === 'horn') horns++;
-      else if (p.kind === 'servo') motors.push(('LRH'.includes(id[0]) ? id[0] : 'W') + p.servoNum);
-      else { const name = describe(id).name; parts.set(name, (parts.get(name) || 0) + 1); }
-    }
-    const hardware = new Map();
-    for (const st of steps) for (const [k, n] of stepHardware(st)) hardware.set(k, (hardware.get(k) || 0) + n);
-    const tools = new Set();
-    for (const k of hardware.keys()) if (FASTENERS[k]?.tool) tools.add(FASTENERS[k].tool);
-    for (const st of steps) for (const id of [].concat(Array.isArray(st.focus) ? st.focus : [])) if (id.startsWith('X.')) tools.add(describe(id).name);
-    const built = [...new Set(steps.flatMap((st) => st.attached))].map((f) => ASSEMBLIES[f]).filter(Boolean);
-    const cables = new Map();
-    for (const st of steps) for (const id of st.touched) {
-      if (!id.startsWith('cable:')) continue;
-      const kind = cableKind(id.slice(6));
-      if (kind) cables.set(kind, (cables.get(kind) || 0) + 1);
-    }
-    const count = (map) => [...map].map(([name, n]) => `<span class="n"><b>${n}×</b> ${esc(name)}</span>`).join(' ');
-    const rows = [];
-    if (built.length) rows.push(['Built earlier', esc(built.join(', ').replace(/^./, (c) => c.toUpperCase()))]);
-    if (motors.length) rows.push([motors.length === 1 ? 'Motor' : 'Motors', motors.map((m) => `<b class="tagid">${esc(m)}</b>`).join(' ')]);
-    if (horns) rows.push(['Horns', `${horns}, from the motor boxes`]);
-    if (parts.size) rows.push(['Parts', esc([...parts].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(', '))]);
-    if (hardware.size) rows.push(['Screws', count(new Map([...hardware].map(([k, n]) => [FASTENERS[k]?.name || k, n])))]);
-    if (cables.size) rows.push(['Cables', count(cables)]);
-    if (tools.size) rows.push(['Tools', esc([...tools].join(', '))]);
-    return rows.length ? rows : null;
-  });
+// The "gather for this chapter" list as [label, html] rows; the data comes from tutorial/summary.js.
+function needsRows(needs) {
+  if (!needs) return null;
+  const count = (list) => list.map(([name, n]) => `<span class="n"><b>${n}×</b> ${esc(name)}</span>`).join(' ');
+  const rows = [];
+  if (needs.built.length) rows.push(['Built earlier', esc(needs.built.join(', ').replace(/^./, (c) => c.toUpperCase()))]);
+  if (needs.motors.length) rows.push([needs.motors.length === 1 ? 'Motor' : 'Motors', needs.motors.map((m) => `<b class="tagid">${esc(m)}</b>`).join(' ')]);
+  if (needs.horns) rows.push(['Horns', `${needs.horns}, from the motor boxes`]);
+  if (needs.parts.length) rows.push(['Parts', esc(needs.parts.map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(', '))]);
+  if (needs.screws.length) rows.push(['Screws', count(needs.screws)]);
+  if (needs.cables.length) rows.push(['Cables', count(needs.cables)]);
+  if (needs.tools.length) rows.push(['Tools', esc(needs.tools.join(', '))]);
+  return rows;
 }
 
 function renderPanel() {
