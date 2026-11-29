@@ -6,6 +6,10 @@ This is an **unofficial** guide. It is not produced or endorsed by the kit's mak
 
 The same steps as plain text, for reading, searching or printing: [with the IKEA cart](docs/steps-cart.md), [kit only](docs/steps-kit.md).
 
+![The overview chapter: every part flies into place, then the exploded view closes into the finished robot](docs/demo.gif)
+
+The animation above is the guide's overview chapter, recorded with [`tools/record_video.cjs`](#recording-a-video). The screenshots below show the page itself.
+
 ![The finished robot in the guide's last chapter](docs/preview-finished.png)
 
 | | |
