@@ -106,7 +106,10 @@ code { font: 0.92em ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; 
 .notice { border: 0.3mm solid var(--line); border-left: 1.2mm solid var(--accent); border-radius: 1.5mm; padding: 3mm 4mm; margin: 5mm 0; max-width: 160mm; }
 .legend { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin: 4mm 0; color: var(--ink-2); }
 .legend i { display: inline-block; width: 4mm; height: 4mm; border-radius: 1mm; vertical-align: -0.8mm; margin-right: 1.5mm; }
-.cover-pic { width: 100%; border: 0.3mm solid var(--line); border-radius: 2mm; margin: 4mm 0; }
+.cover-pic { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 2mm; margin: 4mm 0; }
+.block { break-inside: avoid; margin-top: 6mm; }
+.front h3 { font-size: 13pt; margin-bottom: 2mm; }
+h3 { break-after: avoid; }
 .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 4mm 0; }
 .gallery figure, .step figure { margin: 0; }
 .gallery img, .step img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.5mm; background: #eef1f4; }
@@ -160,21 +163,23 @@ function renderHtml(variant, { robot, tl }) {
   if (done && picture(variant, done.id)) h.push(`<img class="cover-pic" src="${picture(variant, done.id)}" alt="The finished build" width="880" height="550">`);
   h.push(`<div class="notice"><p><strong>Unofficial.</strong> This manual is not produced or endorsed by the kit's makers or sellers. It is the printable form of an interactive 3D guide and is generated from the same step data.</p><p>${checks} of its ${tl.steps.filter((s) => !s.overview).length} steps are marked <strong>Check this step</strong>: they are not in a written manual yet and were worked out from the CAD and from photos. Compare those with the official assembly video. Kit contents change between batches: trust your packing list over this one.</p></div>`);
   h.push(`<div class="legend"><span><i style="background:#e0902f"></i>Orange: what the step adds</span><span><i style="background:var(--blue);opacity:0.55"></i>Blue: where a part still in the hand will go</span><span>Left and right are the robot's own, seen from behind it</span></div>`);
-  h.push('<h3>Chapters</h3>\n<ol class="toc">');
-  tl.chapters.forEach((ch) => { if (!ch.overview) h.push(`<li>${esc(ch.title)} <span>· ${ch.count} ${ch.count === 1 ? 'step' : 'steps'}${ch.optional ? ' · optional' : ''}</span></li>`); });
-  h.push('</ol>');
-  h.push('<h3 style="margin-top:5mm">Screws for the whole build</h3>\n<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>');
-  for (const [k, n] of totals) h.push(`<tr><td class="n">${n} ×</td><td class="n">${esc(fastenerName(k))}</td><td>${esc(FASTENERS[k]?.note || '')}</td><td>${esc(FASTENERS[k]?.tool || '')}</td></tr>`);
-  h.push('</table>');
-  // the overview chapter is animation in the guide; in print it is a small gallery
-  const gallery = tl.steps.filter((s) => s.overview && !/reset|done/i.test(s.id) && picture(variant, s.id));
-  if (gallery.length) h.push(`<div class="gallery">${gallery.map((s) => `<figure>${img(s, s.title)}<figcaption>${esc(s.title)}</figcaption></figure>`).join('')}</div>`);
   h.push('</header>');
+  // chapters keep the numbers they have in the interactive guide, so "step 3.02" means the same in both
+  h.push('<section class="chapter front">\n<h3>Chapters</h3>\n<ol class="toc">');
+  tl.chapters.forEach((ch, ci) => h.push(`<li value="${ci + 1}">${esc(ch.title)} <span>· ${ch.overview ? 'the parts and the finished build' : `${ch.count} ${ch.count === 1 ? 'step' : 'steps'}`}${ch.optional ? ' · optional' : ''}</span></li>`));
+  h.push('</ol>');
+  h.push('<div class="block"><h3>Screws for the whole build</h3>\n<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>');
+  for (const [k, n] of totals) h.push(`<tr><td class="n">${n} ×</td><td class="n">${esc(fastenerName(k))}</td><td>${esc(FASTENERS[k]?.note || '')}</td><td>${esc(FASTENERS[k]?.tool || '')}</td></tr>`);
+  h.push('</table></div>');
+  // the overview chapter is animation in the guide; in print it is a small gallery
+  const oi = tl.chapters.findIndex((c) => c.overview);
+  const gallery = tl.steps.filter((s) => s.overview && !/reset|done/i.test(s.id) && picture(variant, s.id));
+  if (oi >= 0 && gallery.length) h.push(`<div class="block"><h3>${oi + 1}. ${esc(tl.chapters[oi].title)}</h3><div class="gallery">${gallery.map((s) => `<figure>${img(s, s.title)}<figcaption>${esc(s.title)}</figcaption></figure>`).join('')}</div></div>`);
+  h.push('</section>');
 
-  let number = 0;
   tl.chapters.forEach((ch, ci) => {
     if (ch.overview) return;
-    number++;
+    const number = ci + 1;
     h.push(`<section class="chapter">\n<h2>${number}. ${esc(ch.title)}</h2>`);
     if (ch.summary || ch.optional) h.push(`<p class="sum">${esc(ch.summary || '')}${ch.optional ? ` ${esc(ch.optional)}` : ''}</p>`);
     const n = needs[ci];

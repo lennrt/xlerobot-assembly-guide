@@ -29,6 +29,8 @@ Every part, the exploded view, and the finished build.
 
 `#kit-o-layout`
 
+![1.01 Everything, laid out](steps/kit/o-layout.jpg)
+
 Every part in the build, sorted the way you will use it. Drag to look around. Tap any part to see what it is.
 
 - **Tip:** Groups marked "you supply" are not in the kit.
@@ -37,17 +39,23 @@ Every part in the build, sorted the way you will use it. Drag to look around. Ta
 
 `#kit-o-explode`
 
+![1.02 How it goes together](steps/kit/o-explode.jpg)
+
 The parts fly in, in the order you will fit them, and stop just short of their place. Drag the slider to pull the robot apart or push it together.
 
 ### 1.03 What the kit builds on its own
 
 `#kit-o-doneKit`
 
+![1.03 What the kit builds on its own](steps/kit/o-doneKit.jpg)
+
 Without the cart you still build both arms, the head, the arm base and both wheel modules, and you can wire and test everything on a table. The cart can come later.
 
 ### 1.04 Back to the start
 
 `#kit-o-reset`
+
+![1.04 Back to the start](steps/kit/o-reset.jpg)
 
 Everything returns to the layout. From here on, one part at a time.
 
@@ -58,6 +66,8 @@ Check the kit, gather tools, number the motors.
 ### 2.01 Check what you have
 
 `#kit-p-kit`
+
+![2.01 Check what you have](steps/kit/p-kit.jpg)
 
 Lay everything out and tick it off against this list before you start.
 
@@ -85,6 +95,8 @@ You supply:
 
 `#kit-p-tools`
 
+![2.02 Tools](steps/kit/p-tools.jpg)
+
 A small Phillips screwdriver for the M2 screws, a 2.5 mm hex key for the M3 screws, flush cutters and a marker. They are not in the kit.
 
 - **Tip:** Allow two to four hours from loose parts, or one to two if the arms came assembled.
@@ -93,6 +105,8 @@ A small Phillips screwdriver for the M2 screws, a 2.5 mm hex key for the M3 scre
 ### 2.03 Number every motor
 
 `#kit-p-label`
+
+![2.03 Number every motor](steps/kit/p-label.jpg)
 
 The 16 motors are identical, but each needs its own ID. Write a label on each one now: L1 to L6 and R1 to R6 for the arms, H7 and H8 for the head, W9 and W10 for the wheels.
 
@@ -110,6 +124,8 @@ The 16 motors are identical, but each needs its own ID. Write a label on each on
 ### 2.04 Set each motor's ID
 
 `#kit-p-ids`
+
+![2.04 Set each motor's ID](steps/kit/p-ids.jpg)
 
 New motors all ship as ID 1. Connect one motor at a time to a control board, with the board on USB and 12 V, and write its ID. For the twelve arm motors, `lerobot-setup-motors` walks you through it. For IDs 7 to 10, use a Feetech configuration tool such as the Bambot motor page.
 
@@ -136,6 +152,8 @@ Gather for this chapter:
 
 `#kit-L-base` · Joint 1
 
+![3.01 Start with the left arm base](steps/kit/L-base.jpg)
+
 Clean the support material off the printed parts first. A small screwdriver under the edge lifts it off. Stand the base on the table with the motor pocket facing up.
 
 - **Tip:** Plug a 3-pin cable into each motor before it goes into its pocket. The sockets are hard to reach afterwards.
@@ -144,6 +162,8 @@ Clean the support material off the printed parts first. A small screwdriver unde
 ### 3.02 Fit both horns to motor 1
 
 `#kit-L-j1-horns` · Joint 1
+
+![3.02 Fit both horns to motor 1](steps/kit/L-j1-horns.jpg)
 
 Press the drive horn onto the splined shaft and fix it with one M3×6 screw. Snap the second horn onto the back of the motor. It takes no screw.
 
@@ -154,6 +174,8 @@ Press the drive horn onto the splined shaft and fix it with one M3×6 screw. Sna
 
 `#kit-L-j1-motor` · Joint 1
 
+![3.03 Drop motor 1 into the base](steps/kit/L-j1-motor.jpg)
+
 Lower the motor into the base with the shaft pointing up. Fix it with four M2×6 screws, the smallest in the kit: two from the top, two from the bottom.
 
 - **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
@@ -163,6 +185,8 @@ Lower the motor into the base with the shaft pointing up. Fix it with four M2×6
 
 `#kit-L-j1-holder` · Joint 1
 
+![3.04 Slide the motor holder over motor 1](steps/kit/L-j1-holder.jpg)
+
 Slide the holder over the motor. Fix it with two M2×6 screws, one on each side.
 
 - **Screws:** 2 × M2 × 6 (Phillips PH0/PH1)
@@ -171,6 +195,8 @@ Slide the holder over the motor. Fix it with two M2×6 screws, one on each side.
 ### 3.05 Bolt on the shoulder
 
 `#kit-L-j1-shoulder` · Joint 1
+
+![3.05 Bolt on the shoulder](steps/kit/L-j1-shoulder.jpg)
 
 Seat the shoulder on both horns of motor 1. Fix it with four M3×6 screws on top and four underneath.
 
@@ -182,6 +208,8 @@ Seat the shoulder on both horns of motor 1. Fix it with four M3×6 screws on top
 
 `#kit-L-j1-holder2` · Joint 1
 
+![3.06 Add the shoulder motor holder](steps/kit/L-j1-holder2.jpg)
+
 Fit the shoulder motor holder. It forms the pocket for motor 2.
 
 - **Source:** From the LeRobot SO-101 assembly guide.
@@ -189,6 +217,8 @@ Fit the shoulder motor holder. It forms the pocket for motor 2.
 ### 3.07 Fit both horns to motor 2
 
 `#kit-L-j2-horns` · Joint 2
+
+![3.07 Fit both horns to motor 2](steps/kit/L-j2-horns.jpg)
 
 As before: drive horn with one M3×6 screw, second horn without.
 
@@ -199,6 +229,8 @@ As before: drive horn with one M3×6 screw, second horn without.
 
 `#kit-L-j2-motor` · Joint 2
 
+![3.08 Slide motor 2 in from the top](steps/kit/L-j2-motor.jpg)
+
 Slide the motor into the shoulder from above. Fix it with four M2×6 screws.
 
 - **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
@@ -207,6 +239,8 @@ Slide the motor into the shoulder from above. Fix it with four M2×6 screws.
 ### 3.09 Attach the upper arm
 
 `#kit-L-j2-upper` · Joint 2
+
+![3.09 Attach the upper arm](steps/kit/L-j2-upper.jpg)
 
 Lower the upper arm over motor 2. Fix it to both horns with four M3×6 screws on each side.
 
@@ -217,6 +251,8 @@ Lower the upper arm over motor 2. Fix it to both horns with four M3×6 screws on
 
 `#kit-L-j3-horns` · Joint 3
 
+![3.10 Fit both horns to motor 3](steps/kit/L-j3-horns.jpg)
+
 As before: drive horn with one M3×6 screw, second horn without.
 
 - **Screws:** 1 × M3 × 6 (2.5 mm hex key)
@@ -225,6 +261,8 @@ As before: drive horn with one M3×6 screw, second horn without.
 ### 3.11 Insert motor 3 into the upper arm
 
 `#kit-L-j3-motor` · Joint 3
+
+![3.11 Insert motor 3 into the upper arm](steps/kit/L-j3-motor.jpg)
 
 Push motor 3 into the top of the upper arm. Fix it with four M2×6 screws.
 
@@ -235,6 +273,8 @@ Push motor 3 into the top of the upper arm. Fix it with four M2×6 screws.
 
 `#kit-L-j3-forearm` · Joint 3
 
+![3.12 Connect the forearm](steps/kit/L-j3-forearm.jpg)
+
 Bring the forearm onto motor 3. Fix it to both horns with four M3×6 screws on each side.
 
 - **Screws:** 8 × M3 × 6 (2.5 mm hex key)
@@ -243,6 +283,8 @@ Bring the forearm onto motor 3. Fix it to both horns with four M3×6 screws on e
 ### 3.13 Fit both horns to motor 4
 
 `#kit-L-j4-horns` · Joint 4
+
+![3.13 Fit both horns to motor 4](steps/kit/L-j4-horns.jpg)
 
 As before: drive horn with one M3×6 screw, second horn without.
 
@@ -253,6 +295,8 @@ As before: drive horn with one M3×6 screw, second horn without.
 
 `#kit-L-j4-holder` · Joint 4
 
+![3.14 Slide on the wrist motor holder](steps/kit/L-j4-holder.jpg)
+
 Slide the holder over the end of the forearm.
 
 - **Source:** From the LeRobot SO-101 assembly guide.
@@ -260,6 +304,8 @@ Slide the holder over the end of the forearm.
 ### 3.15 Slide in motor 4
 
 `#kit-L-j4-motor` · Joint 4
+
+![3.15 Slide in motor 4](steps/kit/L-j4-motor.jpg)
 
 Slide motor 4 into the holder. Fix it with four M2×6 screws.
 
@@ -270,6 +316,8 @@ Slide motor 4 into the holder. Fix it with four M2×6 screws.
 
 `#kit-L-j5-motor` · Joint 5
 
+![3.16 Put motor 5 into the wrist](steps/kit/L-j5-motor.jpg)
+
 Do this before the wrist goes on the arm. Insert motor 5 into the wrist and fix it with two M2×6 screws from the front.
 
 - **Screws:** 2 × M2 × 6 (Phillips PH0/PH1)
@@ -278,6 +326,8 @@ Do this before the wrist goes on the arm. Insert motor 5 into the wrist and fix 
 ### 3.17 One horn on motor 5
 
 `#kit-L-j5-horn` · Joint 5
+
+![3.17 One horn on motor 5](steps/kit/L-j5-horn.jpg)
 
 This motor gets a single horn, on the shaft. Fix it with one M3×6 screw.
 
@@ -288,6 +338,8 @@ This motor gets a single horn, on the shaft. Fix it with one M3×6 screw.
 
 `#kit-L-j5-wrist` · Joint 5
 
+![3.18 Fix the wrist to motor 4](steps/kit/L-j5-wrist.jpg)
+
 Fit the wrist onto motor 4. Fix it to both horns with four M3×6 screws on each side.
 
 - **Screws:** 8 × M3 × 6 (2.5 mm hex key)
@@ -296,6 +348,8 @@ Fit the wrist onto motor 4. Fix it to both horns with four M3×6 screws on each 
 ### 3.19 Attach the gripper
 
 `#kit-L-g-body` · Gripper
+
+![3.19 Attach the gripper](steps/kit/L-g-body.jpg)
 
 Push the gripper body onto the wrist horn. Fix it with four M3×6 screws.
 
@@ -306,6 +360,8 @@ Push the gripper body onto the wrist horn. Fix it with four M3×6 screws.
 
 `#kit-L-g-motor` · Gripper
 
+![3.20 Insert the gripper motor](steps/kit/L-g-motor.jpg)
+
 Insert motor 6 into the gripper body. Fix it with two M2×6 screws on each side.
 
 - **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
@@ -314,6 +370,8 @@ Insert motor 6 into the gripper body. Fix it with two M2×6 screws on each side.
 ### 3.21 Fit both horns to motor 6
 
 `#kit-L-g-horns` · Gripper
+
+![3.21 Fit both horns to motor 6](steps/kit/L-g-horns.jpg)
 
 Drive horn with one M3×6 screw. Second horn on the other side, without a screw.
 
@@ -324,6 +382,8 @@ Drive horn with one M3×6 screw. Second horn on the other side, without a screw.
 
 `#kit-L-g-jaw` · Gripper
 
+![3.22 Fit the moving jaw](steps/kit/L-g-jaw.jpg)
+
 Fit the jaw over motor 6. Fix it to both horns with four M3×6 screws on each side.
 
 - **Screws:** 8 × M3 × 6 (2.5 mm hex key)
@@ -332,6 +392,8 @@ Fit the jaw over motor 6. Fix it to both horns with four M3×6 screws on each si
 ### 3.23 Mount the wrist camera
 
 `#kit-L-cam` · Camera and board
+
+![3.23 Mount the wrist camera](steps/kit/L-cam.jpg)
 
 Drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount with two M3×8 screws. Then screw the camera to the mount with four M2 screws.
 
@@ -344,6 +406,8 @@ Drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount 
 
 `#kit-L-board` · Camera and board
 
+![3.24 Fit the control board](steps/kit/L-board.jpg)
+
 Clip the mounting plate to the back of the base and screw the control board onto it. This board will run the left arm and the head.
 
 - **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
@@ -354,6 +418,8 @@ Clip the mounting plate to the back of the base and screw the control board onto
 
 `#kit-L-chain` · Camera and board
 
+![3.25 Link the six motors](steps/kit/L-chain.jpg)
+
 Join the motors with the 3-pin cables: gripper to wrist, and so on down the arm, then motor 1 to the control board. Each motor has two sockets. Either one works.
 
 - **Warning:** Only do this once every motor has its own ID.
@@ -362,6 +428,8 @@ Join the motors with the 3-pin cables: gripper to wrist, and so on down the arm,
 ### 3.26 The left arm is done
 
 `#kit-L-done` · Camera and board
+
+![3.26 The left arm is done](steps/kit/L-done.jpg)
 
 Move every joint by hand through its range. Nothing should bind and no cable should pull tight. Set the arm aside.
 
@@ -384,6 +452,8 @@ Gather for this chapter:
 
 `#kit-R-joint1`
 
+![4.01 Right arm · joint 1](steps/kit/R-joint1.jpg)
+
 Base, motor 1 with both horns, motor holder, shoulder, shoulder motor holder. Same steps and screws as the left arm.
 
 - **Screws:** 9 × M3 × 6 (2.5 mm hex key), 6 × M2 × 6 (Phillips PH0/PH1)
@@ -394,6 +464,8 @@ Base, motor 1 with both horns, motor holder, shoulder, shoulder motor holder. Sa
 
 `#kit-R-joint2`
 
+![4.02 Right arm · joint 2](steps/kit/R-joint2.jpg)
+
 Motor 2 with both horns, then the upper arm. Same steps and screws as the left arm.
 
 - **Screws:** 9 × M3 × 6 (2.5 mm hex key), 4 × M2 × 6 (Phillips PH0/PH1)
@@ -402,6 +474,8 @@ Motor 2 with both horns, then the upper arm. Same steps and screws as the left a
 ### 4.03 Right arm · joint 3
 
 `#kit-R-joint3`
+
+![4.03 Right arm · joint 3](steps/kit/R-joint3.jpg)
 
 Motor 3 with both horns into the upper arm, then the forearm. Same steps and screws as the left arm.
 
@@ -412,6 +486,8 @@ Motor 3 with both horns into the upper arm, then the forearm. Same steps and scr
 
 `#kit-R-joint4`
 
+![4.04 Right arm · joint 4](steps/kit/R-joint4.jpg)
+
 Motor 4 with both horns, and the wrist motor holder. Same steps and screws as the left arm.
 
 - **Screws:** 1 × M3 × 6 (2.5 mm hex key), 4 × M2 × 6 (Phillips PH0/PH1)
@@ -420,6 +496,8 @@ Motor 4 with both horns, and the wrist motor holder. Same steps and screws as th
 ### 4.05 Right arm · joint 5
 
 `#kit-R-joint5`
+
+![4.05 Right arm · joint 5](steps/kit/R-joint5.jpg)
 
 Motor 5 into the wrist with one horn, then the wrist onto motor 4. Same steps and screws as the left arm.
 
@@ -430,6 +508,8 @@ Motor 5 into the wrist with one horn, then the wrist onto motor 4. Same steps an
 
 `#kit-R-gripper`
 
+![4.06 Right arm · gripper](steps/kit/R-gripper.jpg)
+
 Gripper body, motor 6 with both horns, moving jaw. Same steps and screws as the left arm.
 
 - **Screws:** 13 × M3 × 6 (2.5 mm hex key), 4 × M2 × 6 (Phillips PH0/PH1)
@@ -438,6 +518,8 @@ Gripper body, motor 6 with both horns, moving jaw. Same steps and screws as the 
 ### 4.07 Right arm · camera and board
 
 `#kit-R-cameraandboard`
+
+![4.07 Right arm · camera and board](steps/kit/R-cameraandboard.jpg)
 
 Wrist camera, control board, the six-motor cable chain, then a range check. Same steps and screws as the left arm.
 
@@ -461,6 +543,8 @@ Gather for this chapter:
 
 `#kit-h-base`
 
+![5.01 Yaw motor into the gimbal base](steps/kit/h-base.jpg)
+
 The head goes together like the first joints of an arm. Fit the drive horn to motor H7 with one M3×6 screw. Lower the motor into the gimbal base, horn up, and fix it with four M2×6 screws.
 
 - **Screws:** 1 × M3 × 6 (2.5 mm hex key), 4 × M2 × 6 (Phillips PH0/PH1)
@@ -469,6 +553,8 @@ The head goes together like the first joints of an arm. Fit the drive horn to mo
 ### 5.02 Yaw link onto the horn
 
 `#kit-h-yaw`
+
+![5.02 Yaw link onto the horn](steps/kit/h-yaw.jpg)
 
 Seat the yaw link on the horn of motor H7. Fix it with four M3×6 screws.
 
@@ -479,6 +565,8 @@ Seat the yaw link on the horn of motor H7. Fix it with four M3×6 screws.
 
 `#kit-h-pitch`
 
+![5.03 Pitch motor into the yaw link](steps/kit/h-pitch.jpg)
+
 Fit both horns to motor H8, the drive horn with one M3×6 screw. Slide the motor into the yaw link and fix it with four M2×6 screws.
 
 - **Screws:** 1 × M3 × 6 (2.5 mm hex key), 4 × M2 × 6 (Phillips PH0/PH1)
@@ -488,6 +576,8 @@ Fit both horns to motor H8, the drive horn with one M3×6 screw. Slide the motor
 
 `#kit-h-bracket`
 
+![5.04 Camera bracket onto the pitch motor](steps/kit/h-bracket.jpg)
+
 Spring the bracket over motor H8 so each ear sits on a horn. Fix it with four M3×6 screws on each side.
 
 - **Screws:** 8 × M3 × 6 (2.5 mm hex key)
@@ -496,6 +586,8 @@ Spring the bracket over motor H8 so each ear sits on a horn. Fix it with four M3
 ### 5.05 Head camera
 
 `#kit-h-cam`
+
+![5.05 Head camera](steps/kit/h-cam.jpg)
 
 Screw the third camera to the bracket with four M2 screws, lens facing forward, cable through the cut-out. Link the two head motors with a 3-pin cable.
 
@@ -517,6 +609,8 @@ Gather for this chapter:
 
 `#kit-t-join`
 
+![6.01 Join the two halves of the arm base](steps/kit/t-join.jpg)
+
 Push the halves together so their tabs overlap. Screw through the tabs with M3 screws, from above and from below.
 
 - **Screws:** 6 × M3 × 8 (2.5 mm hex key)
@@ -527,6 +621,8 @@ Push the halves together so their tabs overlap. Screw through the tabs with M3 s
 
 `#kit-t-centre`
 
+![6.02 Fit the centre shell](steps/kit/t-centre.jpg)
+
 Lower the centre shell across the joint. Screw it into both halves with M3 screws, three per side.
 
 - **Screws:** 6 × M3 × 8 (2.5 mm hex key)
@@ -535,6 +631,8 @@ Lower the centre shell across the joint. Screw it into both halves with M3 screw
 ### 6.03 Stand the neck on the centre shell
 
 `#kit-t-neck`
+
+![6.03 Stand the neck on the centre shell](steps/kit/t-neck.jpg)
 
 Set the neck on the centre shell. Fix its four feet with M3 screws.
 
@@ -545,6 +643,8 @@ Set the neck on the centre shell. Fix its four feet with M3 screws.
 
 `#kit-t-head`
 
+![6.04 Bolt the head to the neck](steps/kit/t-head.jpg)
+
 Sit the gimbal base on top of the neck. Fix it with four M3×12 screws into four M3 nuts under the neck's top plate. Feed the motor and camera cables down through the neck.
 
 - **Screws:** 4 × M3 × 12 (2.5 mm hex key), 4 × M3 nut
@@ -554,6 +654,8 @@ Sit the gimbal base on top of the neck. Fix it with four M3×12 screws into four
 
 `#kit-t-tables`
 
+![6.05 Drop in the two turntables](steps/kit/t-tables.jpg)
+
 Seat a turntable on each half of the base. They let you choose which way each arm faces.
 
 - **Check this step:** Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.
@@ -561,6 +663,8 @@ Seat a turntable on each half of the base. They let you choose which way each ar
 ### 6.06 Left arm onto its turntable
 
 `#kit-t-armL`
+
+![6.06 Left arm onto its turntable](steps/kit/t-armL.jpg)
 
 Stand the left arm on the left turntable, facing forward, and screw its base down.
 
@@ -572,6 +676,8 @@ Stand the left arm on the left turntable, facing forward, and screw its base dow
 
 `#kit-t-armR`
 
+![6.07 Right arm onto its turntable](steps/kit/t-armR.jpg)
+
 Do the same on the right.
 
 - **Screws:** 4 × M3 × 12 (2.5 mm hex key)
@@ -580,6 +686,8 @@ Do the same on the right.
 ### 6.08 Choose the arm direction
 
 `#kit-t-turn`
+
+![6.08 Choose the arm direction](steps/kit/t-turn.jpg)
 
 Turn each turntable to point the arm where you want it, then tighten. Forward is the usual choice. Angled outward gives the arms more room.
 
@@ -601,6 +709,8 @@ Gather for this chapter:
 
 `#kit-w-motor`
 
+![7.01 Motor W9 into the left wheel mount](steps/kit/w-motor.jpg)
+
 Slide motor W9 into the pocket of the left wheel mount, shaft toward the round opening. Fix it with four M2×6 screws.
 
 - **Screws:** 4 × M2 × 6 (Phillips PH0/PH1)
@@ -609,6 +719,8 @@ Slide motor W9 into the pocket of the left wheel mount, shaft toward the round o
 ### 7.02 Bearing and horn
 
 `#kit-w-horn`
+
+![7.02 Bearing and horn](steps/kit/w-horn.jpg)
 
 Press the 30×37×4 mm bearing into its seat around the shaft. Fit the drive horn with one M3×6 screw.
 
@@ -620,6 +732,8 @@ Press the 30×37×4 mm bearing into its seat around the shaft. Fit the drive hor
 
 `#kit-w-hub`
 
+![7.03 Hub onto the horn](steps/kit/w-hub.jpg)
+
 Push the hub on. Its collar slides into the bearing and its face sits on the horn. Fix it to the horn with four M3×6 screws.
 
 - **Screws:** 4 × M3 × 6 (2.5 mm hex key)
@@ -628,6 +742,8 @@ Push the hub on. Its collar slides into the bearing and its face sits on the hor
 ### 7.04 Wheel and cap
 
 `#kit-w-wheel`
+
+![7.04 Wheel and cap](steps/kit/w-wheel.jpg)
 
 Slide the wheel onto the hub and add the cap. Clamp the wheel with five long M3 screws that pass between the spokes into the hub.
 
@@ -639,6 +755,8 @@ Slide the wheel onto the hub and add the cap. Clamp the wheel with five long M3 
 ### 7.05 Build the right wheel the same way
 
 `#kit-w-right`
+
+![7.05 Build the right wheel the same way](steps/kit/w-right.jpg)
 
 Motor W10 into the right mount, then bearing, horn, hub, wheel and cap. The right mount is a mirror image of the left.
 
@@ -657,6 +775,8 @@ Gather for this chapter:
 
 `#kit-b-compute`
 
+![8.01 Computer and power beside the arm base](steps/kit/b-compute.jpg)
+
 Set the Raspberry Pi (or a laptop) and the USB hub beside the arm base, with the two 12 V supplies next to them.
 
 - **Source:** From the XLeRobot assembly guide.
@@ -673,6 +793,8 @@ Gather for this chapter:
 
 `#kit-x-head`
 
+![9.01 Connect the head motors](steps/kit/x-head.jpg)
+
 Plug the cable from the head motors into the spare motor port on the LEFT arm's control board.
 
 - **Source:** Motor IDs and boards as the XLeRobot two-wheel software expects them.
@@ -680,6 +802,8 @@ Plug the cable from the head motors into the spare motor port on the LEFT arm's 
 ### 9.02 Connect the wheel motors
 
 `#kit-x-wheels`
+
+![9.02 Connect the wheel motors](steps/kit/x-wheels.jpg)
 
 Run a long 3-pin cable from the spare motor port on the RIGHT arm's control board to motor W10. Run a second one from W10 on to W9.
 
@@ -691,6 +815,8 @@ Run a long 3-pin cable from the spare motor port on the RIGHT arm's control boar
 
 `#kit-x-usb`
 
+![9.03 USB: boards to the computer](steps/kit/x-usb.jpg)
+
 Run one USB-C cable from each control board to the computer.
 
 - **Source:** From the XLeRobot assembly guide.
@@ -699,6 +825,8 @@ Run one USB-C cable from each control board to the computer.
 
 `#kit-x-cams`
 
+![9.04 Cameras](steps/kit/x-cams.jpg)
+
 Plug the two wrist cameras and the head camera into the hub, and the hub into the computer.
 
 - **Source:** From the XLeRobot assembly guide.
@@ -706,6 +834,8 @@ Plug the two wrist cameras and the head camera into the hub, and the hub into th
 ### 9.05 Power, last
 
 `#kit-x-power`
+
+![9.05 Power, last](steps/kit/x-power.jpg)
 
 Plug a 12 V supply into each control board. Do this last.
 
@@ -720,6 +850,8 @@ Checks before first power-up.
 
 `#kit-f-check`
 
+![10.01 Check it over](steps/kit/f-check.jpg)
+
 Turn every joint by hand once more and look for pinched cables. Then power up and check that every motor answers: the left board should see IDs 1 to 8, the right board IDs 1 to 6, 9 and 10. Last, calibrate each arm with `lerobot-calibrate`.
 
 - **Tip:** The first time the motors are powered, keep your hands clear and the drive wheels off the ground.
@@ -728,6 +860,8 @@ Turn every joint by hand once more and look for pinched cables. Then power up an
 ### 10.02 Adding the cart later
 
 `#kit-f-kit`
+
+![10.02 Adding the cart later](steps/kit/f-kit.jpg)
 
 Everything you built carries over unchanged. Switch to "With IKEA cart" at the top and continue from the chapter "The cart".
 
