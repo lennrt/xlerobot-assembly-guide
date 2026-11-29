@@ -25,7 +25,14 @@ export async function loadAssets(base = 'assets/', onProgress = () => {}) {
     buf = bytes.buffer;
   }
   onProgress(0.7, 'Building meshes');
+  const assets = parseAssets(manifest, cad, buf);
+  onProgress(1, 'Ready');
+  return assets;
+}
 
+// Turns the downloaded pack into geometries. Separate from the fetching so that a script
+// outside the browser (tools/check.mjs) can build the same robot from the files on disk.
+export function parseAssets(manifest, cad, buf) {
   const meshes = new Map();
   for (const [name, m] of Object.entries(manifest.meshes)) {
     const q = new Int16Array(buf, m.pos, m.v * 3);
@@ -52,6 +59,5 @@ export async function loadAssets(base = 'assets/', onProgress = () => {}) {
       source: m.source,
     });
   }
-  onProgress(1, 'Ready');
   return { meshes, cad, manifest };
 }

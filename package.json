@@ -1,0 +1,12 @@
+{
+  "name": "xlerobot-assembly-guide",
+  "description": "Interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "tools/serve.sh",
+    "check": "node tools/check.mjs",
+    "record": "node tools/record_video.cjs"
+  }
+}
