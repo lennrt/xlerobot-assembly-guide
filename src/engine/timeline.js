@@ -75,6 +75,24 @@ export class Timeline {
   timeOf(i, u = 0) { const s = this.steps[i]; return s.t0 + s.duration * u; }
 }
 
+// Which parts the camera should frame for a step, given the state S at the moment of interest.
+// `focus: 'robot'` is everything fitted so far; a list names parts (those already fitted, or
+// all of them if none is: a step may point at parts still lying in the layout); with no
+// focus it is what the step touches. Returns [] only when there is nothing to look at.
+export function focusIds(step, S, robot, helpers) {
+  const { expand, partActive } = helpers;
+  const fitted = (id) => (S.get(`p.${id}.stage`) ?? 1) >= 1;
+  const robotParts = () => Object.keys(robot.parts).filter((id) => partActive.has(id) && !robot.parts[id].loose && fitted(id) && (S.get(`p.${id}.vis`) ?? 1) > 0);
+  if (step.focus === 'robot') return robotParts();
+  if (Array.isArray(step.focus)) {
+    const listed = expand(step.focus).filter((id) => partActive.has(id));
+    const present = listed.filter((id) => fitted(id) || step.touched.includes(id));
+    return present.length ? present : listed;
+  }
+  const ids = step.touched.filter((id) => !id.includes(':'));
+  return ids.length ? ids : robotParts();
+}
+
 // ---------------------------------------------------------------------------------- compile
 export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
   const robot = rig.robot;

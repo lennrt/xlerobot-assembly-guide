@@ -5,7 +5,7 @@ import { loadAssets } from './engine/assets.js';
 import { Materials, FILAMENTS } from './engine/materials.js';
 import { buildRobot } from './engine/robot.js';
 import { Rig } from './engine/rig.js';
-import { compileTimeline } from './engine/timeline.js';
+import { compileTimeline, focusIds as focusOf } from './engine/timeline.js';
 import { computeLayout } from './engine/layout.js';
 import { Viewer, VIEWS, VIEW_BUTTONS } from './engine/viewer.js';
 import { Cables } from './engine/cables.js';
@@ -269,14 +269,7 @@ function seek(t) {
 }
 
 // ----------------------------------------------------------------------------------- camera
-function focusIds(step, S) {
-  const { expand, partActive } = app.tl.helpers;
-  const robotParts = () => Object.keys(app.robot.parts).filter((id) => partActive.has(id) && !app.robot.parts[id].loose && (S.get(`p.${id}.stage`) ?? 1) >= 1 && (S.get(`p.${id}.vis`) ?? 1) > 0);
-  if (step.focus === 'robot') return robotParts();
-  if (Array.isArray(step.focus)) return expand(step.focus).filter((id) => partActive.has(id) && ((S.get(`p.${id}.stage`) ?? 1) >= 1 || step.touched.includes(id)));
-  const ids = step.touched.filter((id) => !id.includes(':'));
-  return ids.length ? ids : robotParts();
-}
+const focusIds = (step, S) => focusOf(step, S, app.robot, app.tl.helpers);
 
 // A step that ends by carrying its sub-assembly to a parking spot has two framings: the work
 // itself, then (phase 'after') where the sub-assembly ends up.
@@ -316,7 +309,10 @@ function poseForStep(i, phase = 'main', view = null) {
         box.union(ctx);
       }
     }
-    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 0.2, 0.4), new THREE.Vector3(0.5, 0.4, 0.5));
+    if (box.isEmpty()) {
+      console.warn(`[xlerobot] step ${step.id}: nothing to frame, showing the work area`);
+      box.setFromCenterAndSize(new THREE.Vector3(0, 0.2, 0.4), new THREE.Vector3(0.5, 0.4, 0.5));
+    }
     app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
   }
   const pose = app.viewer.poseFor(box, view || step.view || 'frontRight', { pad: step.pad ?? (step.focus === 'layout' ? 1.0 : step.focus === 'robot' ? 1.12 : 1.3), minRadius: 0.07 });

@@ -12,6 +12,7 @@ import { VIEWS } from '../src/engine/viewer.js';
 import { SCREWS } from '../src/models/dims.js';
 import { VARIANTS, ASSEMBLIES, describe, layoutGroups, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
 import { stepHardware } from '../tutorial/summary.js';
+import { focusIds } from '../src/engine/timeline.js';
 import { readPack, loadAssets, compile } from './lib/build.mjs';
 
 const problems = [];
@@ -100,6 +101,14 @@ for (const variant of Object.keys(VARIANTS)) {
       const [a, b] = visible ? [end.get(key) || 0, next.get(key) || 0] : [end.get(key), next.get(key)];
       if (visible && /\.ride$/.test(key)) continue;
       if (!same(a, b)) { fail(at(tl.steps[i].id), `ends with ${key} different from where step ${tl.steps[i + 1].id} starts`); break; }
+    }
+  }
+
+  // ---- the camera has something to look at in every step
+  for (const st of tl.steps) {
+    if (st.focus === 'layout') continue;
+    for (const u of [st.focusU ?? 1, 1]) {
+      if (!focusIds(st, tl.stateAt(st.index, u), robot, tl.helpers).length) { fail(at(st.id), 'the camera has nothing to frame: none of the parts in `focus` (or touched by the step) is in the build'); break; }
     }
   }
 
