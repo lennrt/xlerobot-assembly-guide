@@ -686,7 +686,7 @@ function updateLabels() {
             // keep callouts apart and on screen
             for (const u of used) if (Math.abs(u.y - y) < 24 && Math.abs(u.x - x) < 150) y = u.y - 26;
             x = Math.max(70, Math.min(v.size[0] - 80, x));
-            y = Math.max(52, Math.min(v.size[1] - 20, y));
+            y = Math.max(PRESENT ? 24 : 106, Math.min(v.size[1] - 20, y)); // stay below the row of buttons
             used.push({ x, y });
             if (L.el.dataset.part !== id) { L.el.textContent = describe(id).name; L.el.dataset.part = id; }
             lines += `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + 10).toFixed(1)}"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="2.6"/>`;

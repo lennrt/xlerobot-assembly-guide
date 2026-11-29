@@ -6,6 +6,11 @@ This is an **unofficial** guide. It is not produced or endorsed by the kit's mak
 
 ![The finished robot in the guide's last chapter](docs/preview-finished.png)
 
+| | |
+| --- | --- |
+| ![A step in progress: the shoulder, in orange, on its way to the place marked in blue](docs/preview-step.png) | ![The first step of a chapter, with the list of what the chapter needs](docs/preview-chapter.png) |
+| A step in progress. The part being fitted is orange; the blue copy marks where it goes. | The first step of a chapter lists the motors, parts, screws, cables and tools it needs. |
+
 ![Every part laid out, first step](docs/preview-layout.png)
 
 ## Two build options
