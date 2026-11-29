@@ -36,10 +36,21 @@
       <svg id="leaders" aria-hidden="true"></svg>
       <div id="stage-hud">
         <div class="hud-chip" id="hud-step"></div>
-        <button type="button" class="hud-btn" id="btn-reframe" title="Re-centre the view on this step"><span class="ico ico-target" aria-hidden="true"></span><span class="sr">Re-centre view</span></button>
+        <div class="hud-tools">
+          <div class="hud-views" id="hud-views" role="group" aria-label="Viewpoint"></div>
+          <button type="button" class="hud-btn" id="btn-reframe" title="Back to this step's own view"><span class="ico ico-target" aria-hidden="true"></span><span class="sr">Back to this step's own view</span></button>
+        </div>
       </div>
       <div id="pick" hidden></div>
+      <div id="resume" hidden></div>
       <div id="hint">Drag to orbit · pinch or scroll to zoom · tap a part to identify it</div>
+      <div id="caption" aria-hidden="true">
+        <div class="cap-kicker" id="cap-kicker"></div>
+        <div class="cap-title" id="cap-title"></div>
+        <div class="cap-text" id="cap-text"></div>
+        <ul class="cap-hw" id="cap-hw"></ul>
+        <div class="cap-bar"><i id="cap-fill"></i></div>
+      </div>
       <div id="loading">
         <div class="load-card">
           <div class="load-title">Loading parts</div>
@@ -55,6 +66,7 @@
         <h1 id="p-title"></h1>
         <div class="optional" id="p-optional" hidden></div>
         <div class="body" id="p-text"></div>
+        <div id="p-needs"></div>
         <div id="p-widget"></div>
         <div id="p-table"></div>
         <ul class="hardware" id="p-hardware"></ul>
@@ -101,9 +113,10 @@
     <div class="drawer-body">
       <fieldset><legend>Printed parts</legend><div class="swatches" id="set-filament"></div><p class="fine">Kits come in different colours. Pick the one that matches yours.</p></fieldset>
       <fieldset id="set-cart-wrap"><legend>Cart colour</legend><div class="swatches" id="set-cart"></div></fieldset>
-      <fieldset><legend>Camera</legend>
+      <fieldset><legend>3D view</legend>
         <label class="chk"><input type="checkbox" id="opt-follow" checked><span>Frame each step automatically</span></label>
         <label class="chk"><input type="checkbox" id="opt-labels" checked><span>Part labels in the 3D view</span></label>
+        <label class="chk"><input type="checkbox" id="opt-ghost" checked><span>Show where each part goes, in blue</span></label>
       </fieldset>
       <fieldset><legend>About this guide</legend>
         <p class="fine" id="about-text"></p>

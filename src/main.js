@@ -7,16 +7,19 @@ import { buildRobot } from './engine/robot.js';
 import { Rig } from './engine/rig.js';
 import { compileTimeline } from './engine/timeline.js';
 import { computeLayout } from './engine/layout.js';
-import { Viewer, VIEWS } from './engine/viewer.js';
+import { Viewer, VIEWS, VIEW_BUTTONS } from './engine/viewer.js';
 import { Cables } from './engine/cables.js';
 import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
 import { chapters as CHAPTERS } from '../tutorial/steps.js';
-import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, KIT, MOTOR_PLAN, ASSEMBLIES, cableKind, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const TWEAK = params.has('tweak');
+// ?present=1 swaps the controls for captions and drives the camera from the timeline alone,
+// so any moment looks the same every time it is shown. tools/record_video.cjs uses it.
+const PRESENT = params.has('present');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CART_COLOURS = { sage: ['Grey-green', 0x8fa39a], white: ['White', 0xe7e5df], yellow: ['Yellow', 0xe2b227], black: ['Black', 0x2a2c30] };
 
@@ -29,10 +32,13 @@ const app = {
   variant: 'cart', assets: null, materials: null, viewer: null, rig: null, cables: null, tl: null, robot: null,
   layout: null, index: 0, u: 0, playing: false, speed: 1, stepwise: true, follow: true, showLabels: true,
   explodeOverride: null, selected: null, poseCache: new Map(), chaptersData: CHAPTERS, labelEls: [], state: null,
-  layoutScrews: [], dirty: true,
+  layoutScrews: [], dirty: true, ghost: true, viewOverride: null, needs: [], totals: {},
 };
 window.__xle = app; // handy in the console and for automated checks
-app.api = { goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id) };
+app.api = {
+  goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id),
+  seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u),
+};
 
 // ------------------------------------------------------------------------------------ boot
 async function boot() {
@@ -56,6 +62,9 @@ async function boot() {
   app.stepwise = store.get('stepwise', true);
   app.follow = store.get('follow', true);
   app.showLabels = store.get('labels', true);
+  app.ghost = store.get('ghost', true);
+  $('opt-ghost').checked = app.ghost;
+  if (PRESENT) { $('app').dataset.present = '1'; app.stepwise = false; app.follow = true; app.speed = 1; }
   $('opt-speed').value = String(app.speed);
   $('opt-stepwise').checked = app.stepwise;
   $('opt-follow').checked = app.follow;
@@ -63,16 +72,19 @@ async function boot() {
 
   const fromHash = parseHash();
   const variant = params.get('variant') || fromHash?.variant || store.get('variant', 'cart');
+  const saved = store.get('pos', null); // where the last visit stopped; read before it is overwritten
   buildVariant(VARIANTS[variant] ? variant : 'cart');
   wireUi();
   const startId = params.get('step') || fromHash?.step;
   const start = startId ? app.tl.steps.findIndex((s) => s.id === startId) : -1;
-  goTo(start >= 0 ? start : 0, { u: params.has('u') ? +params.get('u') : (start >= 0 ? 1 : 0), fly: false });
+  goTo(start >= 0 ? start : 0, { u: params.has('u') ? +params.get('u') : (start >= 0 ? 1 : 0), fly: false, auto: true });
+  if (!PRESENT && start < 0) offerResume(saved);
   $('app').dataset.ready = '1';
   app.viewer.onFrame(tick);
   app.viewer.afterRender = updateLabels;
-  app.viewer.onResize = () => { app.poseCache.clear(); if (app.follow && !app.viewer.userMoved) frameStep(false); };
-  app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); };
+  app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if (app.follow && !app.viewer.userMoved) frameStep(false); };
+  presentShift();
+  app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); if (app.viewOverride) { app.viewOverride = null; syncViewButtons(); } };
   if (!reducedMotion && !startId && !params.has('static')) play();
   setTimeout(() => $('hint').classList.add('gone'), 9000);
 }
@@ -90,6 +102,7 @@ function applyTheme() {
   const dark = cssVar('color-scheme').includes('dark') || getComputedStyle(document.documentElement).colorScheme.includes('dark');
   app.viewer.setTheme({ bg: cssVar('--scene-bg'), floor: cssVar('--scene-floor'), mat: cssVar('--scene-mat'), grid: cssVar('--scene-grid'), gridBold: cssVar('--scene-grid-bold'), dark });
   app.rig?.setAccent(cssVar('--scene-accent'));
+  app.rig?.setGhost({ color: cssVar('--scene-ghost') });
   app.dirty = true;
 }
 
@@ -104,7 +117,8 @@ function buildVariant(variant) {
   app.explodeOverride = null;
 
   const robot = buildRobot(app.assets, cartLayout());
-  const rig = new Rig({ robot, assets: app.assets, materials: app.materials, buildModel, screwGeometry, accent: cssVar('--scene-accent') });
+  const rig = new Rig({ robot, assets: app.assets, materials: app.materials, buildModel, screwGeometry, accent: cssVar('--scene-accent'), ghost: cssVar('--scene-ghost') });
+  rig.setGhost({ on: app.ghost });
   for (const lp of LOOSE_PARTS) rig.addLoosePart({ ...lp, frame: 'world', local: new THREE.Matrix4(), loose: true }, buildModel);
   const cables = new Cables({ rig, materials: app.materials, defs: cableDefs(variant) });
   const tl = compileTimeline({ chapters: app.chaptersData, variant, rig, spots: SPOTS, dims: SCREWS });
@@ -139,6 +153,7 @@ function buildVariant(variant) {
     v.scene.add(mesh);
   }
   app.totals = totals;
+  app.needs = chapterNeeds(tl, robot);
 
   // the mat covers the layout and the work area in front of it
   const matBox = layout.bounds.clone();
@@ -163,12 +178,16 @@ function buildVariant(variant) {
 // --------------------------------------------------------------------------------- playback
 function currentStep() { return app.tl.steps[app.index]; }
 
-function goTo(index, { u = 0, fly = true, autoplay = false } = {}) {
+// `auto` marks a move the page made by itself (start-up, playback running on into the next step).
+function goTo(index, { u = 0, fly = true, autoplay = false, auto = false } = {}) {
   const n = app.tl.steps.length;
   app.index = Math.max(0, Math.min(n - 1, index));
   app.u = Math.max(0, Math.min(1, u));
   app.explodeOverride = null;
   app.selected = null;
+  app.viewOverride = null;
+  syncViewButtons();
+  if (!auto) $('resume').hidden = true;
   $('pick').hidden = true;
   app.viewer.userMoved = false;
   renderPanel();
@@ -205,7 +224,7 @@ function tick(dt) {
     if (app.u >= 1) {
       app.u = 1;
       if (app.stepwise || app.index >= app.tl.steps.length - 1) { app.playing = false; }
-      else { goTo(app.index + 1, { autoplay: true }); return; }
+      else { goTo(app.index + 1, { autoplay: true, auto: true }); return; }
     }
     applyState();
     updateTransport();
@@ -222,8 +241,24 @@ function applyState() {
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
+  if (PRESENT && !app.viewer.userMoved) app.viewer.setPose(cameraAt(app.index, app.u));
   app.viewer.dirty = true;
   app.dirty = false;
+}
+
+// Jump to a time on the build's clock (seconds) and draw that moment at once. With ?present=1
+// the camera is part of the moment, so stepping time by 1/fps gives the frames of a video.
+function seek(t) {
+  app.playing = false;
+  const { index, u } = app.tl.locate(t);
+  const changed = index !== app.index;
+  app.index = index; app.u = u; app.explodeOverride = null;
+  if (changed) { app.viewOverride = null; renderPanel(); updateHash(); }
+  applyState();
+  if (!PRESENT && app.follow && changed) frameStep(false);
+  updateTransport();
+  app.viewer.renderNow();
+  return { index, u, id: currentStep().id, total: app.tl.total };
 }
 
 // ----------------------------------------------------------------------------------- camera
@@ -238,8 +273,8 @@ function focusIds(step, S) {
 
 // A step that ends by carrying its sub-assembly to a parking spot has two framings: the work
 // itself, then (phase 'after') where the sub-assembly ends up.
-function poseForStep(i, phase = 'main') {
-  const key = `${i}:${phase}:${app.viewer.size.join('x')}`;
+function poseForStep(i, phase = 'main', view = null) {
+  const key = `${i}:${phase}:${view || ''}:${app.viewer.size.join('x')}`;
   if (app.poseCache.has(key)) return app.poseCache.get(key);
   const step = app.tl.steps[i];
   let box;
@@ -277,7 +312,7 @@ function poseForStep(i, phase = 'main') {
     if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 0.2, 0.4), new THREE.Vector3(0.5, 0.4, 0.5));
     app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
   }
-  const pose = app.viewer.poseFor(box, step.view || 'frontRight', { pad: step.pad ?? (step.focus === 'layout' ? 1.0 : step.focus === 'robot' ? 1.12 : 1.3), minRadius: 0.07 });
+  const pose = app.viewer.poseFor(box, view || step.view || 'frontRight', { pad: step.pad ?? (step.focus === 'layout' ? 1.0 : step.focus === 'robot' ? 1.12 : 1.3), minRadius: 0.07 });
   app.poseCache.set(key, pose);
   return pose;
 }
@@ -288,8 +323,37 @@ function cameraPhase() {
 }
 function frameStep(fly = true) {
   app.camPhase = cameraPhase();
-  const pose = poseForStep(app.index, app.camPhase);
+  if (PRESENT) { app.viewer.setPose(cameraAt(app.index, app.u)); return; }
+  const pose = poseForStep(app.index, app.camPhase, app.viewOverride);
   if (fly && !reducedMotion) app.viewer.flyTo(pose, 1.0); else app.viewer.setPose(pose);
+}
+
+// The camera as a function of the build clock alone: ease in from where the previous step
+// ended, hold this step's framing, and follow the sub-assembly if the step ends by parking it.
+function cameraAt(i, u) {
+  const steps = app.tl.steps;
+  const st = steps[i];
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const mix = (a, b, t) => ({ position: a.position.clone().lerp(b.position, t), target: a.target.clone().lerp(b.target, t) });
+  const endOf = (k) => poseForStep(k, (steps[k].focusU ?? 1) < 1 ? 'after' : 'main');
+  const main = poseForStep(i, 'main');
+  const lead = Math.min(1.2, st.duration * 0.4) / st.duration;
+  let pose = i > 0 && u < lead ? mix(endOf(i - 1), main, ease(u / lead)) : main;
+  const fu = st.focusU ?? 1;
+  if (fu < 1 && u > fu) pose = mix(main, poseForStep(i, 'after'), ease((u - fu) / Math.min(1 - fu, 1.2 / st.duration)));
+  return pose;
+}
+
+// In presentation mode the caption covers part of the frame: slide the picture clear of it
+// (to the right on a wide frame, upward on an upright one).
+function presentShift() {
+  if (!PRESENT) return;
+  const [w, h] = app.viewer.size;
+  if (w >= h) app.viewer.setViewShift(0.19, 0); else app.viewer.setViewShift(0, 0.13);
+}
+
+function syncViewButtons() {
+  for (const b of document.querySelectorAll('#hud-views button')) b.setAttribute('aria-pressed', String(b.dataset.view === app.viewOverride));
 }
 
 // ------------------------------------------------------------------------------- step sheet
@@ -314,6 +378,46 @@ function stepHardware(step) {
   return [...counts];
 }
 
+// What a chapter consumes, so it can be gathered before starting: the parts that leave the
+// layout in it, the sub-assemblies built earlier that it brings in, and its screws and tools.
+function chapterNeeds(tl, robot) {
+  return tl.chapters.map((ch) => {
+    if (ch.overview || ch.id === 'prep') return null;
+    const steps = tl.steps.slice(ch.first, ch.first + ch.count);
+    const parts = new Map();
+    const motors = [];
+    let horns = 0;
+    for (const st of steps) for (const id of st.placed) {
+      const p = robot.parts[id];
+      if (p.kind === 'horn') horns++;
+      else if (p.kind === 'servo') motors.push(('LRH'.includes(id[0]) ? id[0] : 'W') + p.servoNum);
+      else { const name = describe(id).name; parts.set(name, (parts.get(name) || 0) + 1); }
+    }
+    const hardware = new Map();
+    for (const st of steps) for (const [k, n] of stepHardware(st)) hardware.set(k, (hardware.get(k) || 0) + n);
+    const tools = new Set();
+    for (const k of hardware.keys()) if (FASTENERS[k]?.tool) tools.add(FASTENERS[k].tool);
+    for (const st of steps) for (const id of [].concat(Array.isArray(st.focus) ? st.focus : [])) if (id.startsWith('X.')) tools.add(describe(id).name);
+    const built = [...new Set(steps.flatMap((st) => st.attached))].map((f) => ASSEMBLIES[f]).filter(Boolean);
+    const cables = new Map();
+    for (const st of steps) for (const id of st.touched) {
+      if (!id.startsWith('cable:')) continue;
+      const kind = cableKind(id.slice(6));
+      if (kind) cables.set(kind, (cables.get(kind) || 0) + 1);
+    }
+    const count = (map) => [...map].map(([name, n]) => `<span class="n"><b>${n}×</b> ${esc(name)}</span>`).join(' ');
+    const rows = [];
+    if (built.length) rows.push(['Built earlier', esc(built.join(', ').replace(/^./, (c) => c.toUpperCase()))]);
+    if (motors.length) rows.push([motors.length === 1 ? 'Motor' : 'Motors', motors.map((m) => `<b class="tagid">${esc(m)}</b>`).join(' ')]);
+    if (horns) rows.push(['Horns', `${horns}, from the motor boxes`]);
+    if (parts.size) rows.push(['Parts', esc([...parts].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(', '))]);
+    if (hardware.size) rows.push(['Screws', count(new Map([...hardware].map(([k, n]) => [FASTENERS[k]?.name || k, n])))]);
+    if (cables.size) rows.push(['Cables', count(cables)]);
+    if (tools.size) rows.push(['Tools', esc([...tools].join(', '))]);
+    return rows.length ? rows : null;
+  });
+}
+
 function renderPanel() {
   const step = currentStep();
   const ch = app.tl.chapters[step.chapterIndex];
@@ -331,6 +435,12 @@ function renderPanel() {
     b.addEventListener('click', () => { const nextCh = app.tl.chapters[step.chapterIndex + 1]; if (nextCh) goTo(nextCh.first, { autoplay: !reducedMotion }); });
     opt.append(b);
   } else opt.hidden = true;
+
+  const needs = step.indexInChapter === 0 ? app.needs[step.chapterIndex] : null;
+  $('p-needs').innerHTML = needs
+    ? `<details class="needs"${store.get('needsOpen', true) ? ' open' : ''}><summary>Gather for this chapter</summary><dl>${needs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`
+    : '';
+  $('p-needs').querySelector('details')?.addEventListener('toggle', (e) => store.set('needsOpen', e.target.open));
 
   const hw = stepHardware(step);
   $('p-hardware').innerHTML = hw.map(([k, n]) => {
@@ -379,6 +489,12 @@ function renderPanel() {
   $('hud-step').textContent = `${VARIANTS[app.variant].short} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
   $('panel').scrollTop = 0;
   highlightToc();
+  if (PRESENT) {
+    $('cap-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>`;
+    $('cap-title').textContent = step.title;
+    $('cap-text').innerHTML = step.text || '';
+    $('cap-hw').innerHTML = hw.map(([k, n]) => `<li><b>${n}×</b> ${esc(FASTENERS[k]?.name || k)}</li>`).join('');
+  }
   if (TWEAK) renderTweak();
 }
 
@@ -396,6 +512,12 @@ function kitTable() {
   for (const [n, what] of KIT.inTheKit) html += `<tr><td>${esc(n)} ×</td><td>${esc(what)}</td></tr>`;
   html += '<tr><th colspan="2">You supply</th></tr>';
   for (const [what, note] of KIT.youSupply) html += `<tr><td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td></tr>`;
+  // counted from the steps of this build option, so it stays right when the steps change
+  const kinds = Object.keys(app.totals).sort((a, b) => (FASTENERS[a] ? 0 : 1) - (FASTENERS[b] ? 0 : 1));
+  if (kinds.length) {
+    html += '<tr><th colspan="2">Screws this build uses</th></tr>';
+    for (const k of kinds) html += `<tr><td>${app.totals[k]} ×</td><td>${esc(FASTENERS[k]?.name || k)}${FASTENERS[k]?.note ? `<br><span class="sub">${esc(FASTENERS[k].note)}</span>` : ''}</td></tr>`;
+  }
   return html + '</tbody></table>';
 }
 
@@ -408,6 +530,7 @@ function updateTransport() {
   const frac = app.tl.total > 0 ? t / app.tl.total : 0;
   $('scrub').value = String(Math.round(frac * 1000));
   $('scrub-fill').style.width = `${frac * 100}%`;
+  if (PRESENT) $('cap-fill').style.width = `${frac * 100}%`;
   const ch = app.tl.chapters[st.chapterIndex];
   $('tp-chapter').textContent = ch.title;
   $('tp-count').textContent = `${app.index + 1} / ${app.tl.steps.length}`;
@@ -655,14 +778,24 @@ function wireUi() {
   });
   $('btn-next').addEventListener('click', next);
   $('btn-prev').addEventListener('click', prev);
-  $('btn-reframe').addEventListener('click', () => { app.viewer.userMoved = false; frameStep(true); });
+  $('btn-reframe').addEventListener('click', () => { app.viewOverride = null; syncViewButtons(); app.viewer.userMoved = false; frameStep(true); });
+  for (const [key, label] of VIEW_BUTTONS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.view = key;
+    b.textContent = label;
+    b.title = `Look at this step from the ${label.toLowerCase()}`;
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => { app.viewOverride = key; syncViewButtons(); app.viewer.userMoved = false; frameStep(true); });
+    $('hud-views').append(b);
+  }
   $('scrub').addEventListener('input', (e) => {
     const wanted = +e.target.value; // read before pause() refreshes the slider from the current position
     pause();
     const { index, u } = app.tl.locate((wanted / 1000) * app.tl.total);
     const changed = index !== app.index;
     app.index = index; app.u = u; app.explodeOverride = null;
-    if (changed) { renderPanel(); if (app.follow) frameStep(true); updateHash(); }
+    if (changed) { app.viewOverride = null; syncViewButtons(); $('resume').hidden = true; renderPanel(); if (app.follow) frameStep(true); updateHash(); }
     applyState();
     updateTransport();
   });
@@ -670,6 +803,7 @@ function wireUi() {
   $('opt-stepwise').addEventListener('change', (e) => { app.stepwise = e.target.checked; store.set('stepwise', app.stepwise); updateTransport(); });
   $('opt-follow').addEventListener('change', (e) => { app.follow = e.target.checked; store.set('follow', app.follow); if (app.follow) frameStep(true); });
   $('opt-labels').addEventListener('change', (e) => { app.showLabels = e.target.checked; store.set('labels', app.showLabels); app.viewer.dirty = true; });
+  $('opt-ghost').addEventListener('change', (e) => { app.ghost = e.target.checked; store.set('ghost', app.ghost); app.rig.setGhost({ on: app.ghost }); app.dirty = true; });
   $('btn-toc').addEventListener('click', () => ($('toc').hidden ? openDrawer('toc', 'btn-toc') : closeDrawers()));
   $('btn-settings').addEventListener('click', () => ($('settings').hidden ? openDrawer('settings', 'btn-settings') : closeDrawers()));
   $('toc-close').addEventListener('click', closeDrawers);
@@ -730,8 +864,26 @@ function parseHash() {
   return { variant: m[1], step: st?.id };
 }
 function updateHash() {
-  const h = `#${app.variant}-${currentStep().id.replace(/[^A-Za-z0-9]+/g, '-')}`;
+  const st = currentStep();
+  const h = `#${app.variant}-${st.id.replace(/[^A-Za-z0-9]+/g, '-')}`;
   if (location.hash !== h) { try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }
+  // remember how far the build has got (the overview is not part of the build)
+  if (!st.overview && !PRESENT) store.set('pos', { variant: app.variant, step: st.id });
+}
+
+// A visit that starts at the top offers to go back to where the last one stopped.
+function offerResume(saved) {
+  if (!saved || saved.variant !== app.variant) return;
+  const i = app.tl.steps.findIndex((s) => s.id === saved.step);
+  const firstBuild = app.tl.steps.findIndex((s) => !s.overview);
+  if (i <= firstBuild) return;
+  const st = app.tl.steps[i];
+  const el = $('resume');
+  el.innerHTML = `<button type="button" id="resume-go"><span class="k">Continue where you stopped</span><span class="t"><b>${st.chapterIndex + 1}.${String(st.indexInChapter + 1).padStart(2, '0')}</b> ${esc(st.title)}</span></button><button type="button" id="resume-no" title="Dismiss"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Dismiss</span></button>`;
+  el.hidden = false;
+  $('hint').hidden = true;
+  $('resume-go').addEventListener('click', () => goTo(i, { autoplay: !reducedMotion }));
+  $('resume-no').addEventListener('click', () => { el.hidden = true; });
 }
 
 // -------------------------------------------------------------------------------- tweak mode

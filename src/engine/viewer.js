@@ -18,6 +18,9 @@ export const VIEWS = {
   under: [0.55, -0.5, 0.67],
 };
 
+// The fixed viewpoints offered as buttons in the 3D view.
+export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top']];
+
 export class Viewer {
   constructor(container, { reducedMotion = false } = {}) {
     this.container = container;
@@ -151,10 +154,27 @@ export class Viewer {
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
     this.size = [w, h];
+    this._applyShift();
+    this.camera.updateProjectionMatrix();
     this.dirty = true;
     this.onResize?.(w, h);
+  }
+
+  // Move the picture inside the frame by a fraction of its width and height (positive = right
+  // and up), so that what the camera looks at clears an overlay such as the video caption.
+  setViewShift(fx = 0, fy = 0) {
+    this.shift = [fx, fy];
+    this._applyShift();
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  _applyShift() {
+    const [fx, fy] = this.shift || [0, 0];
+    const [w, h] = this.size;
+    if (fx || fy) this.camera.setViewOffset(w, h, -fx * w, fy * h, w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
   }
 
   // Camera pose that frames a world-space box from a direction.
@@ -225,15 +245,19 @@ export class Viewer {
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
-    if (this.dirty) {
-      this._fitClip();
-      this._updateLights();
-      this.renderer.render(this.scene, this.camera);
-      this.frames = (this.frames || 0) + 1;
-      this.dirty = false;
-      this.afterRender?.();
-    }
+    if (this.dirty) this.renderNow();
     requestAnimationFrame(this._loop);
+  }
+
+  // Draw the scene right now. The loop calls this when something changed; frame-by-frame
+  // capture calls it directly after posing the scene, without waiting for the next frame.
+  renderNow() {
+    this._fitClip();
+    this._updateLights();
+    this.renderer.render(this.scene, this.camera);
+    this.frames = (this.frames || 0) + 1;
+    this.dirty = false;
+    this.afterRender?.();
   }
 
   // world point -> CSS pixels inside the container (null when behind the camera)

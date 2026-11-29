@@ -129,8 +129,8 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
 
   // { x, z, y, rot:[rx,ry,rz] deg } -> world pose that rests the sub-assembly on the bench there
   const benchPose = (frameId, spot) => {
-    const s = typeof spot === 'string' ? spots[spot] : spot;
-    if (!s) throw new Error(`unknown bench spot "${spot}" for ${frameId}`);
+    let s = typeof spot === 'string' ? spots[spot] : spot;
+    if (!s) { tl.warnings.push(`unknown bench spot "${spot}" for ${frameId}`); s = spots.work || { x: 0, z: 0 }; }
     const rot = s.rot || [0, 0, 0];
     const qr = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D2R, rot[1] * D2R, rot[2] * D2R, 'YXZ'));
     const pts = uprightCorners(frameId).map((c) => c.clone().applyQuaternion(qr));
@@ -189,6 +189,8 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     const tweens = [];
     const touched = new Set();
     const touchedFrames = new Set();
+    const placed = [];   // parts that leave the layout for the first time in this step
+    const attached = []; // finished sub-assemblies this step brings in
     const tween = (key, to, a, b, ease = 'smooth') => {
       tweens.push({ key, from: R.get(key), to, a, b, ease });
       R.set(key, to);
@@ -272,7 +274,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
               tween(`p.${id}.stage`, 1, ai, bi, 'inOut');
             }
             touched.add(id);
-            if (!placedAt.has(id)) placedAt.set(id, placeCounter++);
+            if (!placedAt.has(id)) { placedAt.set(id, placeCounter++); placed.push(id); }
           });
           break;
         }
@@ -303,6 +305,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
         case 'screws': {
           const anchors = asArray(act.at).filter((x) => { if (!robot.anchors[x]) { tl.warnings.push(`step ${st.id}: unknown anchor ${x}`); return false; } return true; });
           if (!anchors.length) break;
+          if (dims && !dims[act.kind]) { tl.warnings.push(`step ${st.id}: unknown screw size "${act.kind}"`); break; }
           const id = act.id || `${st.id}#${screwCounter++}`;
           rig.ensureScrewSet({ id, kind: act.kind, anchors, turns: act.turns, proud: act.proud });
           if (act.ride) set(`s.${id}.ride`, act.ride, a);
@@ -318,6 +321,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
           const off = offsetFor(f.parent, act);
           set(`f.${fid}.off`, off, a);
           tween(`f.${fid}.att`, 1, a, b, 'linear');
+          attached.push(fid);
           for (const id of ownParts(fid)) if (partActive.has(id) && (R.get(`p.${id}.stage`) ?? 1) >= 1) { tween(`p.${id}.hl`, 0.55, a, a + (b - a) * 0.1); touched.add(id); }
           touchedFrames.add(fid);
           break;
@@ -409,7 +413,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     if (lastIdx > 0 && timed[lastIdx].act.do === 'bench' && timed.slice(0, lastIdx).some((t) => t.act.do !== 'bench' && t.act.do !== 'wait')) {
       focusU = Math.max(0, norm(timed[lastIdx].start) - 1e-4);
     }
-    return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], pass, focusU };
+    return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU };
   };
 
   // pass 1: the build itself (everything that is not the overview) from the initial state

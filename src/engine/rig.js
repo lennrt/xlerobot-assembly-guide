@@ -19,11 +19,18 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const ZERO = new THREE.Vector3(0, 0, 0);
 
 export class Rig {
-  constructor({ robot, assets, materials, buildModel, screwGeometry, accent = 0xf2a33a }) {
+  constructor({ robot, assets, materials, buildModel, screwGeometry, accent = 0xf2a33a, ghost = 0x2f7de1 }) {
     this.robot = robot;
     this.assets = assets;
     this.materials = materials;
     this.accent = new THREE.Color(accent);
+    // "Ghosts": a see-through copy of a part (or of a whole sub-assembly) at the place it is
+    // about to be fitted, so the destination is visible before the part gets there.
+    this.ghostOn = true;
+    this.ghostColor = new THREE.Color(ghost);
+    this.ghosts = new Set();
+    this._flight = new Map(); // frame id -> { m, alpha } while a sub-assembly travels to its parent
+    this._ghostFrame = -1;
     this.root = new THREE.Group();
     this.root.name = 'robot';
     this.items = new Map(); // part id -> item
@@ -89,6 +96,7 @@ export class Rig {
 
   _addServoTag(item) {
     const { part } = item;
+    if (typeof document === 'undefined') return; // no canvas outside a browser (tools/check.mjs)
     const text = (part.id.startsWith('L') ? 'L' : part.id.startsWith('R') ? 'R' : part.id.startsWith('H') ? 'H' : 'W') + part.servoNum;
     let tex = this.tagTextures.get(text);
     if (!tex) {
@@ -177,11 +185,14 @@ export class Rig {
   evaluate(S) {
     const ex = S.get('x.explode') || 0;
     const frames = this.robot.frames;
+    const ghosting = this.ghostOn && ex <= 0.001;
+    this._flight.clear();
     for (const id of this.frameOrder) {
       const f = frames[id];
       const out = this.frameWorld.get(id);
       if (!f.parent) { out.identity(); continue; }
       const parentW = this.frameWorld.get(f.parent);
+      let flight = this._flight.get(f.parent) || null; // a child travels with its parent
       // attached pose = parent * T(explode) * home * Rz(q)
       _m.copy(f.home);
       const ev = this.explodeVec.get(id);
@@ -219,8 +230,15 @@ export class Rig {
           _p.copy(_p2);
           _q2.copy(free.q).slerp(_q, a);
         }
+        if (ghosting && att > 0) {
+          // rigid transform from where the sub-assembly is now to where it will be attached
+          const m = new THREE.Matrix4().multiplyMatrices(parentW, _m).multiply(_m2.compose(_p, _q2, ONE).invert());
+          const alpha = clamp01(att * 10) * clamp01((1 - att) * 4);
+          flight = flight ? { m: flight.m.clone().multiply(m), alpha: Math.max(alpha, flight.alpha) } : { m, alpha };
+        }
         out.compose(_p, _q2, ONE);
       }
+      if (flight) this._flight.set(id, flight);
       if (f.joint) {
         const q = S.get(`f.${id}.q`) || 0;
         if (q) { _m2.makeRotationZ(q); out.multiply(_m2); }
@@ -233,7 +251,7 @@ export class Rig {
       const vis = S.has(`p.${id}.vis`) ? S.get(`p.${id}.vis`) : 1;
       const stage = S.has(`p.${id}.stage`) ? S.get(`p.${id}.stage`) : 1;
       const seat = S.has(`p.${id}.seat`) ? S.get(`p.${id}.seat`) : 1;
-      if (vis <= 0.001) { object.visible = false; continue; }
+      if (vis <= 0.001) { object.visible = false; if (item.ghost) item.ghost.visible = false; continue; }
       object.visible = true;
       const fw = this.frameWorld.get(part.frame);
       // staged/seated pose in the frame
@@ -272,13 +290,31 @@ export class Rig {
         }
       }
       const ride = S.get(`p.${id}.ride`);
-      if (ride) {
-        const d = this._rideOffset(S, ride, ex, 0);
-        if (d) { const e = object.matrix.elements; e[12] += d.x; e[13] += d.y; e[14] += d.z; }
-      }
+      const rideD = ride ? this._rideOffset(S, ride, ex, 0) : null;
+      if (rideD) { const e = object.matrix.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
       object.matrixWorldNeedsUpdate = true;
       const hl = S.get(`p.${id}.hl`) || 0;
       this._look(item, hl, vis);
+
+      // ghost of the destination: for a part on its way to its seat, or riding a travelling sub-assembly
+      let ga = 0;
+      if (ghosting) {
+        const fl = stage >= 1 ? this._flight.get(part.frame) : null;
+        if (fl && fl.alpha > 0.004) {
+          ga = fl.alpha;
+          this._ghost(item).matrix.multiplyMatrices(fl.m, object.matrix);
+        } else if (off && k > 0.002 && hl > 0.02 && stage > 0.15) {
+          ga = clamp01((stage - 0.15) * 2.5) * clamp01(k * 3.5) * clamp01(hl * 3);
+          if (ga > 0.004) {
+            const gm = this._ghost(item).matrix.multiplyMatrices(fw, part.local);
+            if (rideD) { const e = gm.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
+          }
+        }
+      }
+      if (item.ghost) {
+        item.ghost.visible = ga > 0.004;
+        if (item.ghost.visible) { item.ghost.userData.mat.opacity = 0.4 * ga; item.ghost.matrixWorldNeedsUpdate = true; }
+      }
       if (item.tag) {
         const t = S.get(`p.${id}.tag`) || 0;
         item.tag.group.visible = t > 0.01;
@@ -287,6 +323,51 @@ export class Rig {
     }
 
     this._evaluateScrews(S);
+  }
+
+  _ghost(item) {
+    if (item.ghost) return item.ghost;
+    const mat = new THREE.MeshStandardMaterial({ color: this.ghostColor, emissive: this.ghostColor, emissiveIntensity: 0.45, roughness: 0.55, metalness: 0, transparent: true, opacity: 0, fog: false });
+    // Ghosts are drawn last, after the depth buffer is cleared once per frame: they show through
+    // whatever is in front (a motor's seat is inside its pocket) yet still occlude each other.
+    const rig = this;
+    const prep = function (renderer) {
+      const frame = renderer.info.render.frame;
+      if (rig._ghostFrame !== frame) { rig._ghostFrame = frame; renderer.clearDepth(); }
+    };
+    const dress = (o) => { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
+    let g;
+    if (item.object.isMesh) { g = new THREE.Mesh(item.object.geometry); dress(g); }
+    else {
+      // a procedural model: one ghost mesh per mesh of the model, at the same place inside it
+      g = new THREE.Group();
+      item.object.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(item.object.matrixWorld).invert();
+      item.object.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.userData.isTag || !o.visible) return;
+        const c = new THREE.Mesh(o.geometry);
+        dress(c);
+        c.matrixAutoUpdate = false;
+        c.matrix.multiplyMatrices(inv, o.matrixWorld);
+        g.add(c);
+      });
+    }
+    g.name = 'ghost:' + item.part.id;
+    g.userData.mat = mat;
+    g.matrixAutoUpdate = false;
+    g.visible = false;
+    this.root.add(g);
+    this.ghosts.add(g);
+    item.ghost = g;
+    return g;
+  }
+
+  setGhost({ on, color } = {}) {
+    if (on !== undefined) this.ghostOn = !!on;
+    if (color !== undefined) {
+      this.ghostColor.set(color);
+      for (const g of this.ghosts) { g.userData.mat.color.copy(this.ghostColor); g.userData.mat.emissive.copy(this.ghostColor); }
+    }
   }
 
   // World-space displacement of a carrier part that is hovering before it is seated (and of
@@ -405,7 +486,7 @@ export class Rig {
     const hits = raycaster.intersectObjects(this.root.children, true);
     for (const h of hits) {
       let o = h.object;
-      if (o.isInstancedMesh) continue;
+      if (o.isInstancedMesh || o.renderOrder === 999) continue;
       while (o && !o.userData.partId) o = o.parent;
       if (o && o.visible) return { id: o.userData.partId, point: h.point };
     }

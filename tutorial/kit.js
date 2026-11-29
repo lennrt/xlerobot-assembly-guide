@@ -119,6 +119,16 @@ export function describe(id) {
   return { name: id, note: '' };
 }
 
+// Finished sub-assemblies, as a later chapter refers to them when it brings them in.
+export const ASSEMBLIES = {
+  L: 'the left arm',
+  R: 'the right arm',
+  head: 'the head',
+  top: 'the arm base with both arms and the head',
+  WL: 'the left wheel module',
+  WR: 'the right wheel module',
+};
+
 const ARM_PRINTS = ['base', 'baseHolder', 'plate', 'shoulder', 'shoulderHolder', 'upper', 'forearm', 'wristHolder', 'wrist', 'gripper', 'jaw', 'camMount'];
 
 // Groups of the parts layout, front band first. `width` is the row length in metres.
@@ -210,6 +220,17 @@ export function cableDefs(variant) {
   routed('pwr.L', { part: 'P.psu1', port: 'dcOut' }, riserP(0.07), { part: 'L.board', port: 'dcJack' }, pwr);
   routed('pwr.R', { part: 'P.psu2', port: 'dcOut' }, [...riserP(0.04), c(0.0, 0.8, 0.02)], { part: 'R.board', port: 'dcJack' }, pwr);
   return defs;
+}
+
+// What kind of lead a cable id stands for, for the "gather for this chapter" list.
+// The 12 V leads are part of the power supplies, so they are not listed.
+export function cableKind(id) {
+  if (/^[LRH]\.c\d/.test(id)) return 'motor cable (3-pin)';
+  if (/^W\.c/.test(id)) return 'long motor cable (3-pin)';
+  if (/^usb\.[LR]$/.test(id)) return 'USB-C cable';
+  if (id === 'usb.hub') return 'USB hub lead';
+  if (/^cam\./.test(id)) return 'camera USB cable';
+  return null;
 }
 
 export const FASTENERS = {
