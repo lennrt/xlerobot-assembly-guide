@@ -8,6 +8,7 @@
     "start": "tools/serve.sh",
     "check": "node tools/check.mjs && node tools/export_steps.mjs --check",
     "steps": "node tools/export_steps.mjs",
+    "pictures": "node tools/render_steps.cjs",
     "record": "node tools/record_video.cjs"
   }
 }

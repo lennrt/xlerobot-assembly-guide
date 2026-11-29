@@ -9,7 +9,7 @@ The same steps without the 3D page:
 | | With the IKEA cart | Kit only |
 | --- | --- | --- |
 | Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-kit.md](docs/steps-kit.md) |
-| Printable manual (open in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
+| Printable manual (clone or download the repository, open the file in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
 
 ![The overview chapter: every part flies into place, then the exploded view closes into the finished robot](docs/demo.gif)
 
