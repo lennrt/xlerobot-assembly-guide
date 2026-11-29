@@ -691,10 +691,11 @@ function updateLabels() {
             const top = v.project(new THREE.Vector3(c.x, _box.max.y, c.z), {});
             const ax = p.x;
             const ay = p.y;
-            x = ax + 70;
-            y = (top ? top.y : ay) - 34;
+            const k = STILL ? 1.45 : 1; // stills use larger names
+            x = ax + 70 * k;
+            y = (top ? top.y : ay) - 34 * k;
             // keep callouts apart and on screen
-            for (const u of used) if (Math.abs(u.y - y) < 24 && Math.abs(u.x - x) < 150) y = u.y - 26;
+            for (const u of used) if (Math.abs(u.y - y) < 24 * k && Math.abs(u.x - x) < 150 * k) y = u.y - 26 * k;
             x = Math.max(70, Math.min(v.size[0] - 80, x));
             y = Math.max(PRESENT ? 24 : 106, Math.min(v.size[1] - 20, y)); // stay below the row of buttons
             used.push({ x, y });

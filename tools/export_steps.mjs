@@ -1,7 +1,12 @@
 #!/usr/bin/env node
-// Writes every step of the guide as plain text: docs/steps-cart.md and docs/steps-kit.md.
-// The files are for reading, searching, printing and for reviewing a change to the steps as
-// a text diff. They are generated from tutorial/steps.js and tutorial/kit.js:
+// Writes every step of the guide as text, for each build option:
+//
+//   docs/steps-<option>.md      a listing for reading, searching and for reviewing a change
+//                               to the steps as a text diff
+//   docs/manual-<option>.html   the same content laid out for printing (or "Save as PDF")
+//
+// Both show the picture of each step if tools/render_steps.cjs has made one (docs/steps/).
+// They are generated from tutorial/steps.js and tutorial/kit.js:
 //
 //   node tools/export_steps.mjs            write the files
 //   node tools/export_steps.mjs --check    exit with status 1 if the files are out of date
@@ -12,6 +17,11 @@ import { stepHardware, chapterNeeds, fastenerName } from '../tutorial/summary.js
 import { ROOT, loadAssets, compile } from './lib/build.mjs';
 
 const FILES = { cart: 'docs/steps-cart.md', kit: 'docs/steps-kit.md' };
+const MANUALS = { cart: 'docs/manual-cart.html', kit: 'docs/manual-kit.html' };
+// the picture of a step, relative to docs/, if it has been rendered
+const picture = (variant, id) => (fs.existsSync(path.join(ROOT, 'docs/steps', variant, `${slug(id)}.jpg`)) ? `steps/${variant}/${slug(id)}.jpg` : null);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const stepNo = (ci, st) => `${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')}`;
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
 // step text is HTML with nothing but <code>; turn it into Markdown
 const md = (html) => String(html || '').replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -52,6 +62,8 @@ function render(variant, { robot, tl }) {
     for (const st of tl.steps.slice(ch.first, ch.first + ch.count)) {
       out.push(`### ${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')} ${st.title}`, '');
       out.push(`\`#${variant}-${slug(st.id)}\`${st.kicker ? ` · ${st.kicker}` : ''}`, '');
+      const pic = picture(variant, st.id);
+      if (pic) out.push(`![${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')} ${st.title}](${pic})`, '');
       out.push(md(st.text), '');
       if (st.table === 'motors') {
         out.push('| Board | ID | Motor |', '| --- | --- | --- |');
@@ -78,18 +90,143 @@ function render(variant, { robot, tl }) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 
+// ------------------------------------------------------------------------ printable manual
+const CSS = `
+:root { --ink: #16202c; --ink-2: #485667; --ink-3: #6f7c8b; --line: #d2dae3; --accent: #b85f06; --accent-soft: #fbe9d2; --warn-bg: #fff1cf; --warn-ink: #6a4700; --warn-line: #e9c46a; --blue: #2a78e4; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); background: #fff; font: 400 10.5pt/1.45 "Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 190mm; margin: 0 auto; padding: 10mm 0 16mm; }
+h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 4mm; letter-spacing: -0.01em; }
+h2 { font-size: 18pt; line-height: 1.15; margin: 0 0 2mm; padding-top: 2mm; border-top: 1.2mm solid var(--ink); }
+h3 { font-size: 12.5pt; line-height: 1.2; margin: 0 0 1.5mm; }
+p { margin: 0 0 2mm; }
+code { font: 0.92em ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #f1f4f7; border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1mm; overflow-wrap: anywhere; }
+.lede { font-size: 12pt; color: var(--ink-2); max-width: 150mm; }
+.notice { border: 0.3mm solid var(--line); border-left: 1.2mm solid var(--accent); border-radius: 1.5mm; padding: 3mm 4mm; margin: 5mm 0; max-width: 160mm; }
+.legend { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin: 4mm 0; color: var(--ink-2); }
+.legend i { display: inline-block; width: 4mm; height: 4mm; border-radius: 1mm; vertical-align: -0.8mm; margin-right: 1.5mm; }
+.cover-pic { width: 100%; border: 0.3mm solid var(--line); border-radius: 2mm; margin: 4mm 0; }
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 4mm 0; }
+.gallery figure, .step figure { margin: 0; }
+.gallery img, .step img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.5mm; background: #eef1f4; }
+figcaption { font-size: 9pt; color: var(--ink-3); margin-top: 1mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 2mm 0; }
+th { text-align: left; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 1.5mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--line); }
+td { padding: 1mm 2mm 1mm 0; border-bottom: 0.2mm solid var(--line); vertical-align: top; }
+td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.toc { columns: 2; column-gap: 10mm; padding-left: 5mm; margin: 2mm 0 0; }
+.toc li { break-inside: avoid; margin-bottom: 1mm; }
+.toc span { color: var(--ink-3); }
+.chapter { break-before: page; padding-top: 2mm; }
+.chapter > .sum { color: var(--ink-2); font-size: 11.5pt; }
+.gather { border: 0.3mm solid var(--line); border-radius: 1.5mm; padding: 2.5mm 4mm; margin: 3mm 0 5mm; break-inside: avoid; }
+.gather strong { display: block; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 1.5mm; }
+.gather dl { display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; margin: 0; }
+.gather dt { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding-top: 0.5mm; }
+.gather dd { margin: 0; }
+.step { display: grid; grid-template-columns: 54fr 46fr; gap: 5mm; padding: 4mm 0; border-top: 0.3mm solid var(--line); break-inside: avoid; }
+.step.nopic { grid-template-columns: 1fr; }
+.step .no { display: inline-block; font: 600 9pt ui-monospace, Menlo, Consolas, monospace; color: var(--accent); background: var(--accent-soft); border-radius: 1mm; padding: 0.3mm 1.6mm; margin-bottom: 1.2mm; }
+.step .kick { font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-left: 2mm; }
+.step ul { list-style: none; margin: 2mm 0 0; padding: 0; display: grid; gap: 1.2mm; font-size: 9.5pt; }
+.step li { padding: 1.2mm 2.5mm; border-radius: 1.2mm; border: 0.2mm solid var(--line); }
+.step li b { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 1.5mm; }
+.step li.hw { border: 0; padding: 0; font-weight: 600; }
+.step li.hw span { display: inline-block; border: 0.3mm solid var(--ink-3); border-radius: 1.2mm; padding: 0.6mm 2mm; margin: 0 1.5mm 1mm 0; }
+.step li.hw small { font-weight: 400; color: var(--ink-3); }
+.step li.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.step li.warn b { color: var(--warn-ink); }
+.step li.check { border-style: dashed; border-color: var(--warn-line); color: var(--warn-ink); }
+.step .src { font-size: 8.5pt; color: var(--ink-3); margin-top: 1.5mm; }
+footer { margin-top: 8mm; padding-top: 3mm; border-top: 0.3mm solid var(--line); font-size: 8.5pt; color: var(--ink-3); }
+@page { size: A4; margin: 12mm 10mm 13mm; }
+@media print { main { max-width: none; padding: 0; } a { color: inherit; text-decoration: none; } }
+@media screen { body { background: #e6ebf0; } main { background: #fff; padding: 12mm 12mm 18mm; margin: 6mm auto; max-width: 214mm; box-shadow: 0 2mm 8mm rgba(22, 32, 44, 0.15); } }
+@media screen and (max-width: 700px) { main { padding: 16px; margin: 0; } .step, .gallery { grid-template-columns: 1fr; } .toc { columns: 1; } }
+`;
+
+function renderHtml(variant, { robot, tl }) {
+  const totals = new Map();
+  for (const st of tl.steps) for (const [k, n] of stepHardware(st, variant)) totals.set(k, (totals.get(k) || 0) + n);
+  const needs = chapterNeeds(tl, robot, variant);
+  const checks = tl.steps.filter((s) => SOURCES[s.source]?.check).length;
+  const name = variant === 'cart' ? 'with the IKEA RÅSKOG cart' : 'kit only';
+  const img = (st, alt) => { const p = picture(variant, st.id); return p ? `<img src="${p}" alt="${esc(alt)}" width="880" height="550" loading="lazy">` : ''; };
+  const h = [];
+  h.push(`<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(KIT.product)}: assembly manual, ${esc(name)}</title>\n<style>${CSS}</style>\n</head>\n<body>\n<main>`);
+  h.push(`<header>\n<h1>XLeRobot 0.4.0 assembly manual</h1>\n<p class="lede">${esc(KIT.product)}, ${esc(name)}. ${esc(VARIANTS[variant].blurb)}</p>`);
+  const done = tl.steps.find((s) => s.overview && /^o\.done/.test(s.id));
+  if (done && picture(variant, done.id)) h.push(`<img class="cover-pic" src="${picture(variant, done.id)}" alt="The finished build" width="880" height="550">`);
+  h.push(`<div class="notice"><p><strong>Unofficial.</strong> This manual is not produced or endorsed by the kit's makers or sellers. It is the printable form of an interactive 3D guide and is generated from the same step data.</p><p>${checks} of its ${tl.steps.filter((s) => !s.overview).length} steps are marked <strong>Check this step</strong>: they are not in a written manual yet and were worked out from the CAD and from photos. Compare those with the official assembly video. Kit contents change between batches: trust your packing list over this one.</p></div>`);
+  h.push(`<div class="legend"><span><i style="background:#e0902f"></i>Orange: what the step adds</span><span><i style="background:var(--blue);opacity:0.55"></i>Blue: where a part still in the hand will go</span><span>Left and right are the robot's own, seen from behind it</span></div>`);
+  h.push('<h3>Chapters</h3>\n<ol class="toc">');
+  tl.chapters.forEach((ch) => { if (!ch.overview) h.push(`<li>${esc(ch.title)} <span>· ${ch.count} ${ch.count === 1 ? 'step' : 'steps'}${ch.optional ? ' · optional' : ''}</span></li>`); });
+  h.push('</ol>');
+  h.push('<h3 style="margin-top:5mm">Screws for the whole build</h3>\n<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>');
+  for (const [k, n] of totals) h.push(`<tr><td class="n">${n} ×</td><td class="n">${esc(fastenerName(k))}</td><td>${esc(FASTENERS[k]?.note || '')}</td><td>${esc(FASTENERS[k]?.tool || '')}</td></tr>`);
+  h.push('</table>');
+  // the overview chapter is animation in the guide; in print it is a small gallery
+  const gallery = tl.steps.filter((s) => s.overview && !/reset|done/i.test(s.id) && picture(variant, s.id));
+  if (gallery.length) h.push(`<div class="gallery">${gallery.map((s) => `<figure>${img(s, s.title)}<figcaption>${esc(s.title)}</figcaption></figure>`).join('')}</div>`);
+  h.push('</header>');
+
+  let number = 0;
+  tl.chapters.forEach((ch, ci) => {
+    if (ch.overview) return;
+    number++;
+    h.push(`<section class="chapter">\n<h2>${number}. ${esc(ch.title)}</h2>`);
+    if (ch.summary || ch.optional) h.push(`<p class="sum">${esc(ch.summary || '')}${ch.optional ? ` ${esc(ch.optional)}` : ''}</p>`);
+    const n = needs[ci];
+    if (n) {
+      const rows = [];
+      if (n.built.length) rows.push(['Built earlier', esc(capital(n.built.join(', ')))]);
+      if (n.motors.length) rows.push(['Motors', esc(n.motors.join(', '))]);
+      if (n.horns) rows.push(['Horns', `${n.horns}, from the motor boxes`]);
+      if (n.parts.length) rows.push(['Parts', esc(n.parts.map(([p, k]) => (k > 1 ? `${k} × ${p}` : p)).join(', '))]);
+      if (n.screws.length) rows.push(['Screws', esc(counted(n.screws))]);
+      if (n.cables.length) rows.push(['Cables', esc(counted(n.cables))]);
+      if (n.tools.length) rows.push(['Tools', esc(n.tools.join(', '))]);
+      h.push(`<div class="gather"><strong>Gather for this chapter</strong><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`);
+    }
+    for (const st of tl.steps.slice(ch.first, ch.first + ch.count)) {
+      const pic = img(st, `${number}.${st.indexInChapter + 1} ${st.title}`);
+      const no = `${number}.${String(st.indexInChapter + 1).padStart(2, '0')}`;
+      const li = [];
+      const hw = stepHardware(st, variant);
+      if (hw.length) li.push(`<li class="hw">${hw.map(([k, c]) => `<span>${c} × ${esc(fastenerName(k))}${FASTENERS[k]?.tool ? ` <small>${esc(FASTENERS[k].tool)}</small>` : ''}</span>`).join('')}</li>`);
+      for (const w of st.warn || []) li.push(`<li class="warn"><b>Warning</b>${w}</li>`);
+      for (const t of st.tips || []) li.push(`<li><b>Tip</b>${t}</li>`);
+      const src = SOURCES[st.source];
+      if (src?.check) li.push(`<li class="check"><b>Check this step</b>${esc(src.title)}</li>`);
+      let table = '';
+      if (st.table === 'motors') table = `<table><tr><th>Board</th><th>ID</th><th>Motor</th></tr>${MOTOR_PLAN.flatMap((b) => b.rows.map(([id, what]) => `<tr><td>${esc(b.title)}</td><td class="n">${esc(id)}</td><td>${esc(what)}</td></tr>`)).join('')}</table>`;
+      if (st.table === 'kit') table = `<table><tr><th colspan="2">In the kit</th></tr>${KIT.inTheKit.map(([k, what]) => `<tr><td class="n">${esc(k)} ×</td><td>${esc(what)}</td></tr>`).join('')}<tr><th colspan="2">You supply</th></tr>${KIT.youSupply.map(([what, note]) => `<tr><td colspan="2"><strong>${esc(what)}</strong>: ${esc(note)}</td></tr>`).join('')}</table>`;
+      h.push(`<article class="step${pic ? '' : ' nopic'}">${pic ? `<figure>${pic}</figure>` : ''}<div><span class="no">${no}</span>${st.kicker ? `<span class="kick">${esc(st.kicker)}</span>` : ''}<h3>${esc(st.title)}</h3><p>${st.text || ''}</p>${table}${li.length ? `<ul>${li.join('')}</ul>` : ''}${src && !src.check ? `<p class="src">${esc(src.title)}</p>` : ''}</div></article>`);
+    }
+    h.push('</section>');
+  });
+  h.push(`<footer>Unofficial assembly manual for the ${esc(KIT.product)}. Generated from tutorial/steps.js by tools/export_steps.mjs; the 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). IKEA and RÅSKOG are trademarks of their owner.</footer>`);
+  h.push('</main>\n</body>\n</html>');
+  return h.join('\n') + '\n';
+}
+
 const check = process.argv.includes('--check');
 const assets = loadAssets();
 let stale = 0;
-for (const variant of Object.keys(VARIANTS)) {
-  const text = render(variant, compile(assets, variant));
-  const file = path.join(ROOT, FILES[variant]);
+const emit = (rel, text) => {
+  const file = path.join(ROOT, rel);
   if (check) {
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (current !== text) { stale++; console.error(`${FILES[variant]} is out of date: run node tools/export_steps.mjs`); }
+    if (current !== text) { stale++; console.error(`${rel} is out of date: run node tools/export_steps.mjs`); }
   } else {
     fs.writeFileSync(file, text);
-    console.log(`wrote ${FILES[variant]} (${text.split('\n').length} lines)`);
+    console.log(`wrote ${rel} (${text.split('\n').length} lines)`);
   }
+};
+for (const variant of Object.keys(VARIANTS)) {
+  const built = compile(assets, variant);
+  emit(FILES[variant], render(variant, built));
+  emit(MANUALS[variant], renderHtml(variant, built));
 }
-if (check) { if (stale) process.exit(1); console.log('The step listings in docs/ are up to date.'); }
+if (check) { if (stale) process.exit(1); console.log('The step listings and manuals in docs/ are up to date.'); }

@@ -22,7 +22,7 @@ export class Cables {
     mesh.frustumCulled = false;
     mesh.name = 'cable:' + def.id;
     this.group.add(mesh);
-    this.items.set(def.id, { def, mesh, key: '', points: [], length: 0 });
+    this.items.set(def.id, { def, mesh, base: mesh.material, glow: null, key: '', points: [], length: 0 });
   }
 
   _resolve(wp, out) {
@@ -90,6 +90,16 @@ export class Cables {
         it.length = len;
       }
       it.mesh.visible = true;
+      // the cable a step is connecting glows in the highlight colour, like the parts it adds
+      const hl = S.get(`c.${it.def.id}.hl`) || 0;
+      if (hl > 0.01) {
+        if (!it.glow) it.glow = it.base.clone();
+        const accent = this.rig.accent;
+        it.glow.color.copy(it.base.color).lerp(accent, 0.75 * hl);
+        it.glow.emissive.copy(accent);
+        it.glow.emissiveIntensity = 0.55 * hl;
+        it.mesh.material = it.glow;
+      } else it.mesh.material = it.base;
       const total = it.segs * RADIAL * 6;
       it.mesh.geometry.setDrawRange(0, Math.max(6, Math.floor((total * Math.min(1, draw)) / (RADIAL * 6)) * RADIAL * 6));
     }

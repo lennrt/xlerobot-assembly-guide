@@ -128,6 +128,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 4
 #app[data-present] > header, #app[data-present] > footer, #app[data-present] #panel, #app[data-present] #stage-hud, #app[data-present] #hint, #app[data-present] #pick, #app[data-present] #resume { display: none !important; }
 #app[data-present] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 #app[data-present="1"] #caption { display: grid; gap: 0.5em; position: absolute; left: 3%; bottom: 5.5%; width: min(37%, 30em); font-size: clamp(13px, 1.42vw, 30px); background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--line); border-left: 0.3em solid var(--accent); border-radius: 0.6em; padding: 0.9em 1.1em 1em; box-shadow: var(--shadow); pointer-events: none; }
+/* stills for the printed manual: part names large enough to read on paper */
+#app[data-present="clean"] .lbl3d.part { font-size: 17px; padding: 5px 10px; border-width: 1.5px; border-radius: 6px; }
+#app[data-present="clean"] .lbl3d.group { font-size: 15px; }
+#app[data-present="clean"] .lbl3d.group .you { font-size: 12px; }
+#app[data-present="clean"] #leaders line { stroke-width: 1.8; }
 @media (max-aspect-ratio: 1/1) {
   #app[data-present="1"] #caption { left: 4%; right: 4%; bottom: 3%; width: auto; font-size: clamp(13px, 3.1vw, 34px); }
 }

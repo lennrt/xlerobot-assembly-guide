@@ -372,7 +372,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
         case 'show': for (const id of expand(act.parts)) { tween(`p.${id}.vis`, 1, a, b); touched.add(id); } break;
         case 'hide': for (const id of expand(act.parts)) tween(`p.${id}.vis`, 0, a, b); break;
         case 'tag': for (const id of expand(act.parts)) { tween(`p.${id}.tag`, 1, a, b); tween(`p.${id}.hl`, 1, a, a + (b - a) * 0.2); touched.add(id); } break;
-        case 'cable': for (const id of asArray(act.id)) { tween(`c.${id}.draw`, act.to ?? 1, a, b, 'linear'); touched.add('cable:' + id); } break;
+        case 'cable': for (const id of asArray(act.id)) { tween(`c.${id}.hl`, 1, a, a + (b - a) * 0.12); tween(`c.${id}.draw`, act.to ?? 1, a, b, 'linear'); touched.add('cable:' + id); } break;
         case 'explode': tween('x.explode', act.to, a, b, 'inOut'); break;
         case 'wait': break;
         case 'finale':
@@ -425,7 +425,8 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     // drop highlights at the end of the step
     for (const id of touched) {
       if (id.startsWith('screws:')) tween(`s.${id.slice(7)}.hl`, 0, fadeOutA, 1);
-      else if (!id.startsWith('cable:') && (R.get(`p.${id}.hl`) || 0) > 0) tween(`p.${id}.hl`, 0, fadeOutA, 1);
+      else if (id.startsWith('cable:')) tween(`c.${id.slice(6)}.hl`, 0, fadeOutA, 1);
+      else if ((R.get(`p.${id}.hl`) || 0) > 0) tween(`p.${id}.hl`, 0, fadeOutA, 1);
     }
     // If a step ends by carrying its sub-assembly away to a parking spot, the interesting part
     // is what happened before that: frame the camera on the moment just before the move.
