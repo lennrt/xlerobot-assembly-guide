@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion): assembly manual, kit only, arms assembled</title>
+<style>
+:root { --ink: #16202c; --ink-2: #485667; --ink-3: #6f7c8b; --line: #d2dae3; --accent: #b85f06; --accent-soft: #fbe9d2; --warn-bg: #fff1cf; --warn-ink: #6a4700; --warn-line: #e9c46a; --blue: #2a78e4; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); background: #fff; font: 400 10.5pt/1.45 "Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 190mm; margin: 0 auto; padding: 10mm 0 16mm; }
+h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 4mm; letter-spacing: -0.01em; }
+h2 { font-size: 18pt; line-height: 1.15; margin: 0 0 2mm; padding-top: 2mm; border-top: 1.2mm solid var(--ink); }
+h3 { font-size: 12.5pt; line-height: 1.2; margin: 0 0 1.5mm; }
+p { margin: 0 0 2mm; }
+code { font: 0.92em ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #f1f4f7; border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1mm; overflow-wrap: anywhere; }
+.lede { font-size: 12pt; color: var(--ink-2); max-width: 150mm; }
+.notice { border: 0.3mm solid var(--line); border-left: 1.2mm solid var(--accent); border-radius: 1.5mm; padding: 3mm 4mm; margin: 5mm 0; max-width: 160mm; }
+.legend { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin: 4mm 0; color: var(--ink-2); }
+.legend i { display: inline-block; width: 4mm; height: 4mm; border-radius: 1mm; vertical-align: -0.8mm; margin-right: 1.5mm; }
+.cover-pic { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 2mm; margin: 4mm 0; }
+.block { break-inside: avoid; margin-top: 6mm; }
+.front h3 { font-size: 13pt; margin-bottom: 2mm; }
+h3 { break-after: avoid; }
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 4mm 0; }
+.gallery figure, .step figure { margin: 0; }
+.gallery img, .step img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.5mm; background: #eef1f4; }
+figcaption { font-size: 9pt; color: var(--ink-3); margin-top: 1mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 2mm 0; }
+th { text-align: left; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 1.5mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--line); }
+td { padding: 1mm 2mm 1mm 0; border-bottom: 0.2mm solid var(--line); vertical-align: top; }
+td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.box { width: 6mm; }
+td.box::before { content: ""; display: block; width: 3.3mm; height: 3.3mm; margin-top: 0.4mm; border: 0.3mm solid var(--ink-2); border-radius: 0.6mm; }
+.small { font-size: 9.5pt; color: var(--ink-2); margin-bottom: 1.5mm; max-width: 165mm; }
+.checks { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; font-size: 9.5pt; }
+.checks li { break-inside: avoid; padding: 0.9mm 0; border-bottom: 0.2mm solid var(--line); }
+.checks .n { display: inline-block; width: 9mm; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+.checks em { font-style: normal; font-size: 8pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1.2mm; margin-left: 1mm; }
+.small em { font-style: normal; font-weight: 600; }
+.toc { columns: 2; column-gap: 10mm; padding-left: 5mm; margin: 2mm 0 0; }
+.toc li { break-inside: avoid; margin-bottom: 1mm; }
+.toc span { color: var(--ink-3); }
+.chapter { break-before: page; padding-top: 2mm; }
+.pgroup { break-after: avoid; margin-top: 5mm; }
+.pgroup h3 { font-size: 12pt; margin-bottom: 1mm; }
+.pgroup .you { font-size: 7.5pt; letter-spacing: 0.08em; text-transform: uppercase; background: var(--ink-2); color: #fff; border-radius: 1mm; padding: 0.3mm 1.6mm; vertical-align: 0.5mm; margin-left: 1.5mm; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 3.5mm; margin-top: 2mm; }
+.pcard { margin: 0; break-inside: avoid; }
+.pcard img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.2mm; background: #eef1f4; }
+.pcard figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; margin-top: 1mm; font-size: 8.5pt; line-height: 1.3; color: var(--ink-3); }
+.pcard b { font-size: 9.5pt; color: var(--ink); }
+.pcard .qty { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.pcard .pn { grid-column: 1 / -1; }
+.chapter > .sum { color: var(--ink-2); font-size: 11.5pt; }
+.gather { border: 0.3mm solid var(--line); border-radius: 1.5mm; padding: 2.5mm 4mm; margin: 3mm 0 5mm; break-inside: avoid; }
+.gather strong { display: block; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 1.5mm; }
+.gather dl { display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; margin: 0; }
+.gather dt { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding-top: 0.5mm; }
+.gather dd { margin: 0; }
+.step { display: grid; grid-template-columns: 54fr 46fr; gap: 5mm; padding: 4mm 0; border-top: 0.3mm solid var(--line); break-inside: avoid; }
+.step.nopic { grid-template-columns: 1fr; }
+.step .no { display: inline-block; font: 600 9pt ui-monospace, Menlo, Consolas, monospace; color: var(--accent); background: var(--accent-soft); border-radius: 1mm; padding: 0.3mm 1.6mm; margin-bottom: 1.2mm; }
+.step .kick { font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-left: 2mm; }
+.step ul { list-style: none; margin: 2mm 0 0; padding: 0; display: grid; gap: 1.2mm; font-size: 9.5pt; }
+.step li { padding: 1.2mm 2.5mm; border-radius: 1.2mm; border: 0.2mm solid var(--line); }
+.step li b { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 1.5mm; }
+.step li.hw { border: 0; padding: 0; font-weight: 600; }
+.step li.hw span { display: inline-block; border: 0.3mm solid var(--ink-3); border-radius: 1.2mm; padding: 0.6mm 2mm; margin: 0 1.5mm 1mm 0; }
+.step li.hw small { font-weight: 400; color: var(--ink-3); }
+.step li.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.step li.warn b { color: var(--warn-ink); }
+.step li.check { border-style: dashed; border-color: var(--warn-line); color: var(--warn-ink); }
+.step .src { font-size: 8.5pt; color: var(--ink-3); margin-top: 1.5mm; }
+footer { margin-top: 8mm; padding-top: 3mm; border-top: 0.3mm solid var(--line); font-size: 8.5pt; color: var(--ink-3); }
+@page { size: A4; margin: 12mm 10mm 13mm; }
+@media print { main { max-width: none; padding: 0; } a { color: inherit; text-decoration: none; } }
+@media screen { body { background: #e6ebf0; } main { background: #fff; padding: 12mm 12mm 18mm; margin: 6mm auto; max-width: 214mm; box-shadow: 0 2mm 8mm rgba(22, 32, 44, 0.15); } }
+@media screen and (max-width: 700px) { main { padding: 16px; margin: 0; } .step, .gallery { grid-template-columns: 1fr; } .toc, .checks { columns: 1; } .pgrid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>XLeRobot 0.4.0 assembly manual</h1>
+<p class="lede">XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion), kit only, arms assembled. Everything the kit builds on its own: both arms, the head, the arm base and two finished drive-wheel modules, wired on a table. This is the build for a kit whose two SO-101 arms came assembled: it starts with both arms finished and leaves out the chapters that build them.</p>
+<img class="cover-pic" src="steps/kit-assembled/o-doneKit.jpg" alt="The finished build" width="880" height="550">
+<div class="notice"><p><strong>Unofficial.</strong> This manual is not produced or endorsed by the kit's makers or sellers. It is the printable form of an interactive 3D guide and is generated from the same step data.</p><p>9 of its 33 steps are marked <strong>Check this step</strong>: they are not in a written manual yet and were worked out from the CAD and from photos. Compare those with the official assembly video. Kit contents change between batches: trust your packing list over this one.</p></div>
+<div class="legend"><span><i style="background:#e0902f"></i>Orange: what the step adds</span><span><i style="background:var(--blue);opacity:0.55"></i>Blue: where a part still in the hand will go</span><span>Left and right are the robot's own, seen from behind it</span></div>
+</header>
+<section class="chapter front">
+<h3>Chapters</h3>
+<ol class="toc">
+<li value="1">Overview <span>· the parts and the finished build</span></li>
+<li value="2">Before you start <span>· 4 steps</span></li>
+<li value="3">The assembled arms <span>· 3 steps</span></li>
+<li value="4">Head <span>· 5 steps</span></li>
+<li value="5">Arm base <span>· 8 steps</span></li>
+<li value="6">Drive wheels <span>· 5 steps</span></li>
+<li value="7">Set up on the table <span>· 1 step</span></li>
+<li value="8">Wiring <span>· 5 steps</span></li>
+<li value="9">Finish <span>· 2 steps</span></li>
+</ol>
+<div class="block"><h3>Screws for the whole build</h3>
+<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>
+<tr><td class="n">20 ×</td><td class="n">M3 × 8</td><td>socket head</td><td>2.5 mm hex key</td></tr>
+<tr><td class="n">8 ×</td><td class="n">M3 nut</td><td></td><td></td></tr>
+<tr><td class="n">28 ×</td><td class="n">M2 × 6</td><td>small Phillips screws from the motor bags</td><td>Phillips PH0/PH1</td></tr>
+<tr><td class="n">24 ×</td><td class="n">M3 × 6</td><td>horn screws from the motor bags</td><td>2.5 mm hex key</td></tr>
+<tr><td class="n">12 ×</td><td class="n">M3 × 12</td><td>socket head, with M3 nuts</td><td>2.5 mm hex key</td></tr>
+<tr><td class="n">10 ×</td><td class="n">M3 × 35</td><td>long screws for the wheel caps</td><td>2.5 mm hex key</td></tr>
+</table></div>
+<div class="block"><h3>Steps to check</h3>
+<p class="small">Not in a written manual yet: worked out from how the CAD parts fit together, or (marked <em>photo</em>) from photos of finished robots. Compare these with the official assembly video or with the kit in front of you.</p>
+<ul class="checks">
+<li><span class="n">4.04</span> Camera bracket onto the pitch motor</li>
+<li><span class="n">4.05</span> Head camera</li>
+<li><span class="n">5.05</span> Drop in the two turntables</li>
+<li><span class="n">5.06</span> Left arm onto its turntable</li>
+<li><span class="n">5.07</span> Right arm onto its turntable</li>
+<li><span class="n">6.01</span> Motor W9 into the left wheel mount</li>
+<li><span class="n">6.03</span> Hub onto the horn</li>
+<li><span class="n">6.04</span> Wheel and cap</li>
+<li><span class="n">6.05</span> Build the right wheel the same way</li>
+</ul></div>
+<div class="block"><h3>1. Overview</h3><div class="gallery"><figure><img src="steps/kit-assembled/o-layout.jpg" alt="Everything, laid out" width="880" height="550" loading="lazy"><figcaption>Everything, laid out</figcaption></figure><figure><img src="steps/kit-assembled/o-explode.jpg" alt="How it goes together" width="880" height="550" loading="lazy"><figcaption>How it goes together</figcaption></figure></div></div>
+</section>
+<section class="chapter">
+<h2>Parts</h2>
+<p class="sum">Every different part of this build. Each part lies on a grid of 1 cm squares; the heavier lines are 10 cm apart. Printed parts are shown in dark grey; yours may be another colour.</p>
+<div class="pgroup"><h3>Arms</h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/so-101-arm-assembled.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>SO-101 arm (assembled)</b><span class="qty">× 2</span><span class="pn">Six motors, their cables and a control board, already put together. The two arms are the same.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Motors and horns</h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/motor-sts3215.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Motor (STS3215)</b><span class="qty">× 4</span><span class="pn">12 V serial bus servo. All sixteen are the same until each is given its ID.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/drive-horn.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Drive horn</b><span class="qty">× 4</span><span class="pn">Brass disc for the splined output shaft, held by one M3×6 screw. One per motor.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/idler-horn.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Idler horn</b><span class="qty">× 1</span><span class="pn">Free-turning disc for the back of a motor. No screw. Not every motor gets one.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Arm parts</h3><p class="small">To fit to the assembled arms: two of each.</p></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/wrist-camera-mount.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Wrist camera mount</b><span class="qty">× 2</span><span class="pn">Printed. Two M3 screws into nuts in the gripper body.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/wrist-camera.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Wrist camera</b><span class="qty">× 2</span><span class="pn">2 MP USB camera module, 32×32 mm.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Base, neck and head</h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/gimbal-base.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Gimbal base</b><span class="qty">× 1</span><span class="pn">Printed. Holds the head yaw motor (ID 7).</span></figcaption></figure>
+<figure class="pcard"><img src="parts/gimbal-yaw-link.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Gimbal yaw link</b><span class="qty">× 1</span><span class="pn">Printed. Turns on motor 7 and holds the pitch motor (ID 8).</span></figcaption></figure>
+<figure class="pcard"><img src="parts/head-camera-bracket.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Head camera bracket</b><span class="qty">× 1</span><span class="pn">Printed. Bolts to both horns of motor 8.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/head-camera.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Head camera</b><span class="qty">× 1</span><span class="pn">2 MP USB camera module, 32×32 mm.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/arm-base-left-half.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Arm base (left half)</b><span class="qty">× 1</span><span class="pn">Printed. Carries the left turntable.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/arm-base-right-half.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Arm base (right half)</b><span class="qty">× 1</span><span class="pn">Printed. Carries the right turntable.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/centre-shell.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Centre shell</b><span class="qty">× 1</span><span class="pn">Printed. Bridges the two halves; the neck stands on it and cables run through it.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/neck.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Neck</b><span class="qty">× 1</span><span class="pn">Printed lattice tower, hollow for cables.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/arm-turntable.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Arm turntable</b><span class="qty">× 2</span><span class="pn">Printed. One under each arm: it lets you choose which way the arm faces.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Drive wheels</h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/left-wheel-mount.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Left wheel mount</b><span class="qty">× 1</span><span class="pn">Printed. Cradles the corner of the cart frame and holds the wheel motor.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/bearing-30-37-4.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Bearing 30×37×4</b><span class="qty">× 2</span><span class="pn">Thin bearing that takes the load off the motor shaft.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/wheel-hub.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Wheel hub</b><span class="qty">× 2</span><span class="pn">Printed. Bolts to the motor horn; its boss runs in the bearing.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/walker-wheel-5-in.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Walker wheel (5 in)</b><span class="qty">× 2</span><span class="pn">127 mm wheel with a grey tyre. Sold as a replacement wheel for walking frames.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/wheel-cap.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Wheel cap</b><span class="qty">× 2</span><span class="pn">Printed. Clamps the wheel against the hub with five long screws.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/right-wheel-mount.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Right wheel mount</b><span class="qty">× 1</span><span class="pn">Printed. Cradles the corner of the cart frame and holds the wheel motor.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/tube-clip.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Tube clip</b><span class="qty">× 2</span><span class="pn">Printed. Closes over the cart tube; two screws.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Power</h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/12-v-8-a-power-supply.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>12 V 8 A power supply</b><span class="qty">× 2</span><span class="pn">One per motor control board.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Computer <span class="you">you supply</span></h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/raspberry-pi-5-in-a-case.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Raspberry Pi 5 in a case</b><span class="qty">× 1</span><span class="pn">You supply this (or use a laptop).</span></figcaption></figure>
+<figure class="pcard"><img src="parts/usb-hub.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>USB hub</b><span class="qty">× 1</span><span class="pn">You supply this. Two boards and three cameras are five USB devices.</span></figcaption></figure>
+</div>
+<div class="pgroup"><h3>Tools <span class="you">you supply</span></h3></div>
+<div class="pgrid">
+<figure class="pcard"><img src="parts/phillips-screwdriver.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Phillips screwdriver</b><span class="qty">× 1</span><span class="pn">PH0/PH1 for the small motor screws.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/2-5-mm-hex-key.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>2.5 mm hex key</b><span class="qty">× 1</span><span class="pn">For the M3 socket screws.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/flush-cutters.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Flush cutters</b><span class="qty">× 1</span><span class="pn">To open the cart mesh for cables, and to trim print supports.</span></figcaption></figure>
+<figure class="pcard"><img src="parts/paint-marker.jpg" alt="" width="520" height="390" loading="lazy"><figcaption><b>Paint marker</b><span class="qty">× 1</span><span class="pn">To write the motor ID on every motor.</span></figcaption></figure>
+</div>
+</section>
+<section class="chapter">
+<h2>2. Before you start</h2>
+<p class="sum">Check the kit, gather tools, number the motors.</p>
+<article class="step"><figure><img src="steps/kit-assembled/p-kit.jpg" alt="2.1 Check what you have" width="880" height="550" loading="lazy"></figure><div><span class="no">2.01</span><h3>Check what you have</h3><p>Lay everything out and tick it off against this list before you start.</p><table><tr><th colspan="3">In the kit</th></tr><tr><td class="box"></td><td class="n">2 ×</td><td>SO-101 arms, assembled: 6 motors and a control board on each</td></tr><tr><td class="box"></td><td class="n">4 ×</td><td>extra motors: 2 for the head, 2 for the drive wheels</td></tr><tr><td class="box"></td><td class="n">3 ×</td><td>USB cameras: one per wrist, one for the head</td></tr><tr><td class="box"></td><td class="n">2 ×</td><td>12 V power supplies</td></tr><tr><td class="box"></td><td class="n">2 ×</td><td>5 inch (127 mm) wheels with 30×37×4 mm bearings</td></tr><tr><td class="box"></td><td class="n">1 ×</td><td>set of printed parts: arm base, centre shell, neck, head mount, wheel mounts and hubs</td></tr><tr><td class="box"></td><td class="n">1 ×</td><td>bag of screws, nuts and motor cables</td></tr><tr><th colspan="3">You supply</th></tr><tr><td class="box"></td><td colspan="2"><strong>IKEA RÅSKOG cart</strong>: only for the mobile build</td></tr><tr><td class="box"></td><td colspan="2"><strong>Raspberry Pi 5 or a laptop</strong>: plus a USB hub: two boards and three cameras make five USB devices</td></tr><tr><td class="box"></td><td colspan="2"><strong>Tools</strong>: Phillips PH0/PH1 screwdriver, 2.5 mm hex key, flush cutters, a marker</td></tr><tr><td class="box"></td><td colspan="2"><strong>USB-C power station (optional)</strong>: to drive without a mains lead, with two USB-C to 12 V cables</td></tr></table><ul><li><b>Tip</b>Kits change between batches. If this list and your packing list disagree, go by the packing list.</li></ul><p class="src">From the seller's listing. Kits change, so check against what you received.</p></div></article>
+<article class="step"><figure><img src="steps/kit-assembled/p-tools.jpg" alt="2.2 Tools" width="880" height="550" loading="lazy"></figure><div><span class="no">2.02</span><h3>Tools</h3><p>A small Phillips screwdriver for the M2 screws, a 2.5 mm hex key for the M3 screws, flush cutters and a marker. They are not in the kit.</p><ul><li><b>Tip</b>Allow two to four hours from loose parts, or one to two if the arms came assembled.</li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit-assembled/p-label.jpg" alt="2.3 Number the four loose motors" width="880" height="550" loading="lazy"></figure><div><span class="no">2.03</span><h3>Number the four loose motors</h3><p>The four loose motors are identical, but each needs its own ID. Write a label on each one now: H7 and H8 for the head, W9 and W10 for the wheels. The twelve motors inside the arms already have theirs: 1 to 6 in each arm.</p><table><tr><th></th><th>Board</th><th>ID</th><th>Motor</th></tr><tr><td class="box"></td><td>Left arm's control board</td><td class="n">1–6</td><td>left arm: shoulder pan, shoulder lift, elbow, wrist flex, wrist roll, gripper</td></tr><tr><td class="box"></td><td>Left arm's control board</td><td class="n">7</td><td>head, turning left and right</td></tr><tr><td class="box"></td><td>Left arm's control board</td><td class="n">8</td><td>head, tilting up and down</td></tr><tr><td class="box"></td><td>Right arm's control board</td><td class="n">1–6</td><td>right arm, same order</td></tr><tr><td class="box"></td><td>Right arm's control board</td><td class="n">9</td><td>left drive wheel</td></tr><tr><td class="box"></td><td>Right arm's control board</td><td class="n">10</td><td>right drive wheel</td></tr></table><p class="src">Motor IDs and boards as the XLeRobot two-wheel software expects them.</p></div></article>
+<article class="step"><figure><img src="steps/kit-assembled/p-ids.jpg" alt="2.4 Set the four motor IDs" width="880" height="550" loading="lazy"></figure><div><span class="no">2.04</span><h3>Set the four motor IDs</h3><p>New motors all ship as ID 1. Connect one loose motor at a time to a control board, with the board on USB and 12 V, and write its ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.</p><ul><li class="warn"><b>Warning</b>Unplug the arm's own motor cable from the control board first. A new motor answers as ID 1, and so does the first motor of the arm.</li><li class="warn"><b>Warning</b>Only one unconfigured motor on the board at a time.</li><li class="warn"><b>Warning</b>Unplug the 12 V supply before you plug or unplug a motor.</li><li><b>Tip</b>The arm motors were given their IDs when the arms were built. If one does not answer later, <code>lerobot-setup-motors</code> walks you through setting them again.</li><li><b>Tip</b>On Linux you may need access to the serial port: add your user to the dialout group, or run <code>sudo chmod 666 /dev/ttyACM0</code>.</li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+</section>
+<section class="chapter">
+<h2>3. The assembled arms</h2>
+<p class="sum">Check both arms and fit their wrist cameras.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Parts</dt><dd>2 × Wrist camera mount, 2 × Wrist camera</dd><dt>Screws</dt><dd>4 × M3 × 8, 4 × M3 nut, 8 × M2 × 6</dd><dt>Tools</dt><dd>2.5 mm hex key, Phillips PH0/PH1</dd></dl></div>
+<article class="step"><figure><img src="steps/kit-assembled/a-check.jpg" alt="3.1 Check both arms" width="880" height="550" loading="lazy"></figure><div><span class="no">3.01</span><h3>Check both arms</h3><p>Your two arms came assembled. Stand them in front of you and move every joint of each arm by hand through its range. Nothing should bind and no cable should pull tight. Check that the six motors of each arm are linked by their 3-pin cables, and that the last cable is plugged into the control board on the back of the base.</p><ul><li><b>Tip</b>The two arms are the same. Decide now which is the left one and which the right, and mark them: their control boards do different jobs later.</li><li><b>Tip</b>On a Waveshare board, both jumpers must be on the B (USB) position.</li></ul><p class="src">From the seller's listing. Kits change, so check against what you received.</p></div></article>
+<article class="step"><figure><img src="steps/kit-assembled/a-camL.jpg" alt="3.2 Fit the left wrist camera" width="880" height="550" loading="lazy"></figure><div><span class="no">3.02</span><h3>Fit the left wrist camera</h3><p>If the wrist cameras are already on your arms, skip this step and the next. Otherwise: drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount with two M3×8 screws. Then screw the camera to the mount with four M2 screws.</p><ul><li class="hw"><span>2 × M3 × 8 <small>2.5 mm hex key</small></span><span>2 × M3 nut</span><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li><li><b>Tip</b>If motor 6 is in the way of the nut pockets, take it out, fit the nuts and put it back.</li><li><b>Tip</b>Focus is manual. Twist the lens once you can see the video.</li></ul><p class="src">From the LeRobot SO-101 assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit-assembled/a-camR.jpg" alt="3.3 Fit the right wrist camera" width="880" height="550" loading="lazy"></figure><div><span class="no">3.03</span><h3>Fit the right wrist camera</h3><p>Do the same on the right arm.</p><ul><li class="hw"><span>2 × M3 × 8 <small>2.5 mm hex key</small></span><span>2 × M3 nut</span><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li></ul><p class="src">From the LeRobot SO-101 assembly guide.</p></div></article>
+</section>
+<section class="chapter">
+<h2>4. Head</h2>
+<p class="sum">A pan-tilt mount for the head camera.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Motors</dt><dd>H7, H8</dd><dt>Horns</dt><dd>3, from the motor boxes</dd><dt>Parts</dt><dd>Gimbal base, Gimbal yaw link, Head camera bracket, Head camera</dd><dt>Screws</dt><dd>14 × M3 × 6, 12 × M2 × 6</dd><dt>Cables</dt><dd>1 × motor cable (3-pin)</dd><dt>Tools</dt><dd>2.5 mm hex key, Phillips PH0/PH1</dd></dl></div>
+<article class="step"><figure><img src="steps/kit/h-base.jpg" alt="4.1 Yaw motor into the gimbal base" width="880" height="550" loading="lazy"></figure><div><span class="no">4.01</span><h3>Yaw motor into the gimbal base</h3><p>The head goes together like the first joints of an arm. Fit the drive horn to motor H7 with one M3×6 screw. Lower the motor into the gimbal base, horn up, and fix it with four M2×6 screws.</p><ul><li class="hw"><span>1 × M3 × 6 <small>2.5 mm hex key</small></span><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/h-yaw.jpg" alt="4.2 Yaw link onto the horn" width="880" height="550" loading="lazy"></figure><div><span class="no">4.02</span><h3>Yaw link onto the horn</h3><p>Seat the yaw link on the horn of motor H7. Fix it with four M3×6 screws.</p><ul><li class="hw"><span>4 × M3 × 6 <small>2.5 mm hex key</small></span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/h-pitch.jpg" alt="4.3 Pitch motor into the yaw link" width="880" height="550" loading="lazy"></figure><div><span class="no">4.03</span><h3>Pitch motor into the yaw link</h3><p>Fit both horns to motor H8, the drive horn with one M3×6 screw. Slide the motor into the yaw link and fix it with four M2×6 screws.</p><ul><li class="hw"><span>1 × M3 × 6 <small>2.5 mm hex key</small></span><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/h-bracket.jpg" alt="4.4 Camera bracket onto the pitch motor" width="880" height="550" loading="lazy"></figure><div><span class="no">4.04</span><h3>Camera bracket onto the pitch motor</h3><p>Spring the bracket over motor H8 so each ear sits on a horn. Fix it with four M3×6 screws on each side.</p><ul><li class="hw"><span>8 × M3 × 6 <small>2.5 mm hex key</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/h-cam.jpg" alt="4.5 Head camera" width="880" height="550" loading="lazy"></figure><div><span class="no">4.05</span><h3>Head camera</h3><p>Screw the third camera to the bracket with four M2 screws, lens facing forward, cable through the cut-out. Link the two head motors with a 3-pin cable.</p><ul><li class="hw"><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+</section>
+<section class="chapter">
+<h2>5. Arm base</h2>
+<p class="sum">The platform that carries both arms and the neck.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Came assembled</dt><dd>The left arm, the right arm</dd><dt>Built earlier</dt><dd>The head</dd><dt>Parts</dt><dd>Arm base (left half), Arm base (right half), Centre shell, Neck, 2 × Arm turntable</dd><dt>Screws</dt><dd>16 × M3 × 8, 12 × M3 × 12, 4 × M3 nut</dd><dt>Tools</dt><dd>2.5 mm hex key</dd></dl></div>
+<article class="step"><figure><img src="steps/kit/t-join.jpg" alt="5.1 Join the two halves of the arm base" width="880" height="550" loading="lazy"></figure><div><span class="no">5.01</span><h3>Join the two halves of the arm base</h3><p>Push the halves together so their tabs overlap. Screw through the tabs with M3 screws, from above and from below.</p><ul><li class="hw"><span>6 × M3 × 8 <small>2.5 mm hex key</small></span></li><li><b>Tip</b>Turn the halves upside down to reach the screws underneath.</li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/t-centre.jpg" alt="5.2 Fit the centre shell" width="880" height="550" loading="lazy"></figure><div><span class="no">5.02</span><h3>Fit the centre shell</h3><p>Lower the centre shell across the joint. Screw it into both halves with M3 screws, three per side.</p><ul><li class="hw"><span>6 × M3 × 8 <small>2.5 mm hex key</small></span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/t-neck.jpg" alt="5.3 Stand the neck on the centre shell" width="880" height="550" loading="lazy"></figure><div><span class="no">5.03</span><h3>Stand the neck on the centre shell</h3><p>Set the neck on the centre shell. Fix its four feet with M3 screws.</p><ul><li class="hw"><span>4 × M3 × 8 <small>2.5 mm hex key</small></span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/t-head.jpg" alt="5.4 Bolt the head to the neck" width="880" height="550" loading="lazy"></figure><div><span class="no">5.04</span><h3>Bolt the head to the neck</h3><p>Sit the gimbal base on top of the neck. Fix it with four M3×12 screws into four M3 nuts under the neck's top plate. Feed the motor and camera cables down through the neck.</p><ul><li class="hw"><span>4 × M3 × 12 <small>2.5 mm hex key</small></span><span>4 × M3 nut</span></li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/t-tables.jpg" alt="5.5 Drop in the two turntables" width="880" height="550" loading="lazy"></figure><div><span class="no">5.05</span><h3>Drop in the two turntables</h3><p>Seat a turntable on each half of the base. They let you choose which way each arm faces.</p><ul><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/t-armL.jpg" alt="5.6 Left arm onto its turntable" width="880" height="550" loading="lazy"></figure><div><span class="no">5.06</span><h3>Left arm onto its turntable</h3><p>Stand the left arm on the left turntable, facing forward, and screw its base down.</p><ul><li class="hw"><span>4 × M3 × 12 <small>2.5 mm hex key</small></span></li><li><b>Tip</b>Left and right mean the robot's own left and right, seen from behind it.</li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/t-armR.jpg" alt="5.7 Right arm onto its turntable" width="880" height="550" loading="lazy"></figure><div><span class="no">5.07</span><h3>Right arm onto its turntable</h3><p>Do the same on the right.</p><ul><li class="hw"><span>4 × M3 × 12 <small>2.5 mm hex key</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/t-turn.jpg" alt="5.8 Choose the arm direction" width="880" height="550" loading="lazy"></figure><div><span class="no">5.08</span><h3>Choose the arm direction</h3><p>Turn each turntable to point the arm where you want it, then tighten. Forward is the usual choice. Angled outward gives the arms more room.</p><p class="src">From the XLeRobot dual-wheel page, which is still being written.</p></div></article>
+</section>
+<section class="chapter">
+<h2>6. Drive wheels</h2>
+<p class="sum">Two motor-driven wheel modules.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Motors</dt><dd>W9, W10</dd><dt>Horns</dt><dd>2, from the motor boxes</dd><dt>Parts</dt><dd>Left wheel mount, 2 × Bearing 30×37×4, 2 × Wheel hub, 2 × Walker wheel (5 in), 2 × Wheel cap, Right wheel mount</dd><dt>Screws</dt><dd>8 × M2 × 6, 10 × M3 × 6, 10 × M3 × 35</dd><dt>Tools</dt><dd>Phillips PH0/PH1, 2.5 mm hex key</dd></dl></div>
+<article class="step"><figure><img src="steps/kit/w-motor.jpg" alt="6.1 Motor W9 into the left wheel mount" width="880" height="550" loading="lazy"></figure><div><span class="no">6.01</span><h3>Motor W9 into the left wheel mount</h3><p>Slide motor W9 into the pocket of the left wheel mount, shaft toward the round opening. Fix it with four M2×6 screws.</p><ul><li class="hw"><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/w-horn.jpg" alt="6.2 Bearing and horn" width="880" height="550" loading="lazy"></figure><div><span class="no">6.02</span><h3>Bearing and horn</h3><p>Press the 30×37×4 mm bearing into its seat around the shaft. Fit the drive horn with one M3×6 screw.</p><ul><li class="hw"><span>1 × M3 × 6 <small>2.5 mm hex key</small></span></li><li><b>Tip</b>The bearing carries the robot's weight so the motor shaft does not have to.</li></ul><p class="src">From the XLeRobot dual-wheel page, which is still being written.</p></div></article>
+<article class="step"><figure><img src="steps/kit/w-hub.jpg" alt="6.3 Hub onto the horn" width="880" height="550" loading="lazy"></figure><div><span class="no">6.03</span><h3>Hub onto the horn</h3><p>Push the hub on. Its collar slides into the bearing and its face sits on the horn. Fix it to the horn with four M3×6 screws.</p><ul><li class="hw"><span>4 × M3 × 6 <small>2.5 mm hex key</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/w-wheel.jpg" alt="6.4 Wheel and cap" width="880" height="550" loading="lazy"></figure><div><span class="no">6.04</span><h3>Wheel and cap</h3><p>Slide the wheel onto the hub and add the cap. Clamp the wheel with five long M3 screws that pass between the spokes into the hub.</p><ul><li class="hw"><span>5 × M3 × 35 <small>2.5 mm hex key</small></span></li><li class="warn"><b>Warning</b>The screw length shown (about 35 mm) is measured from the CAD. Use the long screws that came with the wheel parts.</li><li><b>Tip</b>This joint can work loose with use. Check the screws now and then.</li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+<article class="step"><figure><img src="steps/kit/w-right.jpg" alt="6.5 Build the right wheel the same way" width="880" height="550" loading="lazy"></figure><div><span class="no">6.05</span><h3>Build the right wheel the same way</h3><p>Motor W10 into the right mount, then bearing, horn, hub, wheel and cap. The right mount is a mirror image of the left.</p><ul><li class="hw"><span>4 × M2 × 6 <small>Phillips PH0/PH1</small></span><span>5 × M3 × 6 <small>2.5 mm hex key</small></span><span>5 × M3 × 35 <small>2.5 mm hex key</small></span></li><li class="check"><b>Check this step</b>Not in the written manual yet. Worked out from how the CAD parts fit together. Compare with the official assembly video.</li></ul></div></article>
+</section>
+<section class="chapter">
+<h2>7. Set up on the table</h2>
+<p class="sum">Computer and power next to the robot.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Parts</dt><dd>Raspberry Pi 5 in a case, USB hub, 2 × 12 V 8 A power supply</dd></dl></div>
+<article class="step"><figure><img src="steps/kit/b-compute.jpg" alt="7.1 Computer and power beside the arm base" width="880" height="550" loading="lazy"></figure><div><span class="no">7.01</span><h3>Computer and power beside the arm base</h3><p>Set the Raspberry Pi (or a laptop) and the USB hub beside the arm base, with the two 12 V supplies next to them.</p><p class="src">From the XLeRobot assembly guide.</p></div></article>
+</section>
+<section class="chapter">
+<h2>8. Wiring</h2>
+<p class="sum">Motors, cameras, then power last.</p>
+<div class="gather"><strong>Gather for this chapter</strong><dl><dt>Cables</dt><dd>1 × motor cable (3-pin), 2 × long motor cable (3-pin), 2 × USB-C cable, 3 × camera USB cable, 1 × USB hub lead</dd></dl></div>
+<article class="step"><figure><img src="steps/kit/x-head.jpg" alt="8.1 Connect the head motors" width="880" height="550" loading="lazy"></figure><div><span class="no">8.01</span><h3>Connect the head motors</h3><p>Plug the cable from the head motors into the spare motor port on the LEFT arm's control board.</p><p class="src">Motor IDs and boards as the XLeRobot two-wheel software expects them.</p></div></article>
+<article class="step"><figure><img src="steps/kit/x-wheels.jpg" alt="8.2 Connect the wheel motors" width="880" height="550" loading="lazy"></figure><div><span class="no">8.02</span><h3>Connect the wheel motors</h3><p>Run a long 3-pin cable from the spare motor port on the RIGHT arm's control board to motor W10. Run a second one from W10 on to W9.</p><ul><li><b>Tip</b>The standard motor cables are too short for this run. Use the long cables or an extension kit.</li><li><b>Tip</b>If you extend a cable yourself, keep the three wires in the same order at both ends.</li></ul><p class="src">Motor IDs and boards as the XLeRobot two-wheel software expects them.</p></div></article>
+<article class="step"><figure><img src="steps/kit/x-usb.jpg" alt="8.3 USB: boards to the computer" width="880" height="550" loading="lazy"></figure><div><span class="no">8.03</span><h3>USB: boards to the computer</h3><p>Run one USB-C cable from each control board to the computer.</p><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/x-cams.jpg" alt="8.4 Cameras" width="880" height="550" loading="lazy"></figure><div><span class="no">8.04</span><h3>Cameras</h3><p>Plug the two wrist cameras and the head camera into the hub, and the hub into the computer.</p><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/x-power.jpg" alt="8.5 Power, last" width="880" height="550" loading="lazy"></figure><div><span class="no">8.05</span><h3>Power, last</h3><p>Plug a 12 V supply into each control board. Do this last.</p><ul><li class="warn"><b>Warning</b>Connect power only after every other cable is in. Unplug power before you plug or unplug anything else. This protects the control boards.</li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+</section>
+<section class="chapter">
+<h2>9. Finish</h2>
+<p class="sum">Checks before first power-up.</p>
+<article class="step"><figure><img src="steps/kit/f-check.jpg" alt="9.1 Check it over" width="880" height="550" loading="lazy"></figure><div><span class="no">9.01</span><h3>Check it over</h3><p>Turn every joint by hand once more and look for pinched cables. Then power up and check that every motor answers: the left board should see IDs 1 to 8, the right board IDs 1 to 6, 9 and 10. Last, calibrate each arm with <code>lerobot-calibrate</code>.</p><ul><li><b>Tip</b>The first time the motors are powered, keep your hands clear and the drive wheels off the ground.</li></ul><p class="src">From the XLeRobot assembly guide.</p></div></article>
+<article class="step"><figure><img src="steps/kit/f-kit.jpg" alt="9.2 Adding the cart later" width="880" height="550" loading="lazy"></figure><div><span class="no">9.02</span><h3>Adding the cart later</h3><p>Everything you built carries over unchanged. Switch to "With IKEA cart" at the top and continue from the chapter "The cart".</p><p class="src">From the XLeRobot dual-wheel page, which is still being written.</p></div></article>
+</section>
+<footer>Unofficial assembly manual for the XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion). Generated from tutorial/steps.js by tools/export_steps.mjs; the 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). IKEA and RÅSKOG are trademarks of their owner.</footer>
+</main>
+</body>
+</html>

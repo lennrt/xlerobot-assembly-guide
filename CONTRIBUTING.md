@@ -22,6 +22,8 @@ Differences in kit contents (parts, screw sizes, cable lengths) are welcome too.
 
 Keep one topic to a pull request.
 
+The guide has four builds: with or without the cart, and with the arms as loose parts or assembled. `tools/check.mjs` and `tools/export_steps.mjs` cover all four, so a change that only makes sense in one of them shows up in the others' listings too. To limit a chapter, step or action to one case, use `variants: ['cart']` or `['kit']`, and `ifPrebuilt: 'arms'` or `unlessPrebuilt: 'arms'`.
+
 ### Writing step text
 
 - Short sentences, one instruction each, plain words.

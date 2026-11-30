@@ -23,13 +23,15 @@ The text of every step, timed to the video, is in [the subtitle file](docs/video
 
 ## Read or print the steps
 
-The same steps without the 3D page:
+The same steps without the 3D page. Pick the column for your kit: the arms as loose parts, or the arms assembled (see [Build options](#build-options)).
 
-| | With the IKEA cart | Kit only |
-| --- | --- | --- |
-| Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-kit.md](docs/steps-kit.md) |
-| Every part with its picture, name and count | [parts](docs/steps-cart.md#parts) | [parts](docs/steps-kit.md#parts) |
-| Printable manual (clone or download the repository, open the file in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
+| | With the IKEA cart | With the cart, arms assembled | Kit only | Kit only, arms assembled |
+| --- | --- | --- | --- | --- |
+| Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-cart-assembled.md](docs/steps-cart-assembled.md) | [steps-kit.md](docs/steps-kit.md) | [steps-kit-assembled.md](docs/steps-kit-assembled.md) |
+| Every part with its picture, name and count | [parts](docs/steps-cart.md#parts) | [parts](docs/steps-cart-assembled.md#parts) | [parts](docs/steps-kit.md#parts) | [parts](docs/steps-kit-assembled.md#parts) |
+| Printable manual | [manual-cart.html](docs/manual-cart.html) | [manual-cart-assembled.html](docs/manual-cart-assembled.html) | [manual-kit.html](docs/manual-kit.html) | [manual-kit-assembled.html](docs/manual-kit-assembled.html) |
+
+To use a printable manual, clone or download the repository, open the file in a browser, then print it or save it as PDF.
 
 ## What the page looks like
 
@@ -48,12 +50,26 @@ The animation above is the guide's overview chapter, taken from the video. The s
 
 ![Two pages of the printable manual: what a chapter needs, then one picture and its instructions per step](docs/preview-manual.png)
 
-## Two build options
+## Build options
+
+There are two choices, and the guide covers all four combinations.
+
+**With or without the cart**
 
 | Option | What it shows |
 | --- | --- |
 | **Kit only** | What the kit builds on its own: both SO-101 arms, the pan-tilt head, the arm base with its turntables, and two finished drive-wheel modules, wired on a table. 67 steps. |
 | **With IKEA cart** | The same sub-assemblies mounted on an IKEA RÅSKOG cart (bought separately): cart build, drive wheels in place of the two front castors, top assembly in the top tray. 76 steps. |
+
+**Arms as loose parts, or assembled**
+
+Some kits include the two SO-101 arms already put together. Turn on **Arms assembled** (in the top bar; "Check what you have" also asks) and the guide leaves out the two arm chapters, 33 steps. It starts with two finished arms and has a short chapter in their place:
+
+- check both arms;
+- fit the two wrist cameras, which are packed separately;
+- number and set the IDs of only the four loose motors, with the arm's own motor chain unplugged while you do it.
+
+That makes 46 steps with the cart and 37 without. If your arms came as loose parts, leave it off and the guide builds them joint by joint.
 
 ## Run it
 
@@ -70,6 +86,7 @@ To put it online, publish the repository as it is: there is nothing to build. `i
 - **Move around:** drag to orbit, scroll or pinch to zoom, tap a part to see what it is. **Front, Back, Left, Right, Top** look at the current step from a fixed side; the target button goes back to the step's own view.
 - **Step through:** the arrow keys or the buttons step, space plays. With **Step by step** on, playback stops at the end of every step. Keys 1 to 5 look from the front, back, left, right and top; 0 returns to the step's own view.
 - **Find a step:** press `/`, or open **Chapters**, and type what you are looking for: a part, a screw size, a word from a tip. Enter opens the first match.
+- **Arms assembled:** if your kit's two arms came put together, turn this on in the top bar and the arm chapters go away (see [Build options](#build-options)). The choice is remembered.
 - **Tick things off:** "Check what you have" has a box for every item in the kit, and "Set each motor's ID" a button for each of the sixteen motors. The ticks stay in your browser.
 - **At the bench:** under **View**, "Read each step aloud" speaks the step, its warnings and its screws when you move to it, and "Keep the screen on" stops a tablet from sleeping while your hands are full. Both appear only in browsers that can do them.
 - **Where a part goes:** while a part is on its way, a see-through blue copy shows the place it will be fitted. The same happens for a whole sub-assembly, such as an arm going onto its turntable. In the wiring steps, the cable being connected is highlighted.
@@ -78,13 +95,13 @@ To put it online, publish the repository as it is: there is nothing to build. `i
 - **View** changes the colour of the printed parts and the cart, and turns the labels and the blue copies on or off. The slider in the "How it goes together" step sets the exploded view.
 - **Graphics** (under View) is Auto by default: the page starts at full detail and switches to a lighter picture if the device draws slowly while things move. Sharp and Fast force one or the other.
 
-URL options: `?variant=kit|cart`, `?step=<id>`, `?gfx=auto|sharp|fast`, `?tweak=1` (step editor), `?present=1` (captions instead of controls, for recording; add `&caption=0` for the picture alone).
+URL options: `?variant=kit|cart`, `?arms=loose|assembled`, `?step=<id>`, `?gfx=auto|sharp|fast`, `?tweak=1` (step editor), `?present=1` (captions instead of controls, for recording; add `&caption=0` for the picture alone).
 
 ## Changing the steps
 
 Everything you are likely to change is data in two files:
 
-- [`tutorial/steps.js`](tutorial/steps.js) — the sequence. Each step is a title, text, tips, warnings and a list of actions (`place`, `seat`, `screws`, `attach`, `bench`, `joint`, `cable`). The header of the file documents every field. Reorder, retime, reword or re-aim the camera there; durations, highlights and camera framing are derived.
+- [`tutorial/steps.js`](tutorial/steps.js) — the sequence. Each step is a title, text, tips, warnings and a list of actions (`place`, `seat`, `screws`, `attach`, `bench`, `joint`, `cable`). The header of the file documents every field. Reorder, retime, reword or re-aim the camera there; durations, highlights and camera framing are derived. A chapter marked `prebuilt: 'arms'` is the one a kit with assembled arms leaves out; `ifPrebuilt` and `unlessPrebuilt` limit a chapter, step or action to one of the two cases.
 - [`tutorial/kit.js`](tutorial/kit.js) — part names and descriptions, the groups of the parts layout, table positions, cables, and the kit contents list.
 
 `?tweak=1` adds an editor to the step sheet: edit the current step's JSON, press **Apply** to recompile and replay it, then copy it back into `steps.js`. Tapping a part in that mode shows its id and the fastener anchors on it.
@@ -113,11 +130,12 @@ The listings make a change to the steps reviewable as a text diff. Each starts w
 
 ```sh
 node tools/render_steps.cjs --only h.base,h.yaw   # or no --only, for every step and every part
+node tools/render_steps.cjs --arms assembled      # only the builds with assembled arms
 node tools/render_steps.cjs --parts-only          # only the part pictures
 node tools/render_steps.cjs --pdf-only            # print the manuals to docs/manual-*.pdf
 ```
 
-Each step picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named. Each part picture shows one part alone on the centimetre grid. Run the export again afterwards if a picture is new; `tools/check.mjs` notes any step or part that has none.
+Each step picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named. The builds with assembled arms have pictures of their own only up to the end of their arms chapter; after that a step looks the same in both and the listings use the one picture. Each part picture shows one part alone on the centimetre grid. Run the export again afterwards if a picture is new; `tools/check.mjs` notes any step or part that has none.
 
 **4. If you changed the page itself, run the browser tests.**
 
@@ -134,7 +152,7 @@ node tools/test_page.cjs --full   # also draws every step of both build options 
 | --- | --- |
 | `tutorial/steps.js`, `tutorial/kit.js` | Step data and kit catalogue (edit these) |
 | `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
-| `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual (generated) |
+| `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual, one of each per build (generated) |
 | `docs/steps/`, `docs/parts/` | One picture per step and build option, and one per different part (generated) |
 | `docs/video/` | The whole with-cart build as a video, with its subtitle file and chapter list (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
@@ -162,9 +180,10 @@ npm install --no-save playwright && npx playwright install chromium   # once; ff
 node tools/record_video.cjs --variant cart --out xlerobot-cart.mp4
 node tools/record_video.cjs --variant kit --from w.motor --to w.right --size 1280x720 --out wheels.mp4
 node tools/record_video.cjs --variant cart --by-chapter build/video --subtitles --out docs/video/xlerobot-assembly-with-cart.mp4
+node tools/record_video.cjs --variant cart --arms assembled --by-chapter build/video --subtitles --out docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4
 ```
 
-It opens the page with `?present=1`, where a caption replaces the controls and the camera is a function of the build clock, steps the clock by 1/fps and sends a screenshot of every frame to ffmpeg. Nothing plays in real time, so a slow machine takes longer but produces the same frames. The file extension picks the format (`.mp4`, `.webm`, `.gif`, `.webp`). Options: `--size`, `--fps`, `--speed`, `--from` and `--to` (step ids), `--theme light|dark`, `--scale`, `--quality`, `--labels on|off`, `--hold`, `--software`, `--headed`; `--help` lists them. An upright size such as `1080x1920` moves the caption to the bottom.
+It opens the page with `?present=1`, where a caption replaces the controls and the camera is a function of the build clock, steps the clock by 1/fps and sends a screenshot of every frame to ffmpeg. Nothing plays in real time, so a slow machine takes longer but produces the same frames. The file extension picks the format (`.mp4`, `.webm`, `.gif`, `.webp`). Options: `--arms loose|assembled`, `--size`, `--fps`, `--speed`, `--from` and `--to` (step ids), `--theme light|dark`, `--scale`, `--quality`, `--labels on|off`, `--hold`, `--software`, `--headed`; `--help` lists them. An upright size such as `1080x1920` moves the caption to the bottom.
 
 A recording that starts at the first step opens with a three-second card (title, build option, and the notice that the guide is unofficial); `--intro` sets its length and `--intro 0` leaves it out. The caption of a step marked "Check this step" says so. An `.mp4` or `.webm` gets a chapter marker for every chapter of the guide. `--subtitles` also writes `<out>.srt` (the text of every step, timed), `<out>.chapters.txt` (a chapter list to paste into a video description) and `<out>.ffmeta`; `--captions off` leaves the caption box out of the picture, for use with the subtitle file. `--sidecars-only` writes those files for a range without rendering.
 
@@ -186,7 +205,8 @@ Every step names where it comes from. Of the 76 with-cart steps: 33 follow the S
 ## Limits you should know about
 
 - **The 0.4.0-specific steps are reconstructed.** Upstream's written 0.4.0 page is still being written, and the official assembly video was not available when this was made. The wheel modules, head bracket, turntables, and where the arm base sits in the top tray (and how it is fixed) come from the CAD and from two upstream photos. Compare those steps with the official video.
-- **Kit contents** come from search-result excerpts of the retailer's listing, not from an opened kit. Kits change between batches; trust your packing list. One excerpt says the arms ship assembled, so both arm chapters can be skipped.
+- **Kit contents** come from descriptions of the retailer's listing, not from an opened kit. Kits change between batches; trust your packing list.
+- **What "assembled" means.** The assembled-arms build assumes each arm arrives with its six motors fitted and numbered, the motor cables linked, and the control board mounted, and that the wrist cameras are packed separately. That follows the seller's description of the combination kit; it has not been checked against one. If your arms came with the cameras fitted, skip those two steps. If something else is missing, the loose-parts build shows how it goes on.
 - **Screw sizes** for the XLeRobot-specific joints (arm base, neck, wheel caps, tube clips) are read from hole diameters in the CAD, not from a parts list. The SO-101 screw sizes and counts are from its guide.
 - **The cart** is modelled from the IKEA manual's drawings and its nominal 35 × 45 × 78 cm size. The frame tube diameter (20 mm) and bend radius (42 mm) are taken from the channel in the wheel mount. It is not measured from a real cart.
 - **Screw positions** on the SO-101 arm use the motor's real hole pattern; which holes a given printed part uses is approximate.

@@ -393,6 +393,7 @@ function partShot(id, ids = [id]) {
   // only the cables that run inside what is shown
   const prefix = ids.length > 1 ? id.split('.')[0] + '.' : null;
   for (const cable of app.cables.items.keys()) if (!prefix || !cable.startsWith(prefix)) S.set(`c.${cable}.draw`, 0);
+  for (const set of app.rig.screwSets.keys()) if (!prefix || !set.startsWith(prefix)) S.set(`s.${set}.vis`, 0); // and only its own screws
   S.set('x.ghost', 0);
   app.state = S;
   app.rig.evaluate(S);
@@ -697,10 +698,11 @@ function buildToc() {
     body.append(wrap);
   });
   // the same steps laid out for paper, if this copy of the guide was published with its docs/ folder
-  const manual = new URL(`../docs/manual-${app.variant}.html`, import.meta.url).href;
-  const variant = app.variant;
+  const build = `${app.variant}${app.arms === 'assembled' ? '-assembled' : ''}`;
+  const manual = new URL(`../docs/manual-${build}.html`, import.meta.url).href;
+  const current = () => `${app.variant}${app.arms === 'assembled' ? '-assembled' : ''}`;
   fetch(manual, { method: 'HEAD' }).then((r) => {
-    if (!r.ok || variant !== app.variant || body.querySelector('.toc-print')) return;
+    if (!r.ok || build !== current() || body.querySelector('.toc-print')) return;
     const a = document.createElement('a');
     a.className = 'toc-print';
     a.href = manual;
