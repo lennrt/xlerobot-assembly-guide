@@ -1,0 +1,243 @@
+1
+00:00:03,000 --> 00:00:05,750
+1.01 Everything, laid out
+Every part in the build, sorted the way you will use it. Drag to look around. Tap any part to see what it is.
+
+2
+00:00:05,800 --> 00:00:16,350
+1.02 How it goes together
+The parts fly in, in the order you will fit them, and stop just short of their place. Drag the slider to pull the robot apart or push it together.
+
+3
+00:00:16,400 --> 00:00:24,750
+1.03 What you are building
+Two arms on turntables, a pan-tilt head on a neck, and two motor-driven wheels, all carried by an IKEA RÅSKOG cart.
+
+4
+00:00:24,800 --> 00:00:28,950
+1.04 Back to the start
+Everything returns to the layout. From here on, one part at a time.
+
+5
+00:00:29,000 --> 00:00:31,100
+2.01 Check what you have
+Lay everything out and tick it off against this list before you start.
+
+6
+00:00:31,150 --> 00:00:33,050
+2.02 Tools
+A small Phillips screwdriver for the M2 screws, a 2.5 mm hex key for the M3 screws, flush cutters and a marker. They are not in the kit.
+
+7
+00:00:33,100 --> 00:00:35,400
+2.03 Number the four loose motors
+The four loose motors are identical, but each needs its own ID. Write a label on each one now: H7 and H8 for the head, W9 and W10 for the wheels. The twelve motors inside the arms already have theirs: 1 to 6 in each arm.
+
+8
+00:00:35,450 --> 00:00:37,550
+2.04 Set the four motor IDs
+New motors all ship as ID 1. Use the control board on the back of either arm: with the board on USB and 12 V, plug one loose motor at a time into it and write the motor's ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.
+
+9
+00:00:37,600 --> 00:00:45,200
+3.01 Check both arms
+Your two arms came assembled. Stand them in front of you and move every joint of each arm by hand through its range. Nothing should bind and no cable should pull tight. Check that the six motors of each arm are linked by their 3-pin cables, and that the last cable is plugged into the control board on the back of the base.
+
+10
+00:00:45,250 --> 00:00:51,850
+3.02 Fit the left wrist camera
+If the wrist cameras are already on your arms, skip this step and the next. Otherwise: drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount with two M3×8 screws. Then screw the camera to the mount with four M2 screws.
+
+11
+00:00:51,900 --> 00:00:58,500
+3.03 Fit the right wrist camera
+Do the same on the right arm.
+
+12
+00:00:58,550 --> 00:01:07,550
+4.01 Yaw motor into the gimbal base
+The head goes together like the first joints of an arm. Fit the drive horn to motor H7 with one M3×6 screw. Lower the motor into the gimbal base, horn up, and fix it with four M2×6 screws.
+
+13
+00:01:07,600 --> 00:01:11,300
+4.02 Yaw link onto the horn
+Seat the yaw link on the horn of motor H7. Fix it with four M3×6 screws.
+
+14
+00:01:11,350 --> 00:01:19,950
+4.03 Pitch motor into the yaw link
+Fit both horns to motor H8, the drive horn with one M3×6 screw. Slide the motor into the yaw link and fix it with four M2×6 screws.
+
+15
+00:01:20,000 --> 00:01:25,200
+4.04 Camera bracket onto the pitch motor
+Spring the bracket over motor H8 so each ear sits on a horn. Fix it with four M3×6 screws on each side.
+(Check this step: not in the written manual yet.)
+
+16
+00:01:25,250 --> 00:01:34,450
+4.05 Head camera
+Screw the third camera to the bracket with four M2 screws, lens facing forward, cable through the cut-out. Link the two head motors with a 3-pin cable.
+(Check this step: not in the written manual yet.)
+
+17
+00:01:34,500 --> 00:01:41,100
+5.01 Join the two halves of the arm base
+Push the halves together so their tabs overlap. Screw through the tabs with M3 screws, from above and from below.
+
+18
+00:01:41,150 --> 00:01:44,850
+5.02 Fit the centre shell
+Lower the centre shell across the joint. Screw it into both halves with M3 screws, three per side.
+
+19
+00:01:44,900 --> 00:01:48,600
+5.03 Stand the neck on the centre shell
+Set the neck on the centre shell. Fix its four feet with M3 screws.
+
+20
+00:01:48,650 --> 00:01:52,650
+5.04 Bolt the head to the neck
+Sit the gimbal base on top of the neck. Fix it with four M3×12 screws into four M3 nuts under the neck's top plate. Feed the motor and camera cables down through the neck.
+
+21
+00:01:52,700 --> 00:01:54,900
+5.05 Drop in the two turntables
+Seat a turntable on each half of the base. They let you choose which way each arm faces.
+(Check this step: not in the written manual yet.)
+
+22
+00:01:54,950 --> 00:01:58,950
+5.06 Left arm onto its turntable
+Stand the left arm on the left turntable, facing forward, and screw its base down.
+(Check this step: not in the written manual yet.)
+
+23
+00:01:59,000 --> 00:02:03,000
+5.07 Right arm onto its turntable
+Do the same on the right.
+(Check this step: not in the written manual yet.)
+
+24
+00:02:03,050 --> 00:02:08,050
+5.08 Choose the arm direction
+Turn each turntable to point the arm where you want it, then tighten. Forward is the usual choice. Angled outward gives the arms more room.
+
+25
+00:02:08,100 --> 00:02:13,500
+6.01 Motor W9 into the left wheel mount
+Slide motor W9 into the pocket of the left wheel mount, shaft toward the round opening. Fix it with four M2×6 screws.
+(Check this step: not in the written manual yet.)
+
+26
+00:02:13,550 --> 00:02:18,150
+6.02 Bearing and horn
+Press the 30×37×4 mm bearing into its seat around the shaft. Fit the drive horn with one M3×6 screw.
+
+27
+00:02:18,200 --> 00:02:21,900
+6.03 Hub onto the horn
+Push the hub on. Its collar slides into the bearing and its face sits on the horn. Fix it to the horn with four M3×6 screws.
+(Check this step: not in the written manual yet.)
+
+28
+00:02:21,950 --> 00:02:30,350
+6.04 Wheel and cap
+Slide the wheel onto the hub and add the cap. Clamp the wheel with five long M3 screws that pass between the spokes into the hub.
+(Check this step: not in the written manual yet.)
+
+29
+00:02:30,400 --> 00:02:43,750
+6.05 Build the right wheel the same way
+Motor W10 into the right mount, then bearing, horn, hub, wheel and cap. The right mount is a mirror image of the left.
+(Check this step: not in the written manual yet.)
+
+30
+00:02:43,800 --> 00:02:47,700
+7.01 Frame and uprights
+Build the cart from its own manual. Join the upright sections and stand them in the base frame (IKEA steps 1 and 2).
+
+31
+00:02:47,750 --> 00:02:57,250
+7.02 Hang the three trays
+Hook each tray onto the uprights, bottom tray first. Lock each one with a clamp plate, bolt and cap nut at both ends (IKEA steps 3 to 5).
+
+32
+00:02:57,300 --> 00:03:01,300
+7.03 Fit only two castors
+Lay the cart on its back. Screw the two locking castors into the two rear corners. Leave the two front corners empty: the drive wheels go there. Keep the other two castors as spares.
+(Check this step: not in the written manual yet.)
+
+33
+00:03:01,350 --> 00:03:07,050
+7.04 Left wheel module onto the frame
+Hold the left wheel module up to the front-left corner so the bent tube drops into its channel, with the wheel outside the short end of the cart. Close the clip over the tube and fix it with two M3 screws.
+(Check this step: not in the written manual yet.)
+
+34
+00:03:07,100 --> 00:03:12,800
+7.05 Right wheel module onto the frame
+Do the same at the front-right corner.
+(Check this step: not in the written manual yet.)
+
+35
+00:03:12,850 --> 00:03:15,150
+7.06 Stand the cart up
+Set the cart back on its wheels: two drive wheels at the front, two castors at the back. It should sit level and not rock.
+(Check this step: not in the written manual yet.)
+
+36
+00:03:15,200 --> 00:03:17,700
+8.01 Seat the arm base in the top tray
+Lift the whole top assembly into the top tray, tight against the front wall, with the arms above the drive wheels.
+(Check this step: not in the written manual yet.)
+
+37
+00:03:17,750 --> 00:03:19,650
+8.02 Open the mesh for cables
+Where a cable has to pass down through a tray, snip out the centre of one mesh cell with flush cutters. Remove only the centre "x" so the mesh stays strong.
+
+38
+00:03:19,700 --> 00:03:21,950
+8.03 Computer in the middle tray
+Put the Raspberry Pi, in its case, and the USB hub in the middle tray. A laptop works too.
+
+39
+00:03:22,000 --> 00:03:24,250
+8.04 Power in the bottom tray
+Lay the two 12 V supplies in the bottom tray to keep the weight low.
+
+40
+00:03:24,300 --> 00:03:26,600
+9.01 Connect the head motors
+Plug the cable from the head motors into the spare motor port on the LEFT arm's control board.
+
+41
+00:03:26,650 --> 00:03:30,950
+9.02 Connect the wheel motors
+Run a long 3-pin cable from the spare motor port on the RIGHT arm's control board to motor W10. Run a second one from W10 on to W9.
+
+42
+00:03:31,000 --> 00:03:34,900
+9.03 USB: boards to the computer
+Run one USB-C cable from each control board to the computer.
+
+43
+00:03:34,950 --> 00:03:39,850
+9.04 Cameras
+Plug the two wrist cameras and the head camera into the hub, and the hub into the computer.
+
+44
+00:03:39,900 --> 00:03:44,000
+9.05 Power, last
+Plug a 12 V supply into each control board. Do this last.
+
+45
+00:03:44,050 --> 00:03:52,050
+10.01 Check it over
+Turn every joint by hand once more and look for pinched cables. Then power up and check that every motor answers: the left board should see IDs 1 to 8, the right board IDs 1 to 6, 9 and 10. Last, calibrate each arm with lerobot-calibrate.
+
+46
+00:03:52,100 --> 00:03:57,150
+10.02 Lift it, never push it
+The robot weighs about 12 kg. Pushing it like a cart with the motors off forces the wheel motors backwards and can strip their gears. Lift it when you need to move it by hand.

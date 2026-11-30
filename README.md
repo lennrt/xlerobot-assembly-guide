@@ -4,22 +4,33 @@ An interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit (dual arm +
 
 This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers.
 
-## Watch the whole build
+## Watch the build
 
-[![The complete build as a video: 6 minutes 27 seconds. Click to open it.](docs/video/poster-with-cart.jpg)](docs/video/xlerobot-assembly-with-cart.mp4)
+Two videos of the with-cart build, every step in order. Click a picture to open the file, then play it there or download it.
 
-The complete with-cart build as one video, arms built from loose parts: every step of the guide in order, 6 min 27 s, 1280×720, with a chapter marker for each chapter. Click the picture to open [the file](docs/video/xlerobot-assembly-with-cart.mp4), then play it there or download it.
+| If your arms came assembled | If your arms are loose parts |
+| --- | --- |
+| [![The build with assembled arms as a video: 3 minutes 57 seconds. Click to open it.](docs/video/poster-with-cart-assembled-arms.jpg)](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4) | [![The complete build as a video: 6 minutes 27 seconds. Click to open it.](docs/video/poster-with-cart.jpg)](docs/video/xlerobot-assembly-with-cart.mp4) |
+| [Arms assembled](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4): 3 min 57 s. Starts with two finished arms. | [Complete build](docs/video/xlerobot-assembly-with-cart.mp4): 6 min 27 s. Builds both arms joint by joint first. |
 
-| Time | Chapter | Time | Chapter |
-| --- | --- | --- | --- |
-| 0:00 | Overview | 4:37 | Drive wheels |
-| 0:29 | Before you start | 5:13 | The cart |
-| 0:38 | Left arm | 5:44 | Onto the cart |
-| 2:30 | Right arm | 5:53 | Wiring |
-| 3:28 | Head | 6:13 | Finish |
-| 4:04 | Arm base | | |
+Both are 1280×720 with a chapter marker for each chapter:
 
-The text of every step, timed to the video, is in [the subtitle file](docs/video/xlerobot-assembly-with-cart.srt); most players load it if it sits next to the video. The caption of a step that is not in a written manual yet says "Check this step". The video was made by [`tools/record_video.cjs`](#recording-a-video) from the same step data as the page. There is no video of the kit-only build yet.
+| Chapter | Arms assembled | Complete build |
+| --- | --- | --- |
+| Overview | 0:00 | 0:00 |
+| Before you start | 0:29 | 0:29 |
+| Left arm | | 0:38 |
+| Right arm | | 2:30 |
+| The assembled arms: check them, fit the wrist cameras | 0:37 | |
+| Head | 0:58 | 3:28 |
+| Arm base | 1:34 | 4:04 |
+| Drive wheels | 2:08 | 4:37 |
+| The cart | 2:43 | 5:13 |
+| Onto the cart | 3:15 | 5:44 |
+| Wiring | 3:24 | 5:53 |
+| Finish | 3:44 | 6:13 |
+
+The text of every step, timed to the video, is in a subtitle file next to each video ([arms assembled](docs/video/xlerobot-assembly-with-cart-assembled-arms.srt), [complete build](docs/video/xlerobot-assembly-with-cart.srt)); most players load it if it sits beside the video. The caption of a step that is not in a written manual yet says "Check this step". The videos were made by [`tools/record_video.cjs`](#recording-a-video) from the same step data as the page. There are no videos of the kit-only builds yet.
 
 ## Read or print the steps
 
@@ -154,7 +165,7 @@ node tools/test_page.cjs --full   # also draws every step of all four builds and
 | `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
 | `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual, one of each per build (generated) |
 | `docs/steps/`, `docs/parts/` | One picture per step and build option, and one per different part (generated) |
-| `docs/video/` | The whole with-cart build as a video, with its subtitle file and chapter list (generated) |
+| `docs/video/` | The with-cart build as two videos (arms assembled, and the complete build), each with its subtitle file and chapter list (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
 | `src/engine/timeline.js` | Compiles steps into tweens; `stateAt(step, progress)` is a pure function, so any moment can be shown directly |
 | `src/engine/rig.js`, `cables.js`, `layout.js`, `viewer.js` | Posing, cables, the parts layout, and the renderer/camera |
@@ -214,18 +225,15 @@ Every step names where it comes from. Of the 76 with-cart steps: 33 follow the S
 
 ## What was checked
 
-Checked on 2026-11-29 UTC, in headless Chromium with software rendering:
+Checked on 2026-11-30 UTC, in headless Chromium with software rendering:
 
-- `node tools/check.mjs` reports no problems for either build option, and `node tools/export_steps.mjs --check` confirms the listings and manuals in `docs/` match the steps. To see that the check catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one. It also reported the cables that an earlier version left on the table when the overview ended.
-- All 76 with-cart steps and all 67 kit-only steps render with no console errors, both part-way through the step and at its end. Contact sheets of every with-cart step, at both moments, were looked at after the camera framing changed.
-- Interaction tests pass: autoplay and step-by-step stop, next/previous by button and keyboard, the exploded-view slider, the chapter drawer, switching build option while keeping the step, the scrubber, tapping a part, a deep link (`#cart-c-wheelL`), the `?tweak=1` editor applying an edited step, the viewpoint buttons, the blue copies and their switch, the chapter lists, the offer to continue on a second visit, and a phone-width layout that does not scroll sideways.
-- Graphics levels: with Auto, slow frames during playback stepped the picture down and the View drawer said so; Sharp and Fast set full detail and the light picture; `?gfx=sharp` overrides the stored choice.
-- Presentation mode hides the controls, and seeking away and back gives the same camera position.
-- All 143 step pictures were rendered and looked at as contact sheets; both manuals were printed to PDF (32 and 28 A4 pages) and a sample of pages was looked at.
-- The recorder rendered the whole with-cart build at 1280×720 and 20 fps, one chapter per run: 7,674 frames, 6 min 24 s with the closing hold, joined into one `.mp4` with eleven chapter markers. Frames from every chapter and across the joins were looked at. It also wrote the subtitle and chapter files for that video, and short clips as `.webm`, `.gif` and `.webp`, a caption-free clip, and an upright dark clip. The kit-only build has not been rendered as a video.
+- `node tools/check.mjs` reports no problems for any of the four builds (with or without the cart, arms loose or assembled), and `node tools/export_steps.mjs --check` confirms the listings and manuals in `docs/` match the steps. To see that the check catches mistakes, six were put into a copy of the steps (an unknown anchor, screw size, source, view and bench spot, and a part left out); it reported every one.
+- `node tools/test_page.cjs --full` passes: 16 tests. They cover loading, playback, the scrubber and the exploded-view slider, the chapter list and its search, switching build option, the arms-assembled choice (from the top bar, from "Check what you have", from an arm chapter and from a link), links to a step, the step editor, tapping a part, viewpoints by button and by key, the blue destination copies, the chapter lists, the checklists, reading aloud (with the browser's speech replaced by a recorder), resuming, presentation mode and stills, the graphics levels, a phone-sized layout including a 360-pixel screen without the web font, the page opened straight from disk, and every step of all four builds drawn part-way and at its end with no console error.
+- All step and part pictures were rendered and looked at as contact sheets, and the four manuals were printed to PDF (36 and 32 A4 pages with the arms as loose parts, 26 and 21 with them assembled); a sample of pages of the two with-cart manuals was looked at.
+- Both videos in `docs/video/` were rendered at 1280×720 and 20 fps, chapter by chapter, and frames from every chapter and across the joins were looked at. The kit-only builds have not been rendered as videos.
 - The hosted-page build, laid out the way such a host serves it, loads and compiles with no errors, and the base64 mesh fallback loads all 33 meshes when `meshes.bin` is absent.
 
-Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available, so the automatic graphics step-down has only been seen under software rendering), the recorder with a GPU or in a visible window (`--headed`), how the manuals print from browsers other than Chromium, and whether a hosted copy runs inside a host's own page frame.
+Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available, so the automatic graphics step-down has only been seen under software rendering), speech and the screen wake lock on a real device, the recorder with a GPU or in a visible window (`--headed`), how the manuals print from browsers other than Chromium, and whether a hosted copy runs inside a host's own page frame. Nothing has been compared with a physical kit.
 
 ## Found a wrong step?
 
