@@ -222,6 +222,10 @@ test('presentation and stills', async ({ open }) => {
   assert.equal(still.u, still.stillU);
   assert.deepEqual(still.labels, ['Shoulder'], 'a still names what the step adds');
   assert.equal(still.caption, 'none', 'caption=0 leaves the caption out');
+  const cat = await page.evaluate(() => { const a = window.__xle; const items = a.api.catalogue().flatMap((sec) => sec.items); a.api.partShot('L.forearm'); return { n: items.length, files: new Set(items.map((i) => i.file)).size, motors: items.find((i) => i.name.startsWith('Motor')).qty, visible: [...a.rig.items.values()].filter((i) => i.object.visible).map((i) => i.part.id) }; });
+  assert.ok(cat.n > 30 && cat.files === cat.n, 'the catalogue lists each different part once');
+  assert.equal(cat.motors, 16);
+  assert.deepEqual(cat.visible, ['L.forearm'], 'a part picture shows that part alone');
   await page.close();
 });
 

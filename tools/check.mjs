@@ -11,9 +11,11 @@ import { computeLayout } from '../src/engine/layout.js';
 import { VIEWS } from '../src/engine/viewer.js';
 import { SCREWS } from '../src/models/dims.js';
 import { VARIANTS, ASSEMBLIES, describe, layoutGroups, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
-import { stepHardware } from '../tutorial/summary.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { stepHardware, partsCatalogue } from '../tutorial/summary.js';
 import { focusIds } from '../src/engine/timeline.js';
-import { readPack, loadAssets, compile } from './lib/build.mjs';
+import { ROOT, readPack, loadAssets, compile } from './lib/build.mjs';
 
 const problems = [];
 const notes = [];
@@ -151,6 +153,17 @@ for (const variant of Object.keys(VARIANTS)) {
     if (!layout.slots.has(id)) fail(variant, `part ${id} is in no group of the parts layout (layoutGroups in tutorial/kit.js)`);
   }
   for (const k of kinds) if (!layout.extras.has('screws:' + k)) fail(variant, `screw size ${k} has no cell in the parts layout`);
+
+  // ---- the parts catalogue and the pictures (made by tools/render_steps.cjs; a note, not a failure)
+  const files = new Map();
+  for (const sec of partsCatalogue(robot, tl)) for (const it of sec.items) {
+    if (files.has(it.file)) fail(variant, `parts "${it.name}" and "${files.get(it.file)}" would share the picture ${it.file}`);
+    files.set(it.file, it.name);
+    if (!it.note) notes.push(`${variant}: part "${it.name}" has no description in tutorial/kit.js`);
+    if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run node tools/render_steps.cjs --parts-only`);
+  }
+  const unpictured = tl.steps.filter((st) => !fs.existsSync(path.join(ROOT, 'docs/steps', variant, `${slug(st.id)}.jpg`))).map((st) => st.id);
+  if (unpictured.length) notes.push(`${variant}: no picture of step ${unpictured.join(', ')}: run node tools/render_steps.cjs --variant ${variant} --only ${unpictured.join(',')}`);
 
   const bySource = {};
   for (const st of tl.steps) { const k = st.overview ? 'overview' : SOURCES[st.source]?.check ? `check (${st.source})` : st.source; bySource[k] = (bySource[k] || 0) + 1; }

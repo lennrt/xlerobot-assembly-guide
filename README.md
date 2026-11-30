@@ -28,6 +28,7 @@ The same steps without the 3D page:
 | | With the IKEA cart | Kit only |
 | --- | --- | --- |
 | Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-kit.md](docs/steps-kit.md) |
+| Every part with its picture, name and count | [parts](docs/steps-cart.md#parts) | [parts](docs/steps-kit.md#parts) |
 | Printable manual (clone or download the repository, open the file in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
 
 ## What the page looks like
@@ -110,11 +111,12 @@ The listings make a change to the steps reviewable as a text diff. Each starts w
 **3. Redo the picture of a step that now looks different.** This and the next step need Playwright (see [Recording a video](#recording-a-video)):
 
 ```sh
-node tools/render_steps.cjs --only h.base,h.yaw   # or no --only, for every step
+node tools/render_steps.cjs --only h.base,h.yaw   # or no --only, for every step and every part
+node tools/render_steps.cjs --parts-only          # only the part pictures
 node tools/render_steps.cjs --pdf-only            # print the manuals to docs/manual-*.pdf
 ```
 
-Each picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named. Run the export again afterwards if a picture is new.
+Each step picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named. Each part picture shows one part alone on the centimetre grid. Run the export again afterwards if a picture is new; `tools/check.mjs` notes any step or part that has none.
 
 **4. If you changed the page itself, run the browser tests.**
 
@@ -132,7 +134,7 @@ node tools/test_page.cjs --full   # also draws every step of both build options 
 | `tutorial/steps.js`, `tutorial/kit.js` | Step data and kit catalogue (edit these) |
 | `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
 | `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual (generated) |
-| `docs/steps/` | One picture per step and build option (generated) |
+| `docs/steps/`, `docs/parts/` | One picture per step and build option, and one per different part (generated) |
 | `docs/video/` | The whole with-cart build as a video, with its subtitle file and chapter list (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
 | `src/engine/timeline.js` | Compiles steps into tweens; `stateAt(step, progress)` is a pure function, so any moment can be shown directly |
