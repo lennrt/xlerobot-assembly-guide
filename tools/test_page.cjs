@@ -10,7 +10,8 @@
 // Exit status 1 if a test fails. Needs Playwright with its Chromium (see tools/record_video.cjs).
 'use strict';
 const assert = require('assert');
-const { serve, launch, ready, message } = require('./lib/browser.cjs');
+const path = require('path');
+const { ROOT, serve, launch, ready, message } = require('./lib/browser.cjs');
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
@@ -253,6 +254,15 @@ test('phone', async ({ open }) => {
   await page.close();
 });
 
+test('opened from disk', async ({ context }) => {
+  // no server: the browser will not load the modules, and the page has to say what to do
+  const page = await context.newPage();
+  await page.goto('file://' + path.join(ROOT, 'index.html'));
+  await page.waitForFunction('document.querySelector(".load-title").textContent === "This page needs a web server"', null, { timeout: 20000 });
+  assert.match(await page.textContent('#load-note'), /tools\/serve\.sh/);
+  await page.close();
+});
+
 test('every step draws', async ({ open }) => {
   for (const variant of ['cart', 'kit']) {
     const page = await open(`?static=1&gfx=sharp&variant=${variant}`, { viewport: { width: 900, height: 620 } });
@@ -293,7 +303,7 @@ async function main() {
       };
       const started = Date.now();
       try {
-        await t.fn({ open });
+        await t.fn({ open, context });
         assert.deepEqual(problems, [], 'no errors or warnings in the console');
         console.log(`ok    ${t.name} (${((Date.now() - started) / 1000).toFixed(0)} s)`);
       } catch (e) {

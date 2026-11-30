@@ -148,5 +148,16 @@
 </div>
 <script type="module" src="src/main.js"></script>
 <!-- page:end -->
+<noscript><p style="position:fixed;inset:auto 0 0 0;margin:0;padding:14px 18px;background:#16202c;color:#fff;font:15px/1.4 system-ui,sans-serif">The 3D view needs JavaScript. The same steps, with pictures, are in the printable manual: <a style="color:#ffb866" href="docs/manual-cart.html">with the IKEA cart</a> or <a style="color:#ffb866" href="docs/manual-kit.html">kit only</a>.</p></noscript>
+<script>
+// Opened straight from disk, a browser refuses to load the page's modules. Say so, instead of
+// showing "Loading parts" for ever.
+if (location.protocol === 'file:') {
+  document.querySelector('.load-card').classList.add('error');
+  document.querySelector('.load-title').textContent = 'This page needs a web server';
+  document.querySelector('.load-bar').hidden = true;
+  document.getElementById('load-note').innerHTML = 'A browser does not load the 3D view from a file on disk. In the guide\'s folder run <code>./tools/serve.sh</code> or <code>python3 -m http.server</code>, then open the address it prints. The printable manuals open without one: <a href="docs/manual-cart.html">with the IKEA cart</a>, <a href="docs/manual-kit.html">kit only</a>.';
+}
+</script>
 </body>
 </html>

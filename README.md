@@ -60,7 +60,9 @@ The animation above is the guide's overview chapter, taken from the video. The s
 ./tools/serve.sh          # then open http://127.0.0.1:8080/
 ```
 
-Any static file server or static host works. Opening `index.html` straight from disk does not, because browsers block ES modules and `fetch()` on `file://`. three.js is vendored and the meshes are in `assets/`, so the page needs no network apart from an optional web font.
+Any static file server or static host works. Opening `index.html` straight from disk does not, because browsers block ES modules and `fetch()` on `file://`; the page says so if you try. three.js is vendored and the meshes are in `assets/`, so the page needs no network apart from an optional web font.
+
+To put it online, publish the repository as it is: there is nothing to build. `index.html` is the page, and the printable manuals are then at `docs/manual-cart.html` and `docs/manual-kit.html`, linked from **Chapters**. The empty `.nojekyll` file tells GitHub Pages to serve the files untouched.
 
 ## Using it
 
