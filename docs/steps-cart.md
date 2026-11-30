@@ -22,6 +22,27 @@ Screws used by the whole build: 124 × M3 × 6, 84 × M2 × 6, 20 × M3 × 8, 8 
 10. Wiring: 5 steps. Motors, cameras, then power last.
 11. Finish: 2 steps. Checks before first power-up.
 
+## Steps to check
+
+These steps are not in a written manual yet. If you have the kit in front of you or the official assembly video open, they are the ones to compare, and to [report](../CONTRIBUTING.md) if they are wrong.
+
+| Step | | Worked out from |
+| --- | --- | --- |
+| 5.04 | [Camera bracket onto the pitch motor](#504-camera-bracket-onto-the-pitch-motor) | how the CAD parts fit together |
+| 5.05 | [Head camera](#505-head-camera) | how the CAD parts fit together |
+| 6.05 | [Drop in the two turntables](#605-drop-in-the-two-turntables) | how the CAD parts fit together |
+| 6.06 | [Left arm onto its turntable](#606-left-arm-onto-its-turntable) | how the CAD parts fit together |
+| 6.07 | [Right arm onto its turntable](#607-right-arm-onto-its-turntable) | how the CAD parts fit together |
+| 7.01 | [Motor W9 into the left wheel mount](#701-motor-w9-into-the-left-wheel-mount) | how the CAD parts fit together |
+| 7.03 | [Hub onto the horn](#703-hub-onto-the-horn) | how the CAD parts fit together |
+| 7.04 | [Wheel and cap](#704-wheel-and-cap) | how the CAD parts fit together |
+| 7.05 | [Build the right wheel the same way](#705-build-the-right-wheel-the-same-way) | how the CAD parts fit together |
+| 8.03 | [Fit only two castors](#803-fit-only-two-castors) | photos of finished robots |
+| 8.04 | [Left wheel module onto the frame](#804-left-wheel-module-onto-the-frame) | photos of finished robots |
+| 8.05 | [Right wheel module onto the frame](#805-right-wheel-module-onto-the-frame) | photos of finished robots |
+| 8.06 | [Stand the cart up](#806-stand-the-cart-up) | photos of finished robots |
+| 9.01 | [Seat the arm base in the top tray](#901-seat-the-arm-base-in-the-top-tray) | photos of finished robots |
+
 ## 1. Overview
 
 Every part, the exploded view, and the finished build.

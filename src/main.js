@@ -607,7 +607,10 @@ function buildToc() {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.step = String(st.index);
-      b.innerHTML = `<span class="i">${ci + 1}.${String(k + 1).padStart(2, '0')}</span><span>${esc(st.title)}</span>`;
+      b.dataset.title = st.title;
+      // what "Find a step" searches: the title, the text, the notes and the screw sizes
+      b.dataset.find = [st.title, st.text, ...(st.tips || []), ...(st.warn || []), ...stepHardware(st).map(([kind]) => FASTENERS[kind]?.name || kind), ch.title].join(' ').replace(/<[^>]+>/g, ' ').toLowerCase();
+      b.innerHTML = `<span class="i">${ci + 1}.${String(k + 1).padStart(2, '0')}</span><span class="tt">${esc(st.title)}</span>`;
       b.addEventListener('click', () => { goTo(st.index, { autoplay: !reducedMotion }); closeDrawers(); });
       li.append(b);
       ul.append(li);
@@ -642,6 +645,33 @@ function highlightToc() {
     if (+b.dataset.step === st.index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     b.classList.toggle('done', +b.dataset.step < st.index);
   }
+  filterToc();
+}
+
+// "Find a step": show only the steps that mention every word typed, in whichever chapter.
+function filterToc() {
+  const words = $('toc-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const cur = currentStep().chapterIndex;
+  let shown = 0;
+  for (const el of document.querySelectorAll('.toc-ch')) {
+    let hits = 0;
+    for (const b of el.querySelectorAll('.toc-steps button')) {
+      const hit = words.every((w) => b.dataset.find.includes(w));
+      b.parentElement.hidden = !hit;
+      if (hit) hits++;
+      // mark the words where they occur in the title
+      const tt = b.querySelector('.tt');
+      let html = esc(b.dataset.title);
+      for (const w of words) if (w.length > 1) html = html.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![^<]*>)`, 'gi'), '<mark>$1</mark>');
+      if (tt.innerHTML !== html) tt.innerHTML = html;
+    }
+    el.hidden = words.length > 0 && hits === 0;
+    el.querySelector('.toc-steps').hidden = words.length ? hits === 0 : +el.dataset.ch !== cur;
+    shown += hits;
+  }
+  const none = $('toc-none');
+  none.hidden = !(words.length && shown === 0);
+  if (!none.hidden) none.textContent = `No step mentions "${$('toc-find').value.trim()}".`;
 }
 
 // ------------------------------------------------------------------------------------- labels
@@ -881,6 +911,12 @@ function wireUi() {
   $('btn-toc').addEventListener('click', () => ($('toc').hidden ? openDrawer('toc', 'btn-toc') : closeDrawers()));
   $('btn-settings').addEventListener('click', () => ($('settings').hidden ? openDrawer('settings', 'btn-settings') : closeDrawers()));
   $('toc-close').addEventListener('click', closeDrawers);
+  $('toc-find').addEventListener('input', filterToc);
+  $('toc-find').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const first = document.querySelector('.toc-ch:not([hidden]) .toc-steps li:not([hidden]) button');
+    if (first && $('toc-find').value.trim()) first.click();
+  });
   $('settings-close').addEventListener('click', closeDrawers);
   $('scrim').addEventListener('click', closeDrawers);
 
@@ -947,11 +983,15 @@ function wireUi() {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeDrawers(); e.target.blur?.(); return; }
     if (e.target.closest('input, textarea, select')) return;
     if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
     else if (e.key === ' ') { $('btn-play').click(); e.preventDefault(); }
-    else if (e.key === 'Escape') closeDrawers();
+    else if (e.ctrlKey || e.metaKey || e.altKey) return;
+    else if (e.key >= '1' && e.key <= '5') document.querySelectorAll('#hud-views button')[+e.key - 1]?.click();
+    else if (e.key === '0') $('btn-reframe').click();
+    else if (e.key === '/') { openDrawer('toc', 'btn-toc'); $('toc-find').focus(); $('toc-find').select(); e.preventDefault(); }
   });
   window.addEventListener('hashchange', () => {
     const h = parseHash();

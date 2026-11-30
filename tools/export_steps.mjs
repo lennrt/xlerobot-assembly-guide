@@ -22,6 +22,8 @@ const MANUALS = { cart: 'docs/manual-cart.html', kit: 'docs/manual-kit.html' };
 const picture = (variant, id) => (fs.existsSync(path.join(ROOT, 'docs/steps', variant, `${slug(id)}.jpg`)) ? `steps/${variant}/${slug(id)}.jpg` : null);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const stepNo = (ci, st) => `${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')}`;
+// the anchor GitHub gives a heading: lower case, punctuation dropped, each space a hyphen
+const anchor = (heading) => heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
 // step text is HTML with nothing but <code>; turn it into Markdown
 const md = (html) => String(html || '').replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -43,6 +45,14 @@ function render(variant, { robot, tl }) {
   out.push('## Chapters', '');
   tl.chapters.forEach((ch, i) => out.push(`${i + 1}. ${ch.title}: ${ch.count} ${ch.count === 1 ? 'step' : 'steps'}. ${ch.summary || ''}`.trim()));
   out.push('');
+  const flagged = tl.steps.filter((st) => SOURCES[st.source]?.check);
+  if (flagged.length) {
+    out.push('## Steps to check', '');
+    out.push('These steps are not in a written manual yet. If you have the kit in front of you or the official assembly video open, they are the ones to compare, and to [report](../CONTRIBUTING.md) if they are wrong.', '');
+    out.push('| Step | | Worked out from |', '| --- | --- | --- |');
+    for (const st of flagged) out.push(`| ${stepNo(st.chapterIndex, st)} | [${st.title}](#${anchor(`${stepNo(st.chapterIndex, st)} ${st.title}`)}) | ${st.source === 'photo' ? 'photos of finished robots' : 'how the CAD parts fit together'} |`);
+    out.push('');
+  }
 
   tl.chapters.forEach((ch, ci) => {
     out.push(`## ${ci + 1}. ${ch.title}`, '');
@@ -118,6 +128,14 @@ table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 2mm 0;
 th { text-align: left; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 1.5mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--line); }
 td { padding: 1mm 2mm 1mm 0; border-bottom: 0.2mm solid var(--line); vertical-align: top; }
 td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.box { width: 6mm; }
+td.box::before { content: ""; display: block; width: 3.3mm; height: 3.3mm; margin-top: 0.4mm; border: 0.3mm solid var(--ink-2); border-radius: 0.6mm; }
+.small { font-size: 9.5pt; color: var(--ink-2); margin-bottom: 1.5mm; max-width: 165mm; }
+.checks { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; font-size: 9.5pt; }
+.checks li { break-inside: avoid; padding: 0.9mm 0; border-bottom: 0.2mm solid var(--line); }
+.checks .n { display: inline-block; width: 9mm; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+.checks em { font-style: normal; font-size: 8pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1.2mm; margin-left: 1mm; }
+.small em { font-style: normal; font-weight: 600; }
 .toc { columns: 2; column-gap: 10mm; padding-left: 5mm; margin: 2mm 0 0; }
 .toc li { break-inside: avoid; margin-bottom: 1mm; }
 .toc span { color: var(--ink-3); }
@@ -146,7 +164,7 @@ footer { margin-top: 8mm; padding-top: 3mm; border-top: 0.3mm solid var(--line);
 @page { size: A4; margin: 12mm 10mm 13mm; }
 @media print { main { max-width: none; padding: 0; } a { color: inherit; text-decoration: none; } }
 @media screen { body { background: #e6ebf0; } main { background: #fff; padding: 12mm 12mm 18mm; margin: 6mm auto; max-width: 214mm; box-shadow: 0 2mm 8mm rgba(22, 32, 44, 0.15); } }
-@media screen and (max-width: 700px) { main { padding: 16px; margin: 0; } .step, .gallery { grid-template-columns: 1fr; } .toc { columns: 1; } }
+@media screen and (max-width: 700px) { main { padding: 16px; margin: 0; } .step, .gallery { grid-template-columns: 1fr; } .toc, .checks { columns: 1; } }
 `;
 
 function renderHtml(variant, { robot, tl }) {
@@ -171,6 +189,12 @@ function renderHtml(variant, { robot, tl }) {
   h.push('<div class="block"><h3>Screws for the whole build</h3>\n<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>');
   for (const [k, n] of totals) h.push(`<tr><td class="n">${n} ×</td><td class="n">${esc(fastenerName(k))}</td><td>${esc(FASTENERS[k]?.note || '')}</td><td>${esc(FASTENERS[k]?.tool || '')}</td></tr>`);
   h.push('</table></div>');
+  const flagged = tl.steps.filter((st) => SOURCES[st.source]?.check);
+  if (flagged.length) {
+    h.push('<div class="block"><h3>Steps to check</h3>\n<p class="small">Not in a written manual yet: worked out from how the CAD parts fit together, or (marked <em>photo</em>) from photos of finished robots. Compare these with the official assembly video or with the kit in front of you.</p>\n<ul class="checks">');
+    for (const st of flagged) h.push(`<li><span class="n">${stepNo(st.chapterIndex, st)}</span> ${esc(st.title)}${st.source === 'photo' ? ' <em>photo</em>' : ''}</li>`);
+    h.push('</ul></div>');
+  }
   // the overview chapter is animation in the guide; in print it is a small gallery
   const oi = tl.chapters.findIndex((c) => c.overview);
   const gallery = tl.steps.filter((s) => s.overview && !/reset|done/i.test(s.id) && picture(variant, s.id));
@@ -205,8 +229,9 @@ function renderHtml(variant, { robot, tl }) {
       const src = SOURCES[st.source];
       if (src?.check) li.push(`<li class="check"><b>Check this step</b>${esc(src.title)}</li>`);
       let table = '';
-      if (st.table === 'motors') table = `<table><tr><th>Board</th><th>ID</th><th>Motor</th></tr>${MOTOR_PLAN.flatMap((b) => b.rows.map(([id, what]) => `<tr><td>${esc(b.title)}</td><td class="n">${esc(id)}</td><td>${esc(what)}</td></tr>`)).join('')}</table>`;
-      if (st.table === 'kit') table = `<table><tr><th colspan="2">In the kit</th></tr>${KIT.inTheKit.map(([k, what]) => `<tr><td class="n">${esc(k)} ×</td><td>${esc(what)}</td></tr>`).join('')}<tr><th colspan="2">You supply</th></tr>${KIT.youSupply.map(([what, note]) => `<tr><td colspan="2"><strong>${esc(what)}</strong>: ${esc(note)}</td></tr>`).join('')}</table>`;
+      // boxes to tick with a pen: one per row of the kit list and of the motor table
+      if (st.table === 'motors') table = `<table><tr><th></th><th>Board</th><th>ID</th><th>Motor</th></tr>${MOTOR_PLAN.flatMap((b) => b.rows.map(([id, what]) => `<tr><td class="box"></td><td>${esc(b.title)}</td><td class="n">${esc(id)}</td><td>${esc(what)}</td></tr>`)).join('')}</table>`;
+      if (st.table === 'kit') table = `<table><tr><th colspan="3">In the kit</th></tr>${KIT.inTheKit.map(([k, what]) => `<tr><td class="box"></td><td class="n">${esc(k)} ×</td><td>${esc(what)}</td></tr>`).join('')}<tr><th colspan="3">You supply</th></tr>${KIT.youSupply.map(([what, note]) => `<tr><td class="box"></td><td colspan="2"><strong>${esc(what)}</strong>: ${esc(note)}</td></tr>`).join('')}</table>`;
       h.push(`<article class="step${pic ? '' : ' nopic'}">${pic ? `<figure>${pic}</figure>` : ''}<div><span class="no">${no}</span>${st.kicker ? `<span class="kick">${esc(st.kicker)}</span>` : ''}<h3>${esc(st.title)}</h3><p>${st.text || ''}</p>${table}${li.length ? `<ul>${li.join('')}</ul>` : ''}${src && !src.check ? `<p class="src">${esc(src.title)}</p>` : ''}</div></article>`);
     }
     h.push('</section>');

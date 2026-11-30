@@ -65,7 +65,9 @@ Any static file server or static host works. Opening `index.html` straight from 
 ## Using it
 
 - **Move around:** drag to orbit, scroll or pinch to zoom, tap a part to see what it is. **Front, Back, Left, Right, Top** look at the current step from a fixed side; the target button goes back to the step's own view.
-- **Step through:** the arrow keys or the buttons step, space plays. With **Step by step** on, playback stops at the end of every step.
+- **Step through:** the arrow keys or the buttons step, space plays. With **Step by step** on, playback stops at the end of every step. Keys 1 to 5 look from the front, back, left, right and top; 0 returns to the step's own view.
+- **Find a step:** press `/`, or open **Chapters**, and type what you are looking for: a part, a screw size, a word from a tip. Enter opens the first match.
+- **Tick things off:** "Check what you have" has a box for every item in the kit, and "Set each motor's ID" a button for each of the sixteen motors. The ticks stay in your browser.
 - **Where a part goes:** while a part is on its way, a see-through blue copy shows the place it will be fitted. The same happens for a whole sub-assembly, such as an arm going onto its turntable. In the wiring steps, the cable being connected is highlighted.
 - **Before a chapter:** the first step of each chapter lists what the chapter needs: motors, parts, sub-assemblies built earlier, screws, cables and tools. "Check what you have" counts the screws of the whole build.
 - **Coming back:** the page remembers the step you stopped at and offers to continue there. The address also names the step (for example `#cart-c-wheelL`), so a link opens the guide at that step. **Chapters** ticks off what is behind you and links to the printable manual.
@@ -90,7 +92,16 @@ node tools/check.mjs          # look for mistakes in the steps
 node tools/export_steps.mjs   # rewrite docs/steps-*.md and docs/manual-*.html
 ```
 
-`npm run check` runs the first and then confirms that the generated files are up to date. The listings make a change to the steps reviewable as a text diff.
+`npm run check` runs the first and then confirms that the generated files are up to date. The listings make a change to the steps reviewable as a text diff. Each listing starts with the [steps to check](docs/steps-cart.md#steps-to-check): the ones that are not in a written manual yet.
+
+For a change to the page itself there are browser tests, which need Playwright (see [Recording a video](#recording-a-video)):
+
+```sh
+node tools/test_page.cjs          # playback, chapters, search, checklists, viewpoints, graphics levels, phone layout…
+node tools/test_page.cjs --full   # also draw every step of both build options and fail on any console error
+```
+
+`npm test` runs the data checks and then the browser tests.
 
 If a step now looks different, redo its picture too. This needs Playwright (see [Recording a video](#recording-a-video)):
 
@@ -121,6 +132,7 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 | `assets/` | Generated mesh pack (`meshes.bin`, `meshes.json`) and `cad.json` |
 | `tools/build_meshes.py` | Regenerates `assets/` from the upstream CAD |
 | `tools/check.mjs` | Self-check for the step data; runs in Node without a browser |
+| `tools/test_page.cjs` | Browser tests for the page |
 | `tools/export_steps.mjs` | Writes the listings and printable manuals in `docs/` |
 | `tools/render_steps.cjs` | Renders the step pictures, and prints the manuals to PDF |
 | `tools/record_video.cjs` | Renders the build to a video file, frame by frame |
@@ -141,7 +153,7 @@ node tools/record_video.cjs --variant kit --from w.motor --to w.right --size 128
 
 It opens the page with `?present=1`, where a caption replaces the controls and the camera is a function of the build clock, steps the clock by 1/fps and sends a screenshot of every frame to ffmpeg. Nothing plays in real time, so a slow machine takes longer but produces the same frames. The file extension picks the format (`.mp4`, `.webm`, `.gif`, `.webp`). Options: `--size`, `--fps`, `--speed`, `--from` and `--to` (step ids), `--theme light|dark`, `--scale`, `--quality`, `--labels on|off`, `--hold`, `--software`, `--headed`; `--help` lists them. An upright size such as `1080x1920` moves the caption to the bottom.
 
-An `.mp4` or `.webm` gets a chapter marker for every chapter of the guide. `--subtitles` also writes `<out>.srt` (the text of every step, timed), `<out>.chapters.txt` (a chapter list to paste into a video description) and `<out>.ffmeta`; `--captions off` leaves the caption box out of the picture, for use with the subtitle file. `--sidecars-only` writes those files for a range without rendering, which is how to add chapters to a video rendered in pieces: `ffmpeg -i video.mp4 -i video.ffmeta -map_metadata 1 -map_chapters 1 -c copy out.mp4`.
+A recording that starts at the first step opens with a three-second card (title, build option, and the notice that the guide is unofficial); `--intro` sets its length and `--intro 0` leaves it out. The caption of a step marked "Check this step" says so. An `.mp4` or `.webm` gets a chapter marker for every chapter of the guide. `--subtitles` also writes `<out>.srt` (the text of every step, timed), `<out>.chapters.txt` (a chapter list to paste into a video description) and `<out>.ffmeta`; `--captions off` leaves the caption box out of the picture, for use with the subtitle file. `--sidecars-only` writes those files for a range without rendering, which is how to add chapters to a video rendered in pieces: `ffmpeg -i video.mp4 -i video.ffmeta -map_metadata 1 -map_chapters 1 -c copy out.mp4`.
 
 The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×720 frame took between 0.5 and 1.4 seconds on the four-core machine this was tested on: the whole build at 20 fps (7,674 frames) took just under two hours, rendered one chapter per run with `--from` and `--to` and joined afterwards. A GPU should be far quicker; that has not been measured. Several runs at once did not help, because software rendering already uses every core.
 

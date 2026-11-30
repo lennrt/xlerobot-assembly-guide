@@ -1,6 +1,6 @@
 # Contributing
 
-Corrections are the most useful contribution. Fourteen steps are marked "Check this step" because they were worked out from the CAD and from photos, not from a written manual. If you have built the kit, or have the official assembly video open, you can confirm or fix them.
+Corrections are the most useful contribution. Fourteen steps are marked "Check this step" because they were worked out from the CAD and from photos, not from a written manual. If you have built the kit, or have the official assembly video open, you can confirm or fix them. They are listed at the top of [docs/steps-cart.md](docs/steps-cart.md#steps-to-check).
 
 ## Reporting a wrong step
 
@@ -31,6 +31,8 @@ Keep one topic to a pull request.
 - If a step is not in a written manual, set its `source` to `cad` or `photo` so that it is marked "Check this step".
 
 ### Code
+
+- If you change the page, run `node tools/test_page.cjs` (needs Playwright). It must end with "All … tests passed." Add a test there for new behaviour.
 
 - Plain ES modules and no build step. The page must keep working from any static file server.
 - No new runtime dependencies. three.js is vendored in `vendor/three/`.

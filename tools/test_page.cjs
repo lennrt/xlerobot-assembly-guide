@@ -86,6 +86,30 @@ test('chapters', async ({ open }) => {
   await page.close();
 });
 
+test('find and keyboard', async ({ open }) => {
+  const page = await open('?static=1&gfx=sharp&variant=cart', { reducedMotion: 'reduce' });
+  await page.keyboard.press('/');
+  assert.equal(await page.evaluate(() => !document.getElementById('toc').hidden && document.activeElement.id === 'toc-find'), true, '/ opens the chapter list with the search box focused');
+  await page.keyboard.type('wrist camera');
+  const found = await page.evaluate(() => [...document.querySelectorAll('.toc-ch:not([hidden]) .toc-steps li:not([hidden]) button')].map((b) => b.dataset.title));
+  assert.ok(found.length >= 2 && found.includes('Mount the wrist camera'), `steps that mention both words are listed (${found.length} found)`);
+  assert.ok(found.length < 12, 'and the others are not');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.__xle.api.pause());
+  assert.equal(await page.evaluate(() => window.__xle.tl.steps[window.__xle.index].title), found[0], 'Enter opens the first match');
+  await page.keyboard.press('/');
+  await page.fill('#toc-find', 'zzzz');
+  assert.match(await page.evaluate(() => (document.getElementById('toc-none').hidden ? '' : document.getElementById('toc-none').textContent)), /No step mentions/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.getElementById('toc').hidden), true, 'Escape closes the list from the search box');
+  const before = await cameraDir(page);
+  await page.keyboard.press('5');
+  assert.ok((await cameraDir(page))[1] > 0.9, '5 looks from the top');
+  await page.keyboard.press('0');
+  assert.ok(Math.abs((await cameraDir(page))[1] - before[1]) < 0.01, "0 returns to the step's own view");
+  await page.close();
+});
+
 test('deep link and tweak editor', async ({ open }) => {
   let page = await open('?gfx=sharp#cart-c-wheelL');
   let s = await state(page);

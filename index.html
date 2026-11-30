@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2316202c'/%3E%3Cpath fill='%23f29a2e' transform='translate(2.4 2.4) scale(.8)' d='M10 2h4v3h3a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v2h4v4h3v2H1v-2h3v-4h4v-2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3zm-1.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10 14v2h4v-2zm-4 4v2h12v-2z'/%3E%3C/svg%3E">
 <!-- page:begin -->
 <title>XLeRobot Assembly</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -114,6 +115,7 @@
 
   <nav id="toc" class="drawer" hidden aria-label="Chapters">
     <div class="drawer-head"><strong>Chapters</strong><button type="button" class="ghost" id="toc-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
+    <div class="toc-find"><input type="search" id="toc-find" placeholder="Find a step: wrist, M3, cable…" aria-label="Find a step" autocomplete="off"><p class="fine" id="toc-none" hidden></p></div>
     <div class="drawer-body" id="toc-body"></div>
   </nav>
 
@@ -128,6 +130,15 @@
         <label class="chk"><input type="checkbox" id="opt-ghost" checked><span>Show where each part goes, in blue</span></label>
       </fieldset>
       <fieldset><legend>Graphics</legend><div class="swatches plain" id="set-gfx"></div><p class="fine" id="gfx-note"></p></fieldset>
+      <fieldset><legend>Keyboard</legend>
+        <dl class="keys">
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous and next step</dd>
+          <dt><kbd>Space</kbd></dt><dd>Play, pause or replay</dd>
+          <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Look from the front, back, left, right, top</dd>
+          <dt><kbd>0</kbd></dt><dd>Back to the step's own view</dd>
+          <dt><kbd>/</kbd></dt><dd>Find a step</dd>
+        </dl>
+      </fieldset>
       <fieldset><legend>About this guide</legend>
         <p class="fine" id="about-text"></p>
       </fieldset>
