@@ -98,7 +98,7 @@ function sidecars(steps, { t0, speed, hold, title }) {
     const stop = i === steps.length - 1 ? end : at(s.t0 + s.d) - 0.05;
     return `${i + 1}\n${clock(at(s.t0), ',')} --> ${clock(stop, ',')}\n${s.no} ${s.title}\n${plain(s.text)}\n`;
   }).join('\n');
-  const stamp = (sec) => { const t = Math.floor(sec); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const stamp = (sec) => { const t = Math.floor(sec + 0.05); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const list = chapters.map((c) => `${stamp(c.start)} ${c.title}`).join('\n') + '\n';
   const esc = (v) => String(v).replace(/([=;#\\\n])/g, '\\$1');
   const ffmeta = [';FFMETADATA1', `title=${esc(title)}`, ...chapters.flatMap((c) => ['[CHAPTER]', 'TIMEBASE=1/1000', `START=${Math.round(c.start * 1000)}`, `END=${Math.round(c.end * 1000)}`, `title=${esc(c.title)}`])].join('\n') + '\n';
