@@ -6,20 +6,20 @@ This is an **unofficial** guide. It is not produced or endorsed by the kit's mak
 
 ## Watch the whole build
 
-[![The whole build as a video: 6 minutes 24 seconds. Click to open it.](docs/video/poster.jpg)](docs/video/xlerobot-assembly-with-cart.mp4)
+[![The complete build as a video: 6 minutes 27 seconds. Click to open it.](docs/video/poster-with-cart.jpg)](docs/video/xlerobot-assembly-with-cart.mp4)
 
-The whole with-cart build as one video: every step of the guide in order, 6 min 24 s, 1280×720, with a chapter marker for each chapter. Click the picture to open [the file](docs/video/xlerobot-assembly-with-cart.mp4), then play it there or download it.
+The complete with-cart build as one video, arms built from loose parts: every step of the guide in order, 6 min 27 s, 1280×720, with a chapter marker for each chapter. Click the picture to open [the file](docs/video/xlerobot-assembly-with-cart.mp4), then play it there or download it.
 
 | Time | Chapter | Time | Chapter |
 | --- | --- | --- | --- |
-| 0:00 | Overview | 4:34 | Drive wheels |
-| 0:26 | Before you start | 5:10 | The cart |
-| 0:35 | Left arm | 5:41 | Onto the cart |
-| 2:27 | Right arm | 5:50 | Wiring |
-| 3:25 | Head | 6:10 | Finish |
-| 4:01 | Arm base | | |
+| 0:00 | Overview | 4:37 | Drive wheels |
+| 0:29 | Before you start | 5:13 | The cart |
+| 0:38 | Left arm | 5:44 | Onto the cart |
+| 2:30 | Right arm | 5:53 | Wiring |
+| 3:28 | Head | 6:13 | Finish |
+| 4:04 | Arm base | | |
 
-The text of every step, timed to the video, is in [the subtitle file](docs/video/xlerobot-assembly-with-cart.srt); most players load it if it sits next to the video. The video was made by [`tools/record_video.cjs`](#recording-a-video) from the same step data as the page. Its captions do not show which steps are marked "Check this step": the [listing](docs/steps-cart.md) and the page do. There is no video of the kit-only build yet.
+The text of every step, timed to the video, is in [the subtitle file](docs/video/xlerobot-assembly-with-cart.srt); most players load it if it sits next to the video. The caption of a step that is not in a written manual yet says "Check this step". The video was made by [`tools/record_video.cjs`](#recording-a-video) from the same step data as the page. There is no video of the kit-only build yet.
 
 ## Read or print the steps
 

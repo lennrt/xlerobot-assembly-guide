@@ -152,7 +152,7 @@ The four loose motors are identical, but each needs its own ID. Write a label on
 
 ![2.04 Set the four motor IDs](steps/cart-assembled/p-ids.jpg)
 
-New motors all ship as ID 1. Connect one loose motor at a time to a control board, with the board on USB and 12 V, and write its ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.
+New motors all ship as ID 1. Use the control board on the back of either arm: with the board on USB and 12 V, plug one loose motor at a time into it and write the motor's ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.
 
 - **Warning:** Unplug the arm's own motor cable from the control board first. A new motor answers as ID 1, and so does the first motor of the arm.
 - **Warning:** Only one unconfigured motor on the board at a time.

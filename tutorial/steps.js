@@ -281,7 +281,7 @@ export const chapters = [
         table: 'motors',
         source: 'driver', actions: [tag(looseServos.slice(0, 2), { dur: 0.9 }), tag(looseServos.slice(2), { dur: 0.9 })] },
       { id: 'p.ids', title: 'Set the four motor IDs', view: 'top', focus: looseServos, pad: 1.7, widget: 'ids', ifPrebuilt: 'arms',
-        text: 'New motors all ship as ID 1. Connect one loose motor at a time to a control board, with the board on USB and 12 V, and write its ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.',
+        text: 'New motors all ship as ID 1. Use the control board on the back of either arm: with the board on USB and 12 V, plug one loose motor at a time into it and write the motor\'s ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.',
         warn: ['Unplug the arm\'s own motor cable from the control board first. A new motor answers as ID 1, and so does the first motor of the arm.', 'Only one unconfigured motor on the board at a time.', 'Unplug the 12 V supply before you plug or unplug a motor.'],
         tips: ['The arm motors were given their IDs when the arms were built. If one does not answer later, <code>lerobot-setup-motors</code> walks you through setting them again.', 'On Linux you may need access to the serial port: add your user to the dialout group, or run <code>sudo chmod 666 /dev/ttyACM0</code>.'],
         source: 'xle', actions: [wait(1.6)] },

@@ -1,11 +1,11 @@
 0:00 Overview
-0:26 Before you start
-0:35 Left arm
-2:27 Right arm
-3:25 Head
-4:01 Arm base
-4:34 Drive wheels
-5:10 The cart
-5:41 Onto the cart
-5:50 Wiring
-6:10 Finish
+0:29 Before you start
+0:38 Left arm
+2:30 Right arm
+3:28 Head
+4:04 Arm base
+4:37 Drive wheels
+5:13 The cart
+5:44 Onto the cart
+5:53 Wiring
+6:13 Finish
