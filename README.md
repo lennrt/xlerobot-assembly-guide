@@ -121,7 +121,7 @@ It opens the page with `?present=1`, where a caption replaces the controls and t
 
 An `.mp4` or `.webm` gets a chapter marker for every chapter of the guide. `--subtitles` also writes `<out>.srt` (the text of every step, timed), `<out>.chapters.txt` (a chapter list to paste into a video description) and `<out>.ffmeta`; `--captions off` leaves the caption box out of the picture, for use with the subtitle file. `--sidecars-only` writes those files for a range without rendering, which is how to add chapters to a video rendered in pieces: `ffmpeg -i video.mp4 -i video.ffmeta -map_metadata 1 -map_chapters 1 -c copy out.mp4`.
 
-The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×720 frame took between 0.6 and 1.1 seconds on the four-core machine this was tested on, which puts the whole build at 24 fps at around two hours. A GPU should be far quicker; that has not been measured. Several runs at once did not help there, because software rendering already uses every core.
+The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×720 frame took between 0.5 and 1.4 seconds on the four-core machine this was tested on: the whole build at 20 fps (7,674 frames) took just under two hours, rendered one chapter per run with `--from` and `--to` and joined afterwards. A GPU should be far quicker; that has not been measured. Several runs at once did not help, because software rendering already uses every core.
 
 ## Sources
 
@@ -153,7 +153,7 @@ Checked on 2026-11-29 UTC, in headless Chromium with software rendering:
 - Graphics levels: with Auto, slow frames during playback stepped the picture down and the View drawer said so; Sharp and Fast set full detail and the light picture; `?gfx=sharp` overrides the stored choice.
 - Presentation mode hides the controls, and seeking away and back gives the same camera position.
 - All 143 step pictures were rendered and looked at as contact sheets; both manuals were printed to PDF (32 and 28 A4 pages) and a sample of pages was looked at.
-- The recorder rendered chapters at 1280×720 as `.mp4` with chapter markers, wrote the subtitle and chapter files for the whole with-cart build, and wrote short clips as `.webm`, `.gif` and `.webp`, a caption-free clip, and an upright dark clip.
+- The recorder rendered the whole with-cart build at 1280×720 and 20 fps, one chapter per run: 7,674 frames, 6 min 24 s with the closing hold, joined into one `.mp4` with eleven chapter markers. Frames from every chapter and across the joins were looked at. It also wrote the subtitle and chapter files for that video, and short clips as `.webm`, `.gif` and `.webp`, a caption-free clip, and an upright dark clip. The kit-only build has not been rendered as a video.
 - The hosted-page build, laid out the way such a host serves it, loads and compiles with no errors, and the base64 mesh fallback loads all 33 meshes when `meshes.bin` is absent.
 
 Not checked: performance and touch behaviour on real phones and GPUs (only software rendering was available, so the automatic graphics step-down has only been seen under software rendering), the recorder with a GPU or in a visible window (`--headed`), how the manuals print from browsers other than Chromium, and whether a hosted copy runs inside a host's own page frame.
