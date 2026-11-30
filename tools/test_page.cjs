@@ -187,6 +187,25 @@ test('checklists', async ({ open }) => {
   await page.close();
 });
 
+test('read aloud', async ({ open }) => {
+  const page = await open('?static=1&gfx=sharp&variant=cart');
+  // no sound in a headless browser: catch what the page asks the browser to say
+  await page.evaluate(() => { window.__said = []; speechSynthesis.speak = (u) => window.__said.push(u.text); speechSynthesis.cancel = () => {}; });
+  await page.click('#btn-settings');
+  if (await page.evaluate(() => document.getElementById('lbl-speak').hidden)) { await page.close(); return; } // this browser has no speech
+  await page.click('#opt-speak');
+  assert.match((await page.evaluate(() => window.__said)).at(-1) || '', /^Everything, laid out\. Every part in the build/, 'turning it on reads the current step');
+  await page.click('#settings-close');
+  await goTo(page, 'L.j1.motor');
+  assert.match((await page.evaluate(() => window.__said)).at(-1), /^Drop motor 1 into the base\..*You need 4 M2 by 6\.$/, 'a step is read with its screws');
+  await goTo(page, 'x.power');
+  assert.match((await page.evaluate(() => window.__said)).at(-1), /Warning\. Connect power only after/, 'and with its warnings');
+  const n = (await page.evaluate(() => window.__said)).length;
+  await goTo(page, 'x.power', 0.5);
+  assert.equal((await page.evaluate(() => window.__said)).length, n, 'moving inside a step does not read it again');
+  await page.close();
+});
+
 test('resume', async ({ open }) => {
   let page = await open('?static=1&gfx=sharp&variant=cart');
   assert.equal(await page.evaluate(() => document.getElementById('resume').hidden), true, 'nothing to resume on a first visit');

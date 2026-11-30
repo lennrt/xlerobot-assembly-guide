@@ -72,6 +72,8 @@ async function boot() {
   app.showLabels = store.get('labels', true);
   app.ghost = store.get('ghost', true);
   $('opt-ghost').checked = app.ghost;
+  app.speak = !PRESENT && canSpeak && store.get('speak', false);
+  if (!PRESENT && store.get('awake', false)) setAwake(true, false);
   // graphics: 'auto' starts sharp and steps down if the picture cannot keep up; ?gfx= overrides
   setGraphics(PRESENT ? 'sharp' : GFX[params.get('gfx')] ? params.get('gfx') : store.get('gfx', 'auto'), false);
   if (PRESENT) { $('app').dataset.present = CAPTION ? '1' : 'clean'; app.stepwise = false; app.follow = true; app.speed = 1; }
@@ -519,6 +521,7 @@ function renderPanel() {
   $('hud-step').textContent = `${VARIANTS[app.variant].short} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
   $('panel').scrollTop = 0;
   highlightToc();
+  if (app.spoken !== `${app.variant}:${step.id}`) { app.spoken = `${app.variant}:${step.id}`; speakStep(); }
   if (PRESENT) {
     $('cap-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>`;
     $('cap-title').textContent = step.title;
@@ -859,6 +862,42 @@ function openDrawer(id, btn) {
   if (id === 'toc') document.querySelector('.toc-ch.current')?.scrollIntoView({ block: 'nearest' });
 }
 
+// ---- at the bench: hands are busy, so the page can read the step out and keep the screen awake
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+const canStayAwake = 'wakeLock' in navigator;
+const plainText = (html) => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/\s+/g, ' ').trim(); };
+
+function speakStep() {
+  if (!canSpeak) return;
+  try {
+    speechSynthesis.cancel();
+    if (!app.speak || PRESENT || !navigator.userActivation?.hasBeenActive) return; // browsers refuse speech before the first tap or key
+    const step = currentStep();
+    const parts = [`${step.title}.`, plainText(step.text), ...(step.warn || []).map((w) => `Warning. ${plainText(w)}`)];
+    const hw = stepHardware(step).map(([k, n]) => `${n} ${(FASTENERS[k]?.name || k).replace(/×/g, 'by')}`);
+    if (hw.length) parts.push(`You need ${hw.join(', ')}.`);
+    const u = new SpeechSynthesisUtterance(parts.join(' ').replace(/×/g, ' by '));
+    u.lang = 'en';
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  } catch { /* speech is a convenience: never let it break a step */ }
+}
+function setSpeak(on, persist = true) {
+  app.speak = !!on && canSpeak;
+  if (persist) store.set('speak', app.speak);
+  speakStep();
+}
+
+let wakeLock = null;
+async function setAwake(on, persist = true) {
+  app.awake = !!on && canStayAwake;
+  if (persist) store.set('awake', app.awake);
+  try {
+    if (app.awake && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
+    else if (!app.awake && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* refused (battery saver, or not allowed in this frame): the page works without it */ }
+}
+
 const GFX = { auto: ['Auto', 'Sharp at first; drops to a lighter picture if this device cannot keep up.'], sharp: ['Sharp', 'Full detail and soft shadows.'], fast: ['Fast', 'Fewer pixels and no shadows, for slow phones and old laptops.'] };
 function setGraphics(mode, persist = true) {
   app.gfx = GFX[mode] ? mode : 'auto';
@@ -929,6 +968,15 @@ function wireUi() {
   $('opt-stepwise').addEventListener('change', (e) => { app.stepwise = e.target.checked; store.set('stepwise', app.stepwise); updateTransport(); });
   $('opt-follow').addEventListener('change', (e) => { app.follow = e.target.checked; store.set('follow', app.follow); if (app.follow) frameStep(true); });
   $('opt-labels').addEventListener('change', (e) => { app.showLabels = e.target.checked; store.set('labels', app.showLabels); app.viewer.dirty = true; });
+  $('lbl-speak').hidden = !canSpeak;
+  $('lbl-awake').hidden = !canStayAwake;
+  $('set-bench').hidden = !canSpeak && !canStayAwake;
+  $('opt-speak').checked = !!app.speak;
+  $('opt-awake').checked = !!app.awake;
+  $('opt-speak').addEventListener('change', (e) => setSpeak(e.target.checked));
+  $('opt-awake').addEventListener('change', (e) => setAwake(e.target.checked));
+  // a wake lock is dropped whenever the page is hidden: take it again on return
+  document.addEventListener('visibilitychange', () => { if (app.awake && document.visibilityState === 'visible') setAwake(true, false); });
   $('opt-ghost').addEventListener('change', (e) => { app.ghost = e.target.checked; store.set('ghost', app.ghost); app.rig.setGhost({ on: app.ghost }); app.dirty = true; });
   $('btn-toc').addEventListener('click', () => ($('toc').hidden ? openDrawer('toc', 'btn-toc') : closeDrawers()));
   $('btn-settings').addEventListener('click', () => ($('settings').hidden ? openDrawer('settings', 'btn-settings') : closeDrawers()));
