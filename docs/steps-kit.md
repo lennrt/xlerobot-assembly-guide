@@ -155,7 +155,7 @@ New motors all ship as ID 1. Connect one motor at a time to a control board, wit
 
 ## 3. Left arm
 
-One arm, joint by joint. Skip this chapter if your arms came assembled.
+One arm, joint by joint. Did your arms come assembled? Then this chapter and the next are not for you.
 
 Gather for this chapter:
 
@@ -455,7 +455,7 @@ Move every joint by hand through its range. Nothing should bind and no cable sho
 
 ## 4. Right arm
 
-The same arm again, one step per joint. Skip this chapter if your arms came assembled.
+The same arm again, one step per joint. Did your arms come assembled? Then this chapter is not for you.
 
 Gather for this chapter:
 

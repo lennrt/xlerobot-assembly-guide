@@ -12,7 +12,7 @@ import { Cables } from './engine/cables.js';
 import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
 import { chapters as CHAPTERS } from '../tutorial/steps.js';
-import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, ARMS, ASSEMBLIES, PREBUILT_NAMES, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
 import { chapterNeeds, stepHardware as hardwareOf, motorLabel, partsCatalogue } from '../tutorial/summary.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,12 +39,12 @@ const app = {
 };
 window.__xle = app; // handy in the console and for automated checks
 app.api = {
-  goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id),
+  goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v, arms) => buildVariant(v, arms), setArms: (arms) => setArms(arms), select: (id) => select(id),
   seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u), still: (i) => still(i),
   // for the picture tools: one part alone, and the list of distinct parts
-  partShot: (id) => partShot(id), catalogue: () => partsCatalogue(app.robot, app.tl),
+  partShot: (id, ids) => partShot(id, ids), catalogue: () => partsCatalogue(app.robot, app.tl),
   // for the recorder: the opening card, and what it needs to know about each step
-  titleCard: (opacity) => { const el = $('titlecard'); $('tc-sub').textContent = VARIANTS[app.variant].label; el.hidden = !(opacity > 0); el.style.opacity = String(opacity); },
+  titleCard: (opacity) => { const el = $('titlecard'); $('tc-sub').textContent = buildLabel(); el.hidden = !(opacity > 0); el.style.opacity = String(opacity); },
   stepInfo: () => app.tl.steps.map((s) => ({ id: s.id, t0: s.t0, duration: s.duration, title: s.title, text: s.text, chapter: app.tl.chapters[s.chapterIndex].title, no: `${s.chapterIndex + 1}.${String(s.indexInChapter + 1).padStart(2, '0')}`, check: !!SOURCES[s.source]?.check })),
 };
 
@@ -84,6 +84,9 @@ async function boot() {
 
   const fromHash = parseHash();
   const variant = params.get('variant') || fromHash?.variant || store.get('variant', 'cart');
+  // how the arms arrived: ?arms=assembled|loose, else what a link to a step needs, else the last choice
+  const arms = params.get('arms') || fromHash?.arms || armsFor(params.get('step')) || store.get('arms', 'loose');
+  app.arms = ARMS[arms] ? arms : 'loose';
   const saved = store.get('pos', null); // where the last visit stopped; read before it is overwritten
   presentShift(); // before any camera pose is worked out
   buildVariant(VARIANTS[variant] ? variant : 'cart');
@@ -119,7 +122,10 @@ function applyTheme() {
 }
 
 // --------------------------------------------------------------------------- build a variant
-function buildVariant(variant) {
+const buildLabel = () => `${VARIANTS[app.variant].label}${app.arms === 'assembled' ? ', arms assembled' : ''}`;
+
+function buildVariant(variant, arms = app.arms) {
+  app.arms = ARMS[arms] ? arms : 'loose';
   const v = app.viewer;
   if (app.rig) { v.scene.remove(app.rig.root); v.scene.remove(app.cables.group); for (const m of app.layoutScrews) v.scene.remove(m); }
   app.layoutScrews = [];
@@ -133,14 +139,14 @@ function buildVariant(variant) {
   rig.setGhost({ on: app.ghost });
   for (const lp of LOOSE_PARTS) rig.addLoosePart({ ...lp, frame: 'world', local: new THREE.Matrix4(), loose: true }, buildModel);
   const cables = new Cables({ rig, materials: app.materials, defs: cableDefs(variant) });
-  const tl = compileTimeline({ chapters: app.chaptersData, variant, rig, spots: SPOTS, dims: SCREWS });
+  const tl = compileTimeline({ chapters: app.chaptersData, variant, have: app.arms === 'assembled' ? ['arms'] : [], rig, spots: SPOTS, dims: SCREWS });
 
   // fastener totals -> a cell per screw size in the layout
+  // (counted from the steps shown, so the screws inside arms that came assembled are not in it)
   const totals = {};
-  for (const s of rig.screwSets.values()) totals[s.kind] = (totals[s.kind] || 0) + s.anchors.length;
-  for (const st of tl.steps) for (const [k, n] of st.hardware || []) totals[k] = (totals[k] || 0) + n;
+  for (const st of tl.steps) for (const [k, n] of hardwareOf(st, variant)) totals[k] = (totals[k] || 0) + n;
   const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
-  const groups = layoutGroups(robot, variant);
+  const groups = layoutGroups(robot, variant, tl.prebuilt.parts);
   const fg = groups.find((g) => g.id === 'fasteners');
   if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: Math.max(0.03, SCREWS[k][1] + 0.022) }));
   for (const g of groups) g.parts = g.parts.filter((id) => tl.helpers.partActive.has(id));
@@ -185,6 +191,8 @@ function buildVariant(variant) {
   $('set-cart-wrap').hidden = variant !== 'cart';
   $('about-text').innerHTML = `An unofficial guide to the ${esc(KIT.product)}, not produced or endorsed by its makers or sellers. The 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). Steps marked <em>Check this step</em> are not in the written manual yet: compare them with the official assembly video.`;
   store.set('variant', variant);
+  store.set('arms', app.arms);
+  $('arms-toggle').setAttribute('aria-pressed', String(app.arms === 'assembled'));
 }
 
 // --------------------------------------------------------------------------------- playback
@@ -256,7 +264,8 @@ function applyState() {
   let lying = 0;
   const active = app.tl.helpers.partActive;
   for (const id of active) if ((S.get(`p.${id}.stage`) ?? 1) < 0.02) lying++;
-  app.layoutShare = active.size ? lying / active.size : 0;
+  const loose = active.size - app.tl.prebuilt.parts.size; // what came assembled never lies in the layout
+  app.layoutShare = loose > 0 ? lying / loose : 0;
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
@@ -292,6 +301,12 @@ function poseForStep(i, phase = 'main', view = null) {
   let box;
   if (step.focus === 'layout') {
     box = app.layout.bounds.clone();
+    if (app.tl.prebuilt.parts.size) {
+      // what came assembled waits in front of the layout: it belongs in the picture of "everything"
+      app.rig.evaluate(app.tl.initialState);
+      box.union(app.rig.boxOf([...app.tl.prebuilt.parts]));
+      app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
+    }
     box.max.y = 0.1;
   } else {
     // 'still' frames the finished step alone, without the room the moving parts needed
@@ -369,17 +384,22 @@ function still(i) {
 
 // Draw one part by itself, lying on the mat the way it does in the parts layout. The mat's
 // centimetre grid stays in the picture and gives the scale. For the parts catalogue.
-function partShot(id) {
+// `ids` shows several parts together: an arm that came assembled is one entry of the catalogue.
+function partShot(id, ids = [id]) {
   app.playing = false;
+  const show = new Set(ids);
   const S = new Map(app.tl.initialState);
-  for (const other of Object.keys(app.robot.parts)) if (other !== id) S.set(`p.${other}.vis`, 0);
+  for (const other of Object.keys(app.robot.parts)) if (!show.has(other)) S.set(`p.${other}.vis`, 0);
+  // only the cables that run inside what is shown
+  const prefix = ids.length > 1 ? id.split('.')[0] + '.' : null;
+  for (const cable of app.cables.items.keys()) if (!prefix || !cable.startsWith(prefix)) S.set(`c.${cable}.draw`, 0);
   S.set('x.ghost', 0);
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
   for (const m of app.layoutScrews) m.visible = false;
   app.bare = true; // no labels
-  const box = app.rig.boxOf([id]);
+  const box = app.rig.boxOf(ids);
   app.viewer.setPose(app.viewer.poseFor(box, [0.5, 0.66, 0.56], { pad: 1.18, minRadius: 0.02 }));
   app.viewer.renderNow();
   return { id, size: box.getSize(new THREE.Vector3()).toArray().map((n) => Math.round(n * 1000)) };
@@ -435,12 +455,30 @@ const SCREW_SVG = (kind) => {
 
 const stepHardware = (step) => hardwareOf(step, app.variant);
 
+// Switch between arms as loose parts and arms that came assembled, staying on the same step
+// where both builds have it.
+function setArms(arms) {
+  if (!ARMS[arms] || arms === app.arms) return;
+  const id = currentStep().id;
+  const wasAt = app.u;
+  pause();
+  buildVariant(app.variant, arms);
+  let i = app.tl.steps.findIndex((s) => s.id === id);
+  const same = i >= 0;
+  // from a step the other build does not have: the first step that replaces it
+  if (!same) i = app.tl.steps.findIndex((s) => s.id === (arms === 'assembled' ? 'a.check' : 'L.base'));
+  goTo(Math.max(0, i), { u: same ? Math.max(wasAt, 1) : 0, fly: false });
+  if (!same && !reducedMotion) play();
+}
+
 // The "gather for this chapter" list as [label, html] rows; the data comes from tutorial/summary.js.
 function needsRows(needs) {
   if (!needs) return null;
   const count = (list) => list.map(([name, n]) => `<span class="n"><b>${n}×</b> ${esc(name)}</span>`).join(' ');
   const rows = [];
-  if (needs.built.length) rows.push(['Built earlier', esc(needs.built.join(', ').replace(/^./, (c) => c.toUpperCase()))]);
+  const sentence = (list) => esc(list.join(', ').replace(/^./, (c) => c.toUpperCase()));
+  if (needs.assembled.length) rows.push(['Came assembled', sentence(needs.assembled)]);
+  if (needs.built.length) rows.push(['Built earlier', sentence(needs.built)]);
   if (needs.motors.length) rows.push([needs.motors.length === 1 ? 'Motor' : 'Motors', needs.motors.map((m) => `<b class="tagid">${esc(m)}</b>`).join(' ')]);
   if (needs.horns) rows.push(['Horns', `${needs.horns}, from the motor boxes`]);
   if (needs.parts.length) rows.push(['Parts', esc(needs.parts.map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(', '))]);
@@ -463,8 +501,14 @@ function renderPanel() {
     opt.innerHTML = `<span>${esc(ch.optional)}</span>`;
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = 'Skip chapter';
-    b.addEventListener('click', () => { const nextCh = app.tl.chapters[step.chapterIndex + 1]; if (nextCh) goTo(nextCh.first, { autoplay: !reducedMotion }); });
+    if (ch.prebuilt === 'arms') {
+      // a chapter that builds something a kit may include assembled: offer to leave it out for good
+      b.textContent = 'My arms came assembled';
+      b.addEventListener('click', () => setArms('assembled'));
+    } else {
+      b.textContent = 'Skip chapter';
+      b.addEventListener('click', () => { const nextCh = app.tl.chapters[step.chapterIndex + 1]; if (nextCh) goTo(nextCh.first, { autoplay: !reducedMotion }); });
+    }
     opt.append(b);
   } else opt.hidden = true;
 
@@ -518,7 +562,8 @@ function renderPanel() {
     r.addEventListener('input', () => { pause(); app.u = 1; app.explodeOverride = r.value / 100; sync(); applyState(); updateTransport(); });
     sync();
   } else if (step.widget === 'ids') w.innerHTML = idsWidget();
-  $('hud-step').textContent = `${VARIANTS[app.variant].short} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
+  else if (step.widget === 'arms') w.innerHTML = armsWidget();
+  $('hud-step').textContent = `${VARIANTS[app.variant].short}${app.arms === 'assembled' ? ' · arms assembled' : ''} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
   $('panel').scrollTop = 0;
   highlightToc();
   if (app.spoken !== `${app.variant}:${step.id}`) { app.spoken = `${app.variant}:${step.id}`; speakStep(); }
@@ -554,7 +599,8 @@ function kitTable() {
   let done = 0;
   const row = (key, cells) => { rows++; if (t[key]) done++; return `<tr class="tickrow${t[key] ? ' on' : ''}"><td class="tk"><input type="checkbox" data-tick="${esc(key)}"${t[key] ? ' checked' : ''} aria-label="Got it"></td>${cells}</tr>`; };
   let html = '<tr><th colspan="3">In the kit</th></tr>';
-  for (const [n, what] of KIT.inTheKit) html += row(`kit:${what}`, `<td>${esc(n)} ×</td><td>${esc(what)}</td>`);
+  const inTheKit = app.arms === 'assembled' ? [KIT.armsAssembled, ...KIT.inTheKit.slice(1)] : KIT.inTheKit;
+  for (const [n, what] of inTheKit) html += row(`kit:${what}`, `<td>${esc(n)} ×</td><td>${esc(what)}</td>`);
   html += '<tr><th colspan="3">You supply</th></tr>';
   for (const [what, note] of KIT.youSupply) html += row(`you:${what}`, `<td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td>`);
   // counted from the steps of this build option, so it stays right when the steps change
@@ -566,12 +612,20 @@ function kitTable() {
   return `<div class="tick-sum"><span id="tick-count">${done} of ${rows} ticked</span><button type="button" id="tick-clear"${done ? '' : ' hidden'}>Clear</button></div><table class="ids ticks"><tbody>${html}</tbody></table>`;
 }
 
+// The question that decides how much there is to build: did the two arms come assembled?
+function armsWidget() {
+  const saved = app.tl.prebuilt.parts.size ? '' : ` It leaves out the two arm chapters (${app.tl.chapters.filter((c) => c.prebuilt === 'arms').reduce((n, c) => n + c.count, 0)} steps).`;
+  const b = (key, text) => `<button type="button" data-arms="${key}" aria-pressed="${app.arms === key}">${text}</button>`;
+  return `<div class="widget"><label><span>How did your two arms arrive?</span></label><div class="choice">${b('assembled', 'Assembled')}${b('loose', 'As loose parts')}</div><p class="fine">Some kits include both arms already put together. Choose "Assembled" and the guide starts with two finished arms.${saved}</p></div>`;
+}
+
 // The sixteen motors as buttons: tick each one when its ID is written. Tapping one also points
 // it out in the 3D view.
 function idsWidget() {
   const t = ticks.all();
   const order = (p) => 'LRHW'.indexOf(motorLabel(p)[0]) * 100 + p.servoNum; // arms first, as in the ID table
-  const motors = Object.values(app.robot.parts).filter((p) => p.kind === 'servo' && app.tl.helpers.partActive.has(p.id)).sort((x, y) => order(x) - order(y));
+  // only the motors that are loose: those inside arms that came assembled already have their IDs
+  const motors = Object.values(app.robot.parts).filter((p) => p.kind === 'servo' && app.tl.helpers.partActive.has(p.id) && !app.tl.prebuilt.parts.has(p.id)).sort((x, y) => order(x) - order(y));
   const chips = motors.map((p) => { const label = motorLabel(p); return `<button type="button" data-motor="${esc(p.id)}" data-tick="id:${label}" aria-pressed="${t[`id:${label}`] ? 'true' : 'false'}">${label}</button>`; }).join('');
   const n = motors.filter((p) => t[`id:${motorLabel(p)}`]).length;
   return `<div class="widget"><label><span>IDs written</span><span id="ids-count">${n} of ${motors.length}</span></label><div class="idchips">${chips}</div><p class="fine">Tick a motor when its ID is set. Tapping one points it out in the 3D view.</p></div>`;
@@ -713,6 +767,18 @@ function buildLabels() {
   for (const g of app.layout.groups) {
     add('group', `${esc(g.title)}${g.supplied ? '<span class="you">you supply</span>' : ''}${g.note ? `<small>${esc(g.note)}</small>` : ''}`,
       new THREE.Vector3(g.box.x0, 0, g.box.z1 + 0.012), { kind: 'group' });
+  }
+  // what came assembled stands in front of the layout, with its own caption
+  if (app.tl.prebuilt.frames.size) {
+    app.rig.evaluate(app.tl.initialState);
+    for (const frame of app.tl.prebuilt.frames) {
+      const name = PREBUILT_NAMES[frame];
+      if (!name) continue;
+      const box = app.rig.boxOf(app.tl.helpers.allParts(frame).filter((id) => app.tl.prebuilt.parts.has(id)));
+      if (box.isEmpty()) continue;
+      add('group', `${esc(name)}<small>came assembled</small>`, new THREE.Vector3(box.min.x, 0, box.max.z + 0.012), { kind: 'group' });
+    }
+    if (app.state) app.rig.evaluate(app.state);
   }
   for (const [id, cell] of app.layout.extras) {
     const k = id.split(':')[1];
@@ -936,6 +1002,7 @@ function wireUi() {
       if (same < 0 && !reducedMotion) play();
     });
   }
+  $('arms-toggle').addEventListener('click', () => setArms(app.arms === 'assembled' ? 'loose' : 'assembled'));
   $('btn-play').addEventListener('click', () => {
     if (app.playing) pause();
     else if (app.u >= 1 && app.stepwise) { app.u = 0; app.explodeOverride = null; app.playing = true; if (app.follow) frameStep(true); updateTransport(); }
@@ -1007,6 +1074,8 @@ function wireUi() {
     $('p-table').innerHTML = kitTable();
   });
   $('p-widget').addEventListener('click', (e) => {
+    const choice = e.target.closest('button[data-arms]');
+    if (choice) { setArms(choice.dataset.arms); return; }
     const chip = e.target.closest('button[data-motor]');
     if (!chip) return;
     const on = chip.getAttribute('aria-pressed') !== 'true';
@@ -1066,7 +1135,7 @@ function wireUi() {
   window.addEventListener('hashchange', () => {
     const h = parseHash();
     if (!h) return;
-    if (h.variant !== app.variant && VARIANTS[h.variant]) { pause(); buildVariant(h.variant); }
+    if ((h.variant !== app.variant && VARIANTS[h.variant]) || (h.arms && h.arms !== app.arms)) { pause(); buildVariant(VARIANTS[h.variant] ? h.variant : app.variant, h.arms || app.arms); }
     const i = app.tl.steps.findIndex((s) => s.id === h.step);
     if (i >= 0 && i !== app.index) goTo(i, { u: 1 });
   });
@@ -1080,7 +1149,16 @@ function parseHash() {
   const want = m[2];
   const all = CHAPTERS.flatMap((c) => c.steps || []);
   const st = all.find((s) => s.id.replace(/[^A-Za-z0-9]+/g, '-') === want);
-  return { variant: m[1], step: st?.id };
+  return { variant: m[1], step: st?.id, arms: armsFor(st?.id) };
+}
+// A step that only one of the two arm cases has decides the case: a link to "Fit the left
+// wrist camera" is a link into the build with assembled arms.
+function armsFor(stepId) {
+  const ch = stepId && CHAPTERS.find((c) => (c.steps || []).some((s) => s.id === stepId));
+  if (!ch) return undefined;
+  if (ch.ifPrebuilt === 'arms') return 'assembled';
+  if (ch.prebuilt === 'arms') return 'loose';
+  return undefined;
 }
 function updateHash() {
   const st = currentStep();

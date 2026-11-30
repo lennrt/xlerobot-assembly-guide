@@ -42,9 +42,12 @@ export function chapterNeeds(tl, robot, variant) {
       const kind = id.startsWith('cable:') ? cableKind(id.slice(6)) : null;
       if (kind) cables.set(kind, (cables.get(kind) || 0) + 1);
     }
-    const built = [...new Set(steps.flatMap((st) => st.attached))].map((f) => ASSEMBLIES[f]).filter(Boolean);
-    const needs = { built, motors, horns, parts: [...parts], screws: [...screws], cables: [...cables], tools: [...tools] };
-    return built.length || motors.length || horns || parts.size || screws.size || cables.size ? needs : null;
+    const brought = [...new Set(steps.flatMap((st) => st.attached))].filter((f) => ASSEMBLIES[f]);
+    const came = (f) => !!tl.prebuilt?.frames.has(f); // not built in this guide: it came assembled
+    const built = brought.filter((f) => !came(f)).map((f) => ASSEMBLIES[f]);
+    const assembled = brought.filter(came).map((f) => ASSEMBLIES[f]);
+    const needs = { built, assembled, motors, horns, parts: [...parts], screws: [...screws], cables: [...cables], tools: [...tools] };
+    return built.length || assembled.length || motors.length || horns || parts.size || screws.size || cables.size ? needs : null;
   });
 }
 
@@ -53,11 +56,12 @@ export function chapterNeeds(tl, robot, variant) {
 // that stands for the entry; `file` names its picture in docs/parts/.
 export function partsCatalogue(robot, tl) {
   const active = tl.helpers.partActive;
-  const ids = Object.keys(robot.parts).filter((id) => active.has(id));
+  const pre = tl.prebuilt?.parts || new Set(); // parts inside something that came assembled
+  const ids = Object.keys(robot.parts).filter((id) => active.has(id) && !pre.has(id));
   const kind = (id) => (['servo', 'horn'].includes(robot.parts[id].kind) ? robot.parts[id].kind : null);
   const sections = [
     { title: 'Motors and horns', ids: ids.filter((id) => kind(id) === 'servo' || kind(id) === 'horn') },
-    { title: 'Arm parts', note: 'The two arms are identical, so there are two of each.', ids: ids.filter((id) => /^[LR]\./.test(id) && !kind(id)) },
+    { title: 'Arm parts', note: pre.size ? 'To fit to the assembled arms: two of each.' : 'The two arms are identical, so there are two of each.', ids: ids.filter((id) => /^[LR]\./.test(id) && !kind(id)) },
     { title: 'Base, neck and head', ids: ids.filter((id) => /^[TH]\./.test(id) && !kind(id)) },
     { title: 'Drive wheels', ids: ids.filter((id) => /^W[LR]\./.test(id) && !kind(id)) },
     { title: 'Power', ids: ids.filter((id) => id.startsWith('P.')) },
@@ -74,6 +78,11 @@ export function partsCatalogue(robot, tl) {
     return { name: d.name.replace(/ · (left|right) arm$/, ''), note: d.note };
   };
   const out = [];
+  if ([...pre].some((id) => id.startsWith('L.'))) {
+    // an arm that came assembled is one part: shown whole, with everything that is inside it
+    const inside = [...pre].filter((id) => id.startsWith('L.'));
+    out.push({ title: 'Arms', supplied: false, items: [{ id: 'L.base', ids: inside, name: 'SO-101 arm (assembled)', note: 'Six motors, their cables and a control board, already put together. The two arms are the same.', qty: 2, file: 'so-101-arm-assembled.jpg' }] });
+  }
   for (const sec of sections) {
     const items = new Map();
     for (const id of sec.ids) {

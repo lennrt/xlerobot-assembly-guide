@@ -29,13 +29,22 @@ export function loadAssets({ manifest, cad, bin } = readPack()) {
 }
 
 // Throws if the steps do not compile at all; lesser mistakes end up in tl.warnings.
-export function compile(assets, variant) {
+// The builds the guide has: each build option, with the arms as loose parts or assembled.
+// `key` names a build in file names (cart, kit, cart-assembled, kit-assembled).
+export const BUILDS = [
+  { key: 'cart', variant: 'cart', arms: 'loose' },
+  { key: 'kit', variant: 'kit', arms: 'loose' },
+  { key: 'cart-assembled', variant: 'cart', arms: 'assembled' },
+  { key: 'kit-assembled', variant: 'kit', arms: 'assembled' },
+];
+
+export function compile(assets, variant, arms = 'loose') {
   const robot = buildRobot(assets, cartLayout());
   const materials = new Materials();
   const rig = new Rig({ robot, assets, materials, buildModel, screwGeometry });
   for (const lp of LOOSE_PARTS) rig.addLoosePart({ ...lp, frame: 'world', local: new THREE.Matrix4(), loose: true }, buildModel);
   const defs = cableDefs(variant);
   const cables = new Cables({ rig, materials, defs });
-  const tl = compileTimeline({ chapters, variant, rig, spots: SPOTS, dims: SCREWS });
+  const tl = compileTimeline({ chapters, variant, have: arms === 'assembled' ? ['arms'] : [], rig, spots: SPOTS, dims: SCREWS });
   return { robot, rig, materials, cables, defs, tl };
 }

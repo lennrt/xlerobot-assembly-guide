@@ -206,6 +206,49 @@ test('read aloud', async ({ open }) => {
   await page.close();
 });
 
+test('assembled arms', async ({ open }) => {
+  let page = await open('?static=1&gfx=sharp&variant=cart#cart-p-kit');
+  const before = await page.evaluate(() => ({ steps: window.__xle.tl.steps.length, chapters: window.__xle.tl.chapters.map((c) => c.id) }));
+  assert.ok(before.chapters.includes('armL') && before.chapters.includes('armR'), 'arms are loose parts unless told otherwise');
+  assert.equal(await page.getAttribute('#arms-toggle', 'aria-pressed'), 'false');
+  await page.click('#p-widget button[data-arms="assembled"]'); // the question in "Check what you have"
+  let s = await page.evaluate(() => { const a = window.__xle; return { arms: a.arms, id: a.tl.steps[a.index].id, steps: a.tl.steps.length, chapters: a.tl.chapters.map((c) => c.id), warnings: a.tl.warnings, stored: localStorage.getItem('xle.arms'), first: document.querySelector('#p-table tr.tickrow td:last-child').textContent, motors: a.layout.groups.find((g) => g.id === 'servos').title }; });
+  assert.deepEqual([s.arms, s.id, s.stored], ['assembled', 'p.kit', '"assembled"'], 'the choice is kept and the step stays open');
+  assert.ok(!s.chapters.includes('armL') && !s.chapters.includes('armR') && s.chapters.includes('arms'), 'the two arm chapters make way for a short one');
+  assert.equal(s.steps, before.steps - 30);
+  assert.deepEqual(s.warnings, []);
+  assert.match(s.first, /SO-101 arms, assembled/, 'the kit list says the arms are assembled');
+  assert.equal(s.motors, 'Motors × 4', 'only the four loose motors lie in the parts layout');
+  assert.equal(await page.getAttribute('#arms-toggle', 'aria-pressed'), 'true');
+  // both arms stand finished from the first step, cables and all
+  const built = await page.evaluate(() => { const a = window.__xle; const S = a.tl.stateAt(0, 0); return ['L.s3', 'R.jaw', 'L.board'].every((id) => S.get(`p.${id}.stage`) === 1 && S.get(`p.${id}.seat`) === 1) && S.get('c.L.c3.draw') === 1 && S.get('p.L.cam.stage') === 0; });
+  assert.ok(built, 'the arms start assembled, without their wrist cameras');
+  await goTo(page, 'p.ids');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.idchips button')].map((b) => b.textContent)), ['H7', 'H8', 'W9', 'W10'], 'IDs are only set on the loose motors');
+  assert.match(await page.textContent('#p-warn'), /Unplug the arm's own motor cable/);
+  await goTo(page, 't.join');
+  assert.match(await page.textContent('#p-needs'), /Came assembled.*left arm.*right arm/i);
+  await goTo(page, 'a.camL');
+  assert.match(await page.evaluate(() => location.hash), /^#cart-a-camL$/);
+  await page.click('#arms-toggle'); // back to loose parts from a step only this build has
+  s = await page.evaluate(() => { const a = window.__xle; a.api.pause(); return { arms: a.arms, id: a.tl.steps[a.index].id, steps: a.tl.steps.length }; });
+  assert.deepEqual([s.arms, s.id, s.steps], ['loose', 'L.base', before.steps], 'switching back lands on the first arm step');
+  await page.close();
+  // a link to a step that only one case has opens that case, whatever was chosen last
+  page = await open('?static=1&gfx=sharp#cart-a-camR');
+  s = await page.evaluate(() => ({ arms: window.__xle.arms, id: window.__xle.tl.steps[window.__xle.index].id }));
+  assert.deepEqual([s.arms, s.id], ['assembled', 'a.camR']);
+  await page.close();
+  page = await open('?static=1&gfx=sharp&arms=assembled&variant=kit');
+  // in an arm chapter of the loose build, the banner offers the switch
+  await page.evaluate(() => window.__xle.api.setArms('loose'));
+  await goTo(page, 'L.base');
+  await page.click('#p-optional button');
+  s = await page.evaluate(() => { const a = window.__xle; a.api.pause(); return { arms: a.arms, id: a.tl.steps[a.index].id, variant: a.variant }; });
+  assert.deepEqual([s.arms, s.id, s.variant], ['assembled', 'a.check', 'kit']);
+  await page.close();
+});
+
 test('resume', async ({ open }) => {
   let page = await open('?static=1&gfx=sharp&variant=cart');
   assert.equal(await page.evaluate(() => document.getElementById('resume').hidden), true, 'nothing to resume on a first visit');

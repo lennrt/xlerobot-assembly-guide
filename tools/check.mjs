@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stepHardware, partsCatalogue } from '../tutorial/summary.js';
 import { focusIds } from '../src/engine/timeline.js';
-import { ROOT, readPack, loadAssets, compile } from './lib/build.mjs';
+import { ROOT, BUILDS, readPack, loadAssets, compile } from './lib/build.mjs';
 
 const problems = [];
 const notes = [];
@@ -46,14 +46,16 @@ const same = (a, b) => {
 };
 
 const summary = {};
-for (const variant of Object.keys(VARIANTS)) {
-  const at = (step) => `${variant} · ${step}`;
+for (const build of BUILDS) {
+  const { variant, arms } = build;
+  const name = build.key; // how this build is called in messages
+  const at = (step) => `${name} · ${step}`;
   let built;
-  try { built = compile(assets, variant); } catch (e) { fail(variant, `the steps do not compile: ${e.message}`); continue; }
+  try { built = compile(assets, variant, arms); } catch (e) { fail(name, `the steps do not compile: ${e.message}`); continue; }
   const { robot, rig, cables, defs, tl } = built;
   const active = tl.helpers.partActive;
 
-  for (const w of new Set(tl.warnings)) fail(variant, w);
+  for (const w of new Set(tl.warnings)) fail(name, w);
 
   // ---- steps
   const ids = new Set();
@@ -70,7 +72,7 @@ for (const variant of Object.keys(VARIANTS)) {
     if (st.source) usedSources.add(st.source);
     if (!validView(st.view)) fail(at(st.id), `view "${st.view}" is not one of ${Object.keys(VIEWS).join(', ')} or [x, y, z]`);
     if (st.table && !['motors', 'kit'].includes(st.table)) fail(at(st.id), `unknown table "${st.table}"`);
-    if (st.widget && !['explode', 'ids'].includes(st.widget)) fail(at(st.id), `unknown widget "${st.widget}"`);
+    if (st.widget && !['explode', 'ids', 'arms'].includes(st.widget)) fail(at(st.id), `unknown widget "${st.widget}"`);
     if (!(st.duration > 0)) fail(at(st.id), 'the step has no duration');
     for (const a of st.actions || []) {
       if (a.variants && !a.variants.includes(variant)) continue;
@@ -131,53 +133,55 @@ for (const variant of Object.keys(VARIANTS)) {
   for (const id of active) {
     const p = robot.parts[id];
     if (p.loose || p.optional || p.spare) continue;
-    if ((end.get(`p.${id}.stage`) ?? 1) < 1 || (end.get(`p.${id}.seat`) ?? 1) < 1) fail(variant, `part ${id} is not fitted when the build ends`);
+    if ((end.get(`p.${id}.stage`) ?? 1) < 1 || (end.get(`p.${id}.seat`) ?? 1) < 1) fail(name, `part ${id} is not fitted when the build ends`);
   }
   for (const d of defs) {
     const drawn = (end.get(`c.${d.id}.draw`) || 0) >= 1;
     const usable = d.pts.every((wp) => (wp.a ? robot.anchors[wp.a] : wp.part ? active.has(wp.part) : robot.frames[wp.frame]));
-    if (usable && !drawn) fail(variant, `cable ${d.id} is defined but no step connects it`);
-    if (!usable && drawn) fail(variant, `cable ${d.id} is connected but one of its ends does not exist in this build`);
-    if (usable && cableKind(d.id) === null && !d.id.startsWith('pwr.')) notes.push(`${variant}: cable ${d.id} has no kind in cableKind`);
+    if (usable && !drawn) fail(name, `cable ${d.id} is defined but no step connects it`);
+    if (!usable && drawn) fail(name, `cable ${d.id} is connected but one of its ends does not exist in this build`);
+    if (usable && cableKind(d.id) === null && !d.id.startsWith('pwr.')) notes.push(`${name}: cable ${d.id} has no kind in cableKind`);
   }
 
   // ---- names and the parts layout
-  const groups = layoutGroups(robot, variant);
+  const groups = layoutGroups(robot, variant, tl.prebuilt.parts);
   for (const g of groups) g.parts = g.parts.filter((id) => active.has(id));
   const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
   const fg = groups.find((g) => g.id === 'fasteners');
   if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: 0.03 }));
   const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
   for (const id of active) {
-    if (describe(id).name === id) fail(variant, `part ${id} has no name in tutorial/kit.js`);
-    if (!layout.slots.has(id)) fail(variant, `part ${id} is in no group of the parts layout (layoutGroups in tutorial/kit.js)`);
+    if (describe(id).name === id) fail(name, `part ${id} has no name in tutorial/kit.js`);
+    if (!layout.slots.has(id) && !tl.prebuilt.parts.has(id)) fail(name, `part ${id} is in no group of the parts layout (layoutGroups in tutorial/kit.js)`);
   }
-  for (const k of kinds) if (!layout.extras.has('screws:' + k)) fail(variant, `screw size ${k} has no cell in the parts layout`);
+  for (const k of kinds) if (!layout.extras.has('screws:' + k)) fail(name, `screw size ${k} has no cell in the parts layout`);
 
   // ---- the parts catalogue and the pictures (made by tools/render_steps.cjs; a note, not a failure)
   const files = new Map();
   for (const sec of partsCatalogue(robot, tl)) for (const it of sec.items) {
-    if (files.has(it.file)) fail(variant, `parts "${it.name}" and "${files.get(it.file)}" would share the picture ${it.file}`);
+    if (files.has(it.file)) fail(name, `parts "${it.name}" and "${files.get(it.file)}" would share the picture ${it.file}`);
     files.set(it.file, it.name);
-    if (!it.note) notes.push(`${variant}: part "${it.name}" has no description in tutorial/kit.js`);
+    if (!it.note) notes.push(`${name}: part "${it.name}" has no description in tutorial/kit.js`);
     if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run node tools/render_steps.cjs --parts-only`);
   }
-  const unpictured = tl.steps.filter((st) => !fs.existsSync(path.join(ROOT, 'docs/steps', variant, `${slug(st.id)}.jpg`))).map((st) => st.id);
-  if (unpictured.length) notes.push(`${variant}: no picture of step ${unpictured.join(', ')}: run node tools/render_steps.cjs --variant ${variant} --only ${unpictured.join(',')}`);
+  // a build with assembled arms uses its own picture of a step where it has one, else the loose-arms one
+  const pictured = (id) => [name, variant].some((dir) => fs.existsSync(path.join(ROOT, 'docs/steps', dir, `${slug(id)}.jpg`)));
+  const unpictured = tl.steps.filter((st) => !pictured(st.id)).map((st) => st.id);
+  if (unpictured.length) notes.push(`${name}: no picture of step ${unpictured.join(', ')}: run node tools/render_steps.cjs --variant ${variant}${arms === 'assembled' ? ' --arms assembled' : ''} --only ${unpictured.join(',')}`);
 
   const bySource = {};
   for (const st of tl.steps) { const k = st.overview ? 'overview' : SOURCES[st.source]?.check ? `check (${st.source})` : st.source; bySource[k] = (bySource[k] || 0) + 1; }
-  summary[variant] = { steps: tl.steps.length, chapters: tl.chapters.length, seconds: Math.round(tl.total), parts: [...active].filter((id) => !robot.parts[id].loose).length, screws: totals, bySource };
+  summary[name] = { label: `${VARIANTS[variant].label}${arms === 'assembled' ? ', arms assembled' : ''}`, steps: tl.steps.length, chapters: tl.chapters.length, seconds: Math.round(tl.total), parts: [...active].filter((id) => !robot.parts[id].loose).length, screws: totals, bySource };
 }
 
-if (Object.keys(summary).length === Object.keys(VARIANTS).length) {
+if (Object.keys(summary).length === BUILDS.length) {
   for (const k of Object.keys(SOURCES)) if (!usedSources.has(k)) notes.push(`source "${k}" is not used by any step`);
 }
 
 // ----------------------------------------------------------------------------------- report
-for (const [variant, s] of Object.entries(summary)) {
+for (const s of Object.values(summary)) {
   const minutes = `${Math.floor(s.seconds / 60)} min ${String(s.seconds % 60).padStart(2, '0')} s`;
-  console.log(`${VARIANTS[variant].label}: ${s.steps} steps in ${s.chapters} chapters, ${s.parts} parts, ${minutes} of animation`);
+  console.log(`${s.label}: ${s.steps} steps in ${s.chapters} chapters, ${s.parts} parts, ${minutes} of animation`);
   console.log(`  screws: ${Object.entries(s.screws).map(([k, n]) => `${n} × ${FASTENERS[k]?.name || k}`).join(', ')}`);
   console.log(`  steps by source: ${Object.entries(s.bySource).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 }

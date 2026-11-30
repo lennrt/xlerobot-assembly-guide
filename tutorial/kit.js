@@ -17,6 +17,13 @@ export const VARIANTS = {
   },
 };
 
+// How the two arms arrived. Some kits ship them assembled; the guide then leaves out the two
+// arm chapters and starts with both arms finished.
+export const ARMS = {
+  loose: { label: 'Arms as loose parts', short: 'Loose arms' },
+  assembled: { label: 'Arms came assembled', short: 'Assembled arms' },
+};
+
 export const KIT = {
   product: 'XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion)',
   inTheKit: [
@@ -28,6 +35,8 @@ export const KIT = {
     ['1', 'set of printed parts: arm base, centre shell, neck, head mount, wheel mounts and hubs'],
     ['1', 'bag of screws, nuts and motor cables'],
   ],
+  // the first line of the list when the arms came assembled
+  armsAssembled: ['2', 'SO-101 arms, assembled: 6 motors and a control board on each'],
   youSupply: [
     ['IKEA RÅSKOG cart', 'only for the mobile build'],
     ['Raspberry Pi 5 or a laptop', 'plus a USB hub: two boards and three cameras make five USB devices'],
@@ -129,17 +138,21 @@ export const ASSEMBLIES = {
   WR: 'the right wheel module',
 };
 
+// How something that came assembled is captioned where it waits at the start.
+export const PREBUILT_NAMES = { L: 'SO-101 arm', R: 'SO-101 arm' };
+
 const ARM_PRINTS = ['base', 'baseHolder', 'plate', 'shoulder', 'shoulderHolder', 'upper', 'forearm', 'wristHolder', 'wrist', 'gripper', 'jaw', 'camMount'];
 
 // Groups of the parts layout, front band first. `width` is the row length in metres.
-export function layoutGroups(robot, variant) {
-  const ids = Object.keys(robot.parts);
-  const has = (id) => !!robot.parts[id];
+// `skip` holds the parts that are not loose at the start (arms that came assembled).
+export function layoutGroups(robot, variant, skip = new Set()) {
+  const ids = Object.keys(robot.parts).filter((id) => !skip.has(id));
+  const has = (id) => !!robot.parts[id] && !skip.has(id);
   const servos = ids.filter((id) => robot.parts[id].kind === 'servo');
   const horns = ids.filter((id) => robot.parts[id].kind === 'horn');
   const groups = [
     { id: 'armL', title: 'Left arm prints', parts: ARM_PRINTS.map((n) => 'L.' + n).filter(has), width: 0.44 },
-    { id: 'servos', title: 'Motors × 16', note: 'STS3215, 12 V', parts: servos, width: 0.4, keepOrder: true, rest: { '*': [0, 180, 0] } },
+    { id: 'servos', title: `Motors × ${servos.length}`, note: 'STS3215, 12 V', parts: servos, width: 0.4, keepOrder: true, rest: { '*': [0, 180, 0] } },
     { id: 'armR', title: 'Right arm prints', parts: ARM_PRINTS.map((n) => 'R.' + n).filter(has), width: 0.44 },
     { id: 'horns', title: 'Horns', parts: horns, width: 0.2 },
     { id: 'base', title: 'Base, neck & head', parts: ['T.baseL', 'T.baseR', 'T.center', 'T.tableL', 'T.tableR', 'H.neck', 'H.gimbalBase', 'H.gimbalYaw', 'H.bracket'].filter(has), width: 0.62, newRow: true },
@@ -149,6 +162,13 @@ export function layoutGroups(robot, variant) {
     { id: 'tools', title: 'Tools', supplied: true, parts: ['X.screwdriver', 'X.hexKey', 'X.cutter', 'X.marker'].filter(has), width: 0.2 },
     { id: 'compute', title: 'Computer', supplied: true, parts: ['E.pi', 'E.hub'].filter(has), width: 0.2 },
   ];
+  if (skip.size) {
+    // arms that came assembled: what is left of the two "arm prints" groups is one small group
+    const rest = groups.filter((g) => g.id === 'armL' || g.id === 'armR').flatMap((g) => g.parts);
+    const at = groups.findIndex((g) => g.id === 'armL');
+    groups.splice(at, 1, { id: 'armRest', title: 'For the arms', parts: rest, width: 0.3 });
+    groups.splice(groups.findIndex((g) => g.id === 'armR'), 1);
+  }
   if (variant === 'cart') {
     groups.push({ id: 'cart', title: 'IKEA RÅSKOG cart', supplied: true, newRow: true, width: 1.9,
       parts: ids.filter((id) => id.startsWith('C.')), rest: { 'C.posts*': [0, 0, 90] } });
@@ -170,6 +190,10 @@ export const SPOTS = {
   work: { x: 0, z: 0.82 },                       // where the current sub-assembly is built
   cart: { x: 0, z: 0 },                          // the cart stands on the origin
   cartOnBack: { x: 0, z: -0.02, rot: [-90, 0, 0] },
+  laidL: { x: 0.36, z: -0.08 },                  // arms that came assembled start here, in front of the parts layout
+  laidR: { x: -0.36, z: -0.08 },
+  checkL: { x: 0.2, z: 0.82, rot: [0, -20, 0] }, // and are checked side by side at the work spot
+  checkR: { x: -0.2, z: 0.82, rot: [0, 20, 0] },
   armL: { x: 0.7, z: 0.42, rot: [0, -25, 0] },   // finished arms wait at the sides
   armR: { x: -0.7, z: 0.42, rot: [0, 25, 0] },
   head: { x: -0.42, z: 0.9 },

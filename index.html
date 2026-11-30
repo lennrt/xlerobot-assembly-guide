@@ -21,9 +21,12 @@
         <span>unofficial assembly guide</span>
       </div>
     </div>
-    <div class="variant" role="radiogroup" aria-label="Build option">
-      <button type="button" role="radio" id="variant-kit" data-variant="kit" aria-checked="false">Kit only</button>
-      <button type="button" role="radio" id="variant-cart" data-variant="cart" aria-checked="true">With IKEA cart</button>
+    <div class="build-opts">
+      <div class="variant" role="radiogroup" aria-label="Build option">
+        <button type="button" role="radio" id="variant-kit" data-variant="kit" aria-checked="false">Kit only</button>
+        <button type="button" role="radio" id="variant-cart" data-variant="cart" aria-checked="true">With IKEA cart</button>
+      </div>
+      <button type="button" class="toggle" id="arms-toggle" aria-pressed="false" title="Turn this on if your two arms came assembled: the guide then leaves out the arm chapters">Arms assembled</button>
     </div>
     <div class="bar-actions">
       <button type="button" class="ghost" id="btn-toc" aria-expanded="false" aria-controls="toc"><span class="ico ico-list" aria-hidden="true"></span><span class="lbl">Chapters</span></button>

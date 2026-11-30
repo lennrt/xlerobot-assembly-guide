@@ -3,6 +3,7 @@
 //
 //   node tools/record_video.cjs --variant cart --out xlerobot-cart.mp4
 //   node tools/record_video.cjs --variant kit --from w.motor --to w.right --size 1280x720 --out wheels.mp4
+//   node tools/record_video.cjs --variant cart --arms assembled --out xlerobot-cart-assembled-arms.mp4
 //
 // It opens the guide in presentation mode (?present=1: captions instead of controls, camera
 // driven by the timeline), steps the build clock by 1/fps, and pipes a screenshot of every
@@ -32,6 +33,7 @@ const { serve, launch, ready, message } = require('./lib/browser.cjs');
 
 const OPTIONS = {
   variant: ['cart', 'build option: cart or kit'],
+  arms: ['loose', 'how the arms arrived: loose (build them) or assembled (leave the arm chapters out)'],
   out: ['', 'output file (default xlerobot-<variant>.mp4)'],
   size: ['1920x1080', 'frame size in pixels'],
   fps: ['30', 'frames per second'],
@@ -176,7 +178,9 @@ async function main() {
   const speed = +o.speed;
   const hold = +o.hold;
   if (!(fps > 0) || !(speed > 0)) throw new Error('--fps and --speed must be positive numbers');
-  const out = path.resolve(o.out || `xlerobot-${o.variant}.mp4`);
+  if (!['loose', 'assembled'].includes(o.arms)) throw new Error('--arms must be loose or assembled');
+  const build = `${o.variant}${o.arms === 'assembled' ? '-assembled' : ''}`; // names this build in file names
+  const out = path.resolve(o.out || `xlerobot-${build}.mp4`);
   const ext = path.extname(out).toLowerCase();
   const dir = o['by-chapter'] ? path.resolve(o['by-chapter']) : null;
   if (dir && ext !== '.mp4') throw new Error('--by-chapter writes .mp4 only');
@@ -187,7 +191,7 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +o.scale, colorScheme: o.theme === 'dark' ? 'dark' : 'light' });
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await page.goto(`${base}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}${o.captions === 'off' ? '&caption=0' : ''}`);
+    await page.goto(`${base}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}&arms=${o.arms}${o.captions === 'off' ? '&caption=0' : ''}`);
     await ready(page);
     await page.evaluate(() => document.fonts.ready);
 
@@ -205,7 +209,7 @@ async function main() {
     if (range.variant !== o.variant) throw new Error(`unknown build option "${o.variant}": use cart or kit`);
 
     const intro = o.intro !== '' ? Math.max(0, +o.intro || 0) : range.first && !['.gif', '.webp'].includes(ext) ? 3 : 0;
-    const title = `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}`;
+    const title = `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}${o.arms === 'assembled' ? ', arms assembled' : ''}`;
     const stem = out.replace(/\.[^.\\/]+$/, '');
     const writeSidecars = (side) => {
       fs.writeFileSync(`${stem}.srt`, side.srt);
@@ -238,7 +242,7 @@ async function main() {
         part.frames = Math.round(part.intro * fps) + Math.max(1, Math.round(((part.t1 - part.t0) / speed) * fps)) + Math.round(part.hold * fps);
         part.start = start;
         start += part.frames / fps;
-        part.file = path.join(dir, `${o.variant}-${String(i + 1).padStart(2, '0')}-${part.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`);
+        part.file = path.join(dir, `${build}-${String(i + 1).padStart(2, '0')}-${part.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`);
         // what the chapter shows: if the steps, their text or the settings change, it is rendered again
         part.stamp = JSON.stringify({ settings, intro: part.intro, hold: part.hold, cues: part.cues, total: await page.evaluate(() => window.__xle.tl.total) });
       }
@@ -259,9 +263,9 @@ async function main() {
         await renderRange(page, { ...common, t0: part.t0, t1: part.t1, intro: part.intro, hold: part.hold, out: part.file, meta: null, label: `${i + 1}/${parts.length} ${part.title}: ` });
         fs.writeFileSync(done, part.stamp);
       }
-      const list = path.join(dir, `${o.variant}-join.txt`);
+      const list = path.join(dir, `${build}-join.txt`);
       fs.writeFileSync(list, parts.map((x) => `file '${x.file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
-      metaFile = path.join(dir, `${o.variant}-chapters.ffmeta`);
+      metaFile = path.join(dir, `${build}-chapters.ffmeta`);
       fs.writeFileSync(metaFile, side.ffmeta);
       await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-i', metaFile, '-map', '0:v', '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', out]);
       metaFile = null; // kept beside the chapter files

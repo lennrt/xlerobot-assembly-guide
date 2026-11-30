@@ -22,6 +22,11 @@
 // low | under | [x, y, z]), focus (parts to frame; defaults to what the step touches), pad,
 // variants (['kit'] / ['cart'] to limit a step to one build), dur on any action to retime it.
 //
+// Kits whose arms came assembled: a chapter with `prebuilt: 'arms'` is left out for them, and
+// the build starts with what that chapter makes already finished, waiting at `prebuiltAt`
+// ([sub-assembly, spot]). `ifPrebuilt: 'arms'` and `unlessPrebuilt: 'arms'` limit a chapter, a
+// step or a single action to one of the two cases.
+//
 // Writing style for step text: short sentences, one instruction each, plain words. Say what
 // to do and how many screws; put the "why" in a tip.
 //
@@ -58,6 +63,11 @@ const ring = (m, o = {}) => [
 const caseScrews = (m, o = {}) => screws('M2x6', [...at(m, 'caseTop', [0, 1]), ...at(m, 'caseBottom', [0, 1])], o);
 const HORNS = 'Press the drive horn onto the splined shaft and fix it with one M3×6 screw. Snap the second horn onto the back of the motor. It takes no screw.';
 const HORNS_AGAIN = 'As before: drive horn with one M3×6 screw, second horn without.';
+// The wrist camera: fitted while building an arm, or onto an arm that came assembled.
+const CAMERA = 'Drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount with two M3×8 screws. Then screw the camera to the mount with four M2 screws.';
+const CAMERA_TIPS = ['If motor 6 is in the way of the nut pockets, take it out, fit the nuts and put it back.', 'Focus is manual. Twist the lens once you can see the video.'];
+const CAMERA_HARDWARE = [['M3x8', 2], ['M3 nut', 2], ['M2x6', 4]];
+const cameraOn = (s, o = {}) => [place(`${s}.camMount`, { radial: 0.07, radialUp: [0, 0, 1], ...o }), place(`${s}.cam`, { radial: 0.06, radialUp: [0, 0, 1], dur: 1.4, ...o })];
 
 // ------------------------------------------------------------------------------- the arm
 // One SO-101 follower arm. `s` is 'L' or 'R'. Follows the LeRobot SO-101 guide joint by joint.
@@ -152,11 +162,13 @@ function armSteps(s) {
       text: 'Fit the jaw over motor 6. Fix it to both horns with four M3×6 screws on each side.',
       source: 'so101', actions: [place(p('jaw'), { from: [0, -0.02, 0.1] }), ...ring(m(6))] },
 
+    // An arm that came assembled does not have its camera on yet (the cameras are packed
+    // separately), so this is not part of the pre-built arm: see the "arms" chapter below.
     { group: 'Camera and board', id: `${s}.cam`, title: 'Mount the wrist camera', view: s === 'L' ? 'frontLeft' : 'frontRight',
-      text: 'Drop two M3 nuts into the hex pockets in the gripper body. Fix the camera mount with two M3×8 screws. Then screw the camera to the mount with four M2 screws.',
-      tips: ['If motor 6 is in the way of the nut pockets, take it out, fit the nuts and put it back.', 'Focus is manual. Twist the lens once you can see the video.'],
-      hardware: [['M3x8', 2], ['M3 nut', 2], ['M2x6', 4]],
-      source: 'so101', actions: [place(p('camMount'), { radial: 0.07, radialUp: [0, 0, 1] }), place(p('cam'), { radial: 0.06, radialUp: [0, 0, 1], dur: 1.4 })] },
+      text: CAMERA,
+      tips: CAMERA_TIPS,
+      hardware: CAMERA_HARDWARE,
+      source: 'so101', actions: cameraOn(s, { unlessPrebuilt: 'arms' }) },
     { group: 'Camera and board', id: `${s}.board`, title: 'Fit the control board', view: 'rear',
       text: `Clip the mounting plate to the back of the base and screw the control board onto it. This board will run the ${side} arm and the ${s === 'L' ? 'head' : 'wheels'}.`,
       tips: ['On a Waveshare board, both jumpers must be on the B (USB) position.'],
@@ -204,6 +216,7 @@ function compactArm(s) {
   return out;
 }
 
+const looseServos = ['H.s7', 'H.s8', 'WL.s9', 'WR.s10']; // the motors that are loose even when the arms came assembled
 const allServos = ['L.s1', 'L.s2', 'L.s3', 'L.s4', 'L.s5', 'L.s6', 'R.s1', 'R.s2', 'R.s3', 'R.s4', 'R.s5', 'R.s6', 'H.s7', 'H.s8', 'WL.s9', 'WR.s10'];
 
 // One drive-wheel module. `w` is 'WL' (motor 9) or 'WR' (motor 10).
@@ -256,18 +269,27 @@ export const chapters = [
     steps: [
       { id: 'p.kit', title: 'Check what you have', view: 'top', focus: 'layout',
         text: 'Lay everything out and tick it off against this list before you start.',
-        table: 'kit',
+        table: 'kit', widget: 'arms',
         tips: ['Kits change between batches. If this list and your packing list disagree, go by the packing list.'],
         source: 'listing', actions: [wait(1.6)] },
       { id: 'p.tools', title: 'Tools', view: 'top', focus: ['X.screwdriver', 'X.hexKey', 'X.cutter', 'X.marker'], pad: 1.9,
         text: 'A small Phillips screwdriver for the M2 screws, a 2.5 mm hex key for the M3 screws, flush cutters and a marker. They are not in the kit.',
         tips: ['Allow two to four hours from loose parts, or one to two if the arms came assembled.'],
         source: 'xle', actions: [wait(1.4)] },
-      { id: 'p.label', title: 'Number every motor', view: 'top', focus: allServos, pad: 1.35,
+      { id: 'p.label', title: 'Number the four loose motors', view: 'top', focus: looseServos, pad: 1.7, ifPrebuilt: 'arms',
+        text: 'The four loose motors are identical, but each needs its own ID. Write a label on each one now: H7 and H8 for the head, W9 and W10 for the wheels. The twelve motors inside the arms already have theirs: 1 to 6 in each arm.',
+        table: 'motors',
+        source: 'driver', actions: [tag(looseServos.slice(0, 2), { dur: 0.9 }), tag(looseServos.slice(2), { dur: 0.9 })] },
+      { id: 'p.ids', title: 'Set the four motor IDs', view: 'top', focus: looseServos, pad: 1.7, widget: 'ids', ifPrebuilt: 'arms',
+        text: 'New motors all ship as ID 1. Connect one loose motor at a time to a control board, with the board on USB and 12 V, and write its ID: 7 and 8 for the head motors, 9 and 10 for the wheel motors. Use a Feetech configuration tool such as the Bambot motor page.',
+        warn: ['Unplug the arm\'s own motor cable from the control board first. A new motor answers as ID 1, and so does the first motor of the arm.', 'Only one unconfigured motor on the board at a time.', 'Unplug the 12 V supply before you plug or unplug a motor.'],
+        tips: ['The arm motors were given their IDs when the arms were built. If one does not answer later, <code>lerobot-setup-motors</code> walks you through setting them again.', 'On Linux you may need access to the serial port: add your user to the dialout group, or run <code>sudo chmod 666 /dev/ttyACM0</code>.'],
+        source: 'xle', actions: [wait(1.6)] },
+      { id: 'p.label', title: 'Number every motor', view: 'top', focus: allServos, pad: 1.35, unlessPrebuilt: 'arms',
         text: 'The 16 motors are identical, but each needs its own ID. Write a label on each one now: L1 to L6 and R1 to R6 for the arms, H7 and H8 for the head, W9 and W10 for the wheels.',
         table: 'motors',
         source: 'driver', actions: [tag(allServos.slice(0, 6), { dur: 0.9 }), tag(allServos.slice(6, 12), { dur: 0.9 }), tag(allServos.slice(12), { dur: 0.9 })] },
-      { id: 'p.ids', title: 'Set each motor\'s ID', view: 'top', focus: allServos, pad: 1.35, widget: 'ids',
+      { id: 'p.ids', title: 'Set each motor\'s ID', view: 'top', focus: allServos, pad: 1.35, widget: 'ids', unlessPrebuilt: 'arms',
         text: 'New motors all ship as ID 1. Connect one motor at a time to a control board, with the board on USB and 12 V, and write its ID. For the twelve arm motors, <code>lerobot-setup-motors</code> walks you through it. For IDs 7 to 10, use a Feetech configuration tool such as the Bambot motor page.',
         warn: ['Only one unconfigured motor on the board at a time.', 'Unplug the 12 V supply before you plug or unplug a motor.'],
         tips: ['If your arms came assembled, their motors are usually set up already. Check before taking anything apart.', 'On Linux you may need access to the serial port: add your user to the dialout group, or run <code>sudo chmod 666 /dev/ttyACM0</code>.'],
@@ -275,12 +297,36 @@ export const chapters = [
     ] },
 
   // ======================================================================== arms
-  { id: 'armL', title: 'Left arm', optional: 'Skip this chapter if your arms came assembled.',
-    summary: 'One arm, joint by joint.',
+  { id: 'armL', title: 'Left arm', optional: 'Did your arms come assembled? Then this chapter and the next are not for you.',
+    summary: 'One arm, joint by joint.', prebuilt: 'arms', prebuiltAt: ['L', 'laidL'],
     steps: armSteps('L').map(({ group, ...s }) => ({ ...s, kicker: group })) },
-  { id: 'armR', title: 'Right arm', optional: 'Skip this chapter if your arms came assembled.',
-    summary: 'The same arm again, one step per joint.',
+  { id: 'armR', title: 'Right arm', optional: 'Did your arms come assembled? Then this chapter is not for you.',
+    summary: 'The same arm again, one step per joint.', prebuilt: 'arms', prebuiltAt: ['R', 'laidR'],
     steps: compactArm('R') },
+
+  // ======================================================================== arms that came assembled
+  { id: 'arms', title: 'The assembled arms', ifPrebuilt: 'arms',
+    summary: 'Check both arms and fit their wrist cameras.',
+    steps: [
+      { id: 'a.check', title: 'Check both arms', view: 'front', focus: ['L.*', 'R.*'],
+        text: 'Your two arms came assembled. Stand them in front of you and move every joint of each arm by hand through its range. Nothing should bind and no cable should pull tight. Check that the six motors of each arm are linked by their 3-pin cables, and that the last cable is plugged into the control board on the back of the base.',
+        tips: ['The two arms are the same. Decide now which is the left one and which the right, and mark them: their control boards do different jobs later.', 'On a Waveshare board, both jumpers must be on the B (USB) position.'],
+        source: 'listing', actions: [
+          bench('L', 'checkL', { dur: 1.6 }), bench('R', 'checkR', { par: true, dur: 1.6 }),
+          joint('L', { shoulder_lift: -0.5, elbow_flex: 0.6, wrist_flex: 0.5, gripper: 0.9 }, { dur: 1.4 }), joint('R', { shoulder_lift: -0.5, elbow_flex: 0.6, wrist_flex: 0.5, gripper: 0.9 }, { par: true, dur: 1.4 }),
+          joint('L', { shoulder_pan: 0.5, wrist_roll: 1.2 }, { dur: 1.2 }), joint('R', { shoulder_pan: -0.5, wrist_roll: -1.2 }, { par: true, dur: 1.2 }),
+          joint('L', { shoulder_pan: 0, shoulder_lift: 0, elbow_flex: 0, wrist_flex: 0, wrist_roll: 0, gripper: 0 }, { dur: 1.4 }), joint('R', { shoulder_pan: 0, shoulder_lift: 0, elbow_flex: 0, wrist_flex: 0, wrist_roll: 0, gripper: 0 }, { par: true, dur: 1.4 }),
+          bench('L', 'armL', { dur: 1.5 }), bench('R', 'armR', { par: true, dur: 1.5 }),
+        ] },
+      { id: 'a.camL', title: 'Fit the left wrist camera', view: 'frontRight', focus: ['L.*'],
+        text: `If the wrist cameras are already on your arms, skip this step and the next. Otherwise: ${CAMERA.charAt(0).toLowerCase()}${CAMERA.slice(1)}`,
+        tips: CAMERA_TIPS, hardware: CAMERA_HARDWARE,
+        source: 'so101', actions: [bench('L', 'work', { dur: 1.5 }), ...cameraOn('L'), bench('L', 'armL', { dur: 1.5 })] },
+      { id: 'a.camR', title: 'Fit the right wrist camera', view: 'frontRight', focus: ['R.*'],
+        text: 'Do the same on the right arm.',
+        hardware: CAMERA_HARDWARE,
+        source: 'so101', actions: [bench('R', 'work', { dur: 1.5 }), ...cameraOn('R'), bench('R', 'armR', { dur: 1.5 })] },
+    ] },
 
   // ======================================================================== head
   { id: 'head', title: 'Head',

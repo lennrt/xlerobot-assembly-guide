@@ -94,10 +94,17 @@ export function focusIds(step, S, robot, helpers) {
 }
 
 // ---------------------------------------------------------------------------------- compile
-export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
+// `have` names what the builder's kit came with already assembled (for example ['arms']). A
+// chapter marked `prebuilt: 'arms'` is then not shown: its steps are applied silently before
+// the build starts, so the build begins with that sub-assembly finished and waiting. A step
+// in such a chapter marked `prebuilt: false` is not part of what comes assembled and is left
+// out of that silent run. Chapters, steps and actions can also be limited with
+// `ifPrebuilt: 'arms'` and `unlessPrebuilt: 'arms'`.
+export function compileTimeline({ chapters, variant, have = [], rig, spots = {}, dims }) {
   const robot = rig.robot;
   const tl = new Timeline();
-  const inVariant = (x) => !x.variants || x.variants.includes(variant);
+  const haveSet = new Set(have);
+  const inVariant = (x) => (!x.variants || x.variants.includes(variant)) && (!x.ifPrebuilt || haveSet.has(x.ifPrebuilt)) && (!x.unlessPrebuilt || !haveSet.has(x.unlessPrebuilt));
 
   // Baseline: everything seated, so "upright" for any sub-assembly is its final orientation.
   rig.evaluate(new Map());
@@ -159,11 +166,19 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
 
   // ------------------------------------------------------------------ which parts take part
   const steps = [];
+  const pre = [];      // steps of chapters that came assembled
+  const preSpots = []; // [frame, spot] pairs: where each such sub-assembly waits
   for (const ch of chapters) {
     if (!inVariant(ch)) continue;
+    if (ch.prebuilt && haveSet.has(ch.prebuilt)) {
+      // came assembled: remember the steps that built it, and where it waits at the start
+      pre.push(...(ch.steps || []).filter((st) => inVariant(st) && st.prebuilt !== false).map((st) => ({ ...st, chapter: ch.id })));
+      if (ch.prebuiltAt) preSpots.push(ch.prebuiltAt);
+      continue;
+    }
     const kept = (ch.steps || []).filter(inVariant);
     if (!kept.length) continue;
-    tl.chapters.push({ id: ch.id, title: ch.title, summary: ch.summary, optional: ch.optional, overview: !!ch.overview, first: steps.length, count: kept.length });
+    tl.chapters.push({ id: ch.id, title: ch.title, summary: ch.summary, optional: ch.optional, prebuilt: ch.prebuilt, overview: !!ch.overview, first: steps.length, count: kept.length });
     kept.forEach((st, k) => steps.push({ ...st, chapter: ch.id, chapterIndex: tl.chapters.length - 1, indexInChapter: k, overview: !!ch.overview }));
   }
   const expand = (sel) => {
@@ -196,7 +211,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     S0.set(`f.${id}.free`, benchPose(id, f.park || 'work'));
   }
   for (const f of Object.values(robot.frames)) if (f.joint) S0.set(`f.${f.id}.q`, 0);
-  tl.initialState = S0;
+  let origin = S0; // where the build starts: S0, or S0 plus whatever came assembled
 
   // --------------------------------------------------------------------------- step compile
   const placedAt = new Map(); // part id -> order index of first placement
@@ -377,7 +392,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
         case 'wait': break;
         case 'finale':
         case 'reset': {
-          const target = act.do === 'finale' ? tl.finalState : S0;
+          const target = act.do === 'finale' ? tl.finalState : origin;
           if (!target) break;
           const keys = new Set([...target.keys(), ...R.keys()]);
           const nParts = Math.max(1, placeCounter);
@@ -441,10 +456,26 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
     return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU, stillU };
   };
 
+  // pass 0: whatever came assembled is built without being shown
+  tl.prebuilt = { parts: new Set(), frames: new Set() };
+  if (pre.length) {
+    const P = new Map(S0);
+    for (const st of pre) {
+      const c = compileStep(st, P, 0);
+      for (const id of c.placed) tl.prebuilt.parts.add(id);
+      for (const f of c.touchedFrames) tl.prebuilt.frames.add(f);
+    }
+    for (const key of [...P.keys()]) if (key.endsWith('.hl')) P.set(key, 0);
+    for (const id of tl.prebuilt.parts) if (robot.parts[id].kind === 'servo') P.set(`p.${id}.tag`, 1); // its ID is already on it
+    for (const [frame, spot] of preSpots) P.set(`f.${frame}.free`, benchPose(frame, spot));
+    origin = P;
+  }
+  tl.initialState = origin;
+
   // pass 1: the build itself (everything that is not the overview) from the initial state
   const build = steps.filter((s) => !s.overview);
   const overview = steps.filter((s) => s.overview);
-  let R = new Map(S0);
+  let R = new Map(origin);
   const buildCompiled = [];
   const buildSnaps = [];
   for (const st of build) {
@@ -459,6 +490,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
   for (const [key, v] of tl.finalState) {
     const m = /^(p|f)\.(.+)\.off$/.exec(key);
     if (!m || !v) continue;
+    if (m[1] === 'p' && tl.prebuilt.parts.has(m[2])) continue; // what came assembled stays in one piece
     const len = v.length();
     if (len < 1e-6) continue;
     const gain = m[1] === 'f' ? 1.0 : 1.15;
@@ -466,7 +498,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
   }
 
   // pass 2: the overview chapter(s), which may fly to the finished state and back
-  R = new Map(S0);
+  R = new Map(origin);
   const overCompiled = [];
   const overSnaps = [];
   for (const st of overview) {
@@ -475,7 +507,7 @@ export function compileTimeline({ chapters, variant, rig, spots = {}, dims }) {
   }
   // if the overview does not end on the initial state, force it so the build starts clean
   let dirty = false;
-  for (const [k, v] of S0) if (R.get(k) !== v && !(k.endsWith('.hl') && !R.get(k))) { dirty = true; break; }
+  for (const [k, v] of origin) if (R.get(k) !== v && !(k.endsWith('.hl') && !R.get(k))) { dirty = true; break; }
   if (dirty && overCompiled.length) tl.warnings.push('overview chapter does not end with a "reset" action; the build snaps back to the layout');
 
   // stitch: overview steps keep their authored position (they are first by convention)
