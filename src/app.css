@@ -345,4 +345,5 @@ legend { font: 600 12px/1 var(--font-display); letter-spacing: 0.12em; text-tran
   .lbl3d.group { font-size: 11px; letter-spacing: 0.06em; }
   .lbl3d.group small { display: none; }
 }
+@media (hover: none) and (pointer: coarse) { #set-keys { display: none; } } /* no keyboard on a phone */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

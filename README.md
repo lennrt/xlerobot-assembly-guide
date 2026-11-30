@@ -87,36 +87,43 @@ Everything you are likely to change is data in two files:
 
 `?tweak=1` adds an editor to the step sheet: edit the current step's JSON, press **Apply** to recompile and replay it, then copy it back into `steps.js`. Tapping a part in that mode shows its id and the fastener anchors on it.
 
-After a change, run the self-check and regenerate the listings and manuals. Both need only Node (tested with Node 22):
+Where parts end up (their seated pose) is not in the steps: it lives in [`src/engine/robot.js`](src/engine/robot.js) and comes from the upstream CAD.
+
+### After a change
+
+**1. Check the steps.** Needs only Node (tested with Node 22):
 
 ```sh
-node tools/check.mjs          # look for mistakes in the steps
-node tools/export_steps.mjs   # rewrite docs/steps-*.md and docs/manual-*.html
+node tools/check.mjs
 ```
 
-`npm run check` runs the first and then confirms that the generated files are up to date. The listings make a change to the steps reviewable as a text diff. Each listing starts with the [steps to check](docs/steps-cart.md#steps-to-check): the ones that are not in a written manual yet.
+It builds the robot from the mesh pack, compiles both build options and reports unknown part, anchor, cable, screw-size, source, view and bench-spot names, parts that are never fitted, parts without a name or a place in the parts layout, steps with nothing for the camera to frame, and steps that do not end where the next one starts. It also prints the step count, the screw totals and how many steps come from each source. The same warnings appear in the browser console when the page compiles the steps. The check does not draw anything, so it cannot tell whether a step looks right.
 
-For a change to the page itself there are browser tests, which need Playwright (see [Recording a video](#recording-a-video)):
+**2. Regenerate the listings and manuals.** Also only Node:
 
 ```sh
-node tools/test_page.cjs          # playback, chapters, search, checklists, viewpoints, graphics levels, phone layout…
-node tools/test_page.cjs --full   # also draw every step of both build options and fail on any console error
+node tools/export_steps.mjs   # rewrites docs/steps-*.md and docs/manual-*.html
 ```
 
-`npm test` runs the data checks and then the browser tests.
+The listings make a change to the steps reviewable as a text diff. Each starts with the [steps to check](docs/steps-cart.md#steps-to-check): the ones that are not in a written manual yet. `npm run check` runs step 1 and then confirms that these files are up to date.
 
-If a step now looks different, redo its picture too. This needs Playwright (see [Recording a video](#recording-a-video)):
+**3. Redo the picture of a step that now looks different.** This and the next step need Playwright (see [Recording a video](#recording-a-video)):
 
 ```sh
 node tools/render_steps.cjs --only h.base,h.yaw   # or no --only, for every step
 node tools/render_steps.cjs --pdf-only            # print the manuals to docs/manual-*.pdf
 ```
 
-Each picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named.
+Each picture shows the step finished, from the step's own viewpoint, with what the step adds in orange and named. Run the export again afterwards if a picture is new.
 
-It builds the robot from the mesh pack, compiles both build options and reports unknown part, anchor, cable, screw-size, source, view and bench-spot names, parts that are never fitted, parts without a name or a place in the parts layout, and steps that do not end where the next one starts. It also prints the step count, the screw totals and how many steps come from each source. The same warnings appear in the browser console when the page compiles the steps. The check does not draw anything, so it cannot tell whether a step looks right.
+**4. If you changed the page itself, run the browser tests.**
 
-Where parts end up (their seated pose) is not in the steps: it lives in [`src/engine/robot.js`](src/engine/robot.js) and comes from the upstream CAD.
+```sh
+node tools/test_page.cjs          # playback, chapters, search, checklists, viewpoints, graphics levels, phone layout…
+node tools/test_page.cjs --full   # also draws every step of both build options and fails on any console error
+```
+
+`npm test` runs the data checks and then the browser tests.
 
 ## How it is put together
 
