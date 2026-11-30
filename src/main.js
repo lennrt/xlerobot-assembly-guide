@@ -917,6 +917,9 @@ function wirePicking() {
 
 // ----------------------------------------------------------------------------------------- UI
 function closeDrawers() {
+  // a field inside a drawer must not keep the keyboard once the drawer is gone: the arrow keys
+  // and the other shortcuts are ignored while a field has the focus
+  if (document.activeElement?.closest('.drawer')) document.activeElement.blur();
   for (const id of ['toc', 'settings']) $(id).hidden = true;
   $('scrim').hidden = true;
   $('btn-toc').setAttribute('aria-expanded', 'false');

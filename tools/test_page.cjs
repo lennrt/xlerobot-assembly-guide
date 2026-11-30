@@ -98,6 +98,7 @@ test('find and keyboard', async ({ open }) => {
   await page.keyboard.press('Enter');
   await page.evaluate(() => window.__xle.api.pause());
   assert.equal(await page.evaluate(() => window.__xle.tl.steps[window.__xle.index].title), found[0], 'Enter opens the first match');
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'the closed search box lets go of the keyboard');
   await page.keyboard.press('/');
   await page.fill('#toc-find', 'zzzz');
   assert.match(await page.evaluate(() => (document.getElementById('toc-none').hidden ? '' : document.getElementById('toc-none').textContent)), /No step mentions/);
