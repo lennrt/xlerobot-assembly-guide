@@ -4,6 +4,25 @@ An interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit (dual arm +
 
 This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers.
 
+## Watch the whole build
+
+[![The whole build as a video: 6 minutes 24 seconds. Click to open it.](docs/video/poster.jpg)](docs/video/xlerobot-assembly-with-cart.mp4)
+
+The whole with-cart build as one video: every step of the guide in order, 6 min 24 s, 1280×720, with a chapter marker for each chapter. Click the picture to open [the file](docs/video/xlerobot-assembly-with-cart.mp4), then play it there or download it.
+
+| Time | Chapter | Time | Chapter |
+| --- | --- | --- | --- |
+| 0:00 | Overview | 4:34 | Drive wheels |
+| 0:26 | Before you start | 5:10 | The cart |
+| 0:35 | Left arm | 5:41 | Onto the cart |
+| 2:27 | Right arm | 5:50 | Wiring |
+| 3:25 | Head | 6:10 | Finish |
+| 4:01 | Arm base | | |
+
+The text of every step, timed to the video, is in [the subtitle file](docs/video/xlerobot-assembly-with-cart.srt); most players load it if it sits next to the video. The video was made by [`tools/record_video.cjs`](#recording-a-video) from the same step data as the page. Its captions do not show which steps are marked "Check this step": the [listing](docs/steps-cart.md) and the page do. There is no video of the kit-only build yet.
+
+## Read or print the steps
+
 The same steps without the 3D page:
 
 | | With the IKEA cart | Kit only |
@@ -11,9 +30,11 @@ The same steps without the 3D page:
 | Illustrated listing, readable here on GitHub | [steps-cart.md](docs/steps-cart.md) | [steps-kit.md](docs/steps-kit.md) |
 | Printable manual (clone or download the repository, open the file in a browser, then print or save as PDF) | [manual-cart.html](docs/manual-cart.html) | [manual-kit.html](docs/manual-kit.html) |
 
+## What the page looks like
+
 ![The overview chapter: every part flies into place, then the exploded view closes into the finished robot](docs/demo.gif)
 
-The animation above is the guide's overview chapter, recorded with [`tools/record_video.cjs`](#recording-a-video). The screenshots below show the page itself.
+The animation above is the guide's overview chapter, taken from the video. The screenshots below show the page itself.
 
 ![The finished robot in the guide's last chapter](docs/preview-finished.png)
 
@@ -92,6 +113,7 @@ Where parts end up (their seated pose) is not in the steps: it lives in [`src/en
 | `tutorial/summary.js` | What a step or a chapter consumes, worked out from the steps |
 | `docs/steps-*.md`, `docs/manual-*.html` | Every step as an illustrated listing and as a printable manual (generated) |
 | `docs/steps/` | One picture per step and build option (generated) |
+| `docs/video/` | The whole with-cart build as a video, with its subtitle file and chapter list (generated) |
 | `src/engine/robot.js` | The finished robot as frames, parts and fastener anchors |
 | `src/engine/timeline.js` | Compiles steps into tweens; `stateAt(step, progress)` is a pure function, so any moment can be shown directly |
 | `src/engine/rig.js`, `cables.js`, `layout.js`, `viewer.js` | Posing, cables, the parts layout, and the renderer/camera |
