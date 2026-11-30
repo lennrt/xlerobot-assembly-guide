@@ -68,7 +68,7 @@ for (const variant of Object.keys(VARIANTS)) {
     if (st.source) usedSources.add(st.source);
     if (!validView(st.view)) fail(at(st.id), `view "${st.view}" is not one of ${Object.keys(VIEWS).join(', ')} or [x, y, z]`);
     if (st.table && !['motors', 'kit'].includes(st.table)) fail(at(st.id), `unknown table "${st.table}"`);
-    if (st.widget && st.widget !== 'explode') fail(at(st.id), `unknown widget "${st.widget}"`);
+    if (st.widget && !['explode', 'ids'].includes(st.widget)) fail(at(st.id), `unknown widget "${st.widget}"`);
     if (!(st.duration > 0)) fail(at(st.id), 'the step has no duration');
     for (const a of st.actions || []) {
       if (a.variants && !a.variants.includes(variant)) continue;

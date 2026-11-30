@@ -142,6 +142,26 @@ test('destination copies and chapter lists', async ({ open }) => {
   await page.close();
 });
 
+test('checklists', async ({ open }) => {
+  let page = await open('?static=1&gfx=sharp&variant=cart#cart-p-kit');
+  await page.click('#p-table input[data-tick] >> nth=0');
+  await page.click('#p-table input[data-tick] >> nth=3');
+  assert.match(await page.textContent('#tick-count'), /^2 of \d+ ticked$/);
+  await goTo(page, 'p.ids');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.idchips button')].map((b) => b.textContent)), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'H7', 'H8', 'W9', 'W10'], 'one button per motor, in the order of the ID table');
+  await page.click('.idchips button >> nth=7');
+  assert.equal(await page.textContent('#ids-count'), '1 of 16');
+  assert.equal(await page.evaluate(() => window.__xle.selected), 'R.s2', 'ticking a motor points it out in the 3D view');
+  await page.close();
+  page = await open('?static=1&gfx=sharp&variant=cart#cart-p-kit'); // the ticks are still there on the next visit
+  assert.match(await page.textContent('#tick-count'), /^2 of /);
+  await page.click('#tick-clear');
+  assert.match(await page.textContent('#tick-count'), /^0 of /);
+  await goTo(page, 'p.ids');
+  assert.equal(await page.textContent('#ids-count'), '1 of 16', 'clearing the kit list leaves the motor ticks alone');
+  await page.close();
+});
+
 test('resume', async ({ open }) => {
   let page = await open('?static=1&gfx=sharp&variant=cart');
   assert.equal(await page.evaluate(() => document.getElementById('resume').hidden), true, 'nothing to resume on a first visit');

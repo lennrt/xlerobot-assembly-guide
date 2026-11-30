@@ -17,6 +17,7 @@
 //   cable(ids), tag(parts), explode(v), wait()
 //
 // Step fields: id, title, text, tips[], warn[], source (key of SOURCES in kit.js),
+// table ('kit' | 'motors') and widget ('explode' | 'ids') for the extras in the step sheet,
 // view (camera direction: frontRight | frontLeft | front | right | left | rear | top | high |
 // low | under | [x, y, z]), focus (parts to frame; defaults to what the step touches), pad,
 // variants (['kit'] / ['cart'] to limit a step to one build), dur on any action to retime it.
@@ -266,7 +267,7 @@ export const chapters = [
         text: 'The 16 motors are identical, but each needs its own ID. Write a label on each one now: L1 to L6 and R1 to R6 for the arms, H7 and H8 for the head, W9 and W10 for the wheels.',
         table: 'motors',
         source: 'driver', actions: [tag(allServos.slice(0, 6), { dur: 0.9 }), tag(allServos.slice(6, 12), { dur: 0.9 }), tag(allServos.slice(12), { dur: 0.9 })] },
-      { id: 'p.ids', title: 'Set each motor\'s ID', view: 'top', focus: allServos, pad: 1.35,
+      { id: 'p.ids', title: 'Set each motor\'s ID', view: 'top', focus: allServos, pad: 1.35, widget: 'ids',
         text: 'New motors all ship as ID 1. Connect one motor at a time to a control board, with the board on USB and 12 V, and write its ID. For the twelve arm motors, <code>lerobot-setup-motors</code> walks you through it. For IDs 7 to 10, use a Feetech configuration tool such as the Bambot motor page.',
         warn: ['Only one unconfigured motor on the board at a time.', 'Unplug the 12 V supply before you plug or unplug a motor.'],
         tips: ['If your arms came assembled, their motors are usually set up already. Check before taking anything apart.', 'On Linux you may need access to the serial port: add your user to the dialout group, or run <code>sudo chmod 666 /dev/ttyACM0</code>.'],

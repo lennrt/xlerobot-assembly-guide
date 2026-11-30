@@ -13,7 +13,7 @@ import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
 import { chapters as CHAPTERS } from '../tutorial/steps.js';
 import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
-import { chapterNeeds, stepHardware as hardwareOf } from '../tutorial/summary.js';
+import { chapterNeeds, stepHardware as hardwareOf, motorLabel } from '../tutorial/summary.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -494,7 +494,7 @@ function renderPanel() {
     const sync = () => { $('explode-val').textContent = `${r.value}%`; };
     r.addEventListener('input', () => { pause(); app.u = 1; app.explodeOverride = r.value / 100; sync(); applyState(); updateTransport(); });
     sync();
-  }
+  } else if (step.widget === 'ids') w.innerHTML = idsWidget();
   $('hud-step').textContent = `${VARIANTS[app.variant].short} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
   $('panel').scrollTop = 0;
   highlightToc();
@@ -517,18 +517,40 @@ function motorTable() {
   return html + '</tbody></table>';
 }
 
+// Ticks a builder leaves on the page (kit items checked off, motor IDs written). They are kept in
+// this browser only.
+const ticks = {
+  all: () => store.get('ticks', {}),
+  set(key, on) { const t = ticks.all(); if (on) t[key] = 1; else delete t[key]; store.set('ticks', t); },
+};
+
 function kitTable() {
-  let html = '<table class="ids"><tbody><tr><th colspan="2">In the kit</th></tr>';
-  for (const [n, what] of KIT.inTheKit) html += `<tr><td>${esc(n)} ×</td><td>${esc(what)}</td></tr>`;
-  html += '<tr><th colspan="2">You supply</th></tr>';
-  for (const [what, note] of KIT.youSupply) html += `<tr><td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td></tr>`;
+  const t = ticks.all();
+  let rows = 0;
+  let done = 0;
+  const row = (key, cells) => { rows++; if (t[key]) done++; return `<tr class="tickrow${t[key] ? ' on' : ''}"><td class="tk"><input type="checkbox" data-tick="${esc(key)}"${t[key] ? ' checked' : ''} aria-label="Got it"></td>${cells}</tr>`; };
+  let html = '<tr><th colspan="3">In the kit</th></tr>';
+  for (const [n, what] of KIT.inTheKit) html += row(`kit:${what}`, `<td>${esc(n)} ×</td><td>${esc(what)}</td>`);
+  html += '<tr><th colspan="3">You supply</th></tr>';
+  for (const [what, note] of KIT.youSupply) html += row(`you:${what}`, `<td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td>`);
   // counted from the steps of this build option, so it stays right when the steps change
   const kinds = Object.keys(app.totals).sort((a, b) => (FASTENERS[a] ? 0 : 1) - (FASTENERS[b] ? 0 : 1));
   if (kinds.length) {
-    html += '<tr><th colspan="2">Screws this build uses</th></tr>';
-    for (const k of kinds) html += `<tr><td>${app.totals[k]} ×</td><td>${esc(FASTENERS[k]?.name || k)}${FASTENERS[k]?.note ? `<br><span class="sub">${esc(FASTENERS[k].note)}</span>` : ''}</td></tr>`;
+    html += '<tr><th colspan="3">Screws this build uses</th></tr>';
+    for (const k of kinds) html += row(`screw:${k}`, `<td>${app.totals[k]} ×</td><td>${esc(FASTENERS[k]?.name || k)}${FASTENERS[k]?.note ? `<br><span class="sub">${esc(FASTENERS[k].note)}</span>` : ''}</td>`);
   }
-  return html + '</tbody></table>';
+  return `<div class="tick-sum"><span id="tick-count">${done} of ${rows} ticked</span><button type="button" id="tick-clear"${done ? '' : ' hidden'}>Clear</button></div><table class="ids ticks"><tbody>${html}</tbody></table>`;
+}
+
+// The sixteen motors as buttons: tick each one when its ID is written. Tapping one also points
+// it out in the 3D view.
+function idsWidget() {
+  const t = ticks.all();
+  const order = (p) => 'LRHW'.indexOf(motorLabel(p)[0]) * 100 + p.servoNum; // arms first, as in the ID table
+  const motors = Object.values(app.robot.parts).filter((p) => p.kind === 'servo' && app.tl.helpers.partActive.has(p.id)).sort((x, y) => order(x) - order(y));
+  const chips = motors.map((p) => { const label = motorLabel(p); return `<button type="button" data-motor="${esc(p.id)}" data-tick="id:${label}" aria-pressed="${t[`id:${label}`] ? 'true' : 'false'}">${label}</button>`; }).join('');
+  const n = motors.filter((p) => t[`id:${motorLabel(p)}`]).length;
+  return `<div class="widget"><label><span>IDs written</span><span id="ids-count">${n} of ${motors.length}</span></label><div class="idchips">${chips}</div><p class="fine">Tick a motor when its ID is set. Tapping one points it out in the 3D view.</p></div>`;
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -862,6 +884,32 @@ function wireUi() {
   $('settings-close').addEventListener('click', closeDrawers);
   $('scrim').addEventListener('click', closeDrawers);
 
+  // ticks: kit items in the checklist table, motors in the ID widget
+  $('p-table').addEventListener('change', (e) => {
+    const box = e.target.closest('input[data-tick]');
+    if (!box) return;
+    ticks.set(box.dataset.tick, box.checked);
+    box.closest('tr').classList.toggle('on', box.checked);
+    const boxes = [...$('p-table').querySelectorAll('input[data-tick]')];
+    const done = boxes.filter((b) => b.checked).length;
+    $('tick-count').textContent = `${done} of ${boxes.length} ticked`;
+    $('tick-clear').hidden = !done;
+  });
+  $('p-table').addEventListener('click', (e) => {
+    if (e.target.id !== 'tick-clear') return;
+    for (const b of $('p-table').querySelectorAll('input[data-tick]')) ticks.set(b.dataset.tick, false);
+    $('p-table').innerHTML = kitTable();
+  });
+  $('p-widget').addEventListener('click', (e) => {
+    const chip = e.target.closest('button[data-motor]');
+    if (!chip) return;
+    const on = chip.getAttribute('aria-pressed') !== 'true';
+    chip.setAttribute('aria-pressed', String(on));
+    ticks.set(chip.dataset.tick, on);
+    const chips = [...$('p-widget').querySelectorAll('button[data-motor]')];
+    $('ids-count').textContent = `${chips.filter((c) => c.getAttribute('aria-pressed') === 'true').length} of ${chips.length}`;
+    select(on ? chip.dataset.motor : null);
+  });
   const fil = $('set-filament');
   for (const [key, f] of Object.entries(FILAMENTS)) {
     const b = document.createElement('button');
