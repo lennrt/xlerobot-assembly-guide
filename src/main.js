@@ -13,7 +13,7 @@ import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
 import { chapters as CHAPTERS } from '../tutorial/steps.js';
 import { VARIANTS, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
-import { chapterNeeds, stepHardware as hardwareOf, motorLabel } from '../tutorial/summary.js';
+import { chapterNeeds, stepHardware as hardwareOf, motorLabel, partsCatalogue } from '../tutorial/summary.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -41,6 +41,8 @@ window.__xle = app; // handy in the console and for automated checks
 app.api = {
   goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id),
   seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u), still: (i) => still(i),
+  // for the picture tools: one part alone, and the list of distinct parts
+  partShot: (id) => partShot(id), catalogue: () => partsCatalogue(app.robot, app.tl),
   // for the recorder: the opening card, and what it needs to know about each step
   titleCard: (opacity) => { const el = $('titlecard'); $('tc-sub').textContent = VARIANTS[app.variant].label; el.hidden = !(opacity > 0); el.style.opacity = String(opacity); },
   stepInfo: () => app.tl.steps.map((s) => ({ id: s.id, t0: s.t0, duration: s.duration, title: s.title, text: s.text, chapter: app.tl.chapters[s.chapterIndex].title, no: `${s.chapterIndex + 1}.${String(s.indexInChapter + 1).padStart(2, '0')}`, check: !!SOURCES[s.source]?.check })),
@@ -243,6 +245,7 @@ function tick(dt) {
 }
 
 function applyState() {
+  if (app.bare) { app.bare = false; for (const m of app.layoutScrews) m.visible = true; } // leaving a single-part picture
   const S = app.tl.stateAt(app.index, app.u);
   if (app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
   if (app.selected) S.set(`p.${app.selected}.hl`, 1);
@@ -360,6 +363,24 @@ function still(i) {
   updateTransport();
   app.viewer.renderNow();
   return { index: i, id: st.id, title: st.title };
+}
+
+// Draw one part by itself, lying on the mat the way it does in the parts layout. The mat's
+// centimetre grid stays in the picture and gives the scale. For the parts catalogue.
+function partShot(id) {
+  app.playing = false;
+  const S = new Map(app.tl.initialState);
+  for (const other of Object.keys(app.robot.parts)) if (other !== id) S.set(`p.${other}.vis`, 0);
+  S.set('x.ghost', 0);
+  app.state = S;
+  app.rig.evaluate(S);
+  app.cables.evaluate(S);
+  for (const m of app.layoutScrews) m.visible = false;
+  app.bare = true; // no labels
+  const box = app.rig.boxOf([id]);
+  app.viewer.setPose(app.viewer.poseFor(box, [0.5, 0.66, 0.56], { pad: 1.18, minRadius: 0.02 }));
+  app.viewer.renderNow();
+  return { id, size: box.getSize(new THREE.Vector3()).toArray().map((n) => Math.round(n * 1000)) };
 }
 
 // The camera as a function of the build clock alone: ease in from where the previous step
@@ -703,6 +724,7 @@ const _box = new THREE.Box3();
 function updateLabels() {
   const v = app.viewer;
   if (!app.labelEls.length || !app.state) return;
+  if (app.bare) { for (const L of app.labelEls) L.el.style.display = 'none'; $('leaders').innerHTML = ''; return; }
   const camDist = v.camera.position.distanceTo(v.controls.target);
   const step = currentStep();
   const layoutView = step.focus === 'layout' || step.chapter === 'prep';

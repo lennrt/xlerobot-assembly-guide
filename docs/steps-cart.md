@@ -8,6 +8,8 @@ This is the text of the interactive guide, step by step. It is generated from `t
 
 Screws used by the whole build: 124 × M3 × 6, 84 × M2 × 6, 20 × M3 × 8, 8 × M3 nut, 16 × M3 × 12, 10 × M3 × 35.
 
+To identify what is in the bags, see the [parts](#parts) at the end: a picture, the name and the count of each of the 46 different parts.
+
 ## Chapters
 
 1. Overview: 4 steps. Every part, the exploded view, and the finished build.
@@ -997,3 +999,95 @@ Turn every joint by hand once more and look for pinched cables. Then power up an
 The robot weighs about 12 kg. Pushing it like a cart with the motors off forces the wheel motors backwards and can strip their gears. Lift it when you need to move it by hand.
 
 - **Source:** From the XLeRobot assembly guide.
+
+## Parts
+
+Every different part of this build. Each part lies on a grid of 1 cm squares; the heavier lines are 10 cm apart. Printed parts are shown in dark grey; yours may be another colour.
+
+### Motors and horns
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/motor-sts3215.jpg" width="170" alt="Motor (STS3215)"> | **Motor (STS3215)** | 16 | 12 V serial bus servo. All sixteen are the same until each is given its ID. |
+| <img src="parts/drive-horn.jpg" width="170" alt="Drive horn"> | **Drive horn** | 16 | Brass disc for the splined output shaft, held by one M3×6 screw. One per motor. |
+| <img src="parts/idler-horn.jpg" width="170" alt="Idler horn"> | **Idler horn** | 11 | Free-turning disc for the back of a motor. No screw. Not every motor gets one. |
+
+### Arm parts
+
+The two arms are identical, so there are two of each.
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/arm-base.jpg" width="170" alt="Arm base"> | **Arm base** | 2 | Printed. Holds motor 1 and clamps to the turntable. |
+| <img src="parts/base-motor-holder.jpg" width="170" alt="Base motor holder"> | **Base motor holder** | 2 | Printed. Slides over motor 1. |
+| <img src="parts/shoulder.jpg" width="170" alt="Shoulder"> | **Shoulder** | 2 | Printed (rotation-pitch part). Bolts to both horns of motor 1. |
+| <img src="parts/shoulder-motor-holder.jpg" width="170" alt="Shoulder motor holder"> | **Shoulder motor holder** | 2 | Printed. Closes the pocket for motor 2. |
+| <img src="parts/upper-arm.jpg" width="170" alt="Upper arm"> | **Upper arm** | 2 | Printed. Bolts to both horns of motor 2. |
+| <img src="parts/forearm.jpg" width="170" alt="Forearm"> | **Forearm** | 2 | Printed (under arm). Bolts to both horns of motor 3. |
+| <img src="parts/wrist-motor-holder.jpg" width="170" alt="Wrist motor holder"> | **Wrist motor holder** | 2 | Printed. Closes the pocket for motor 4. |
+| <img src="parts/wrist.jpg" width="170" alt="Wrist"> | **Wrist** | 2 | Printed (roll-pitch part). Carries motor 5. |
+| <img src="parts/gripper-body.jpg" width="170" alt="Gripper body"> | **Gripper body** | 2 | Printed (fixed jaw). Carries motor 6. |
+| <img src="parts/moving-jaw.jpg" width="170" alt="Moving jaw"> | **Moving jaw** | 2 | Printed. Bolts to both horns of motor 6. |
+| <img src="parts/wrist-camera-mount.jpg" width="170" alt="Wrist camera mount"> | **Wrist camera mount** | 2 | Printed. Two M3 screws into nuts in the gripper body. |
+| <img src="parts/wrist-camera.jpg" width="170" alt="Wrist camera"> | **Wrist camera** | 2 | 2 MP USB camera module, 32×32 mm. |
+| <img src="parts/controller-mounting-plate.jpg" width="170" alt="Controller mounting plate"> | **Controller mounting plate** | 2 | Printed. Carries the motor control board at the back of the base. |
+| <img src="parts/control-board.jpg" width="170" alt="Control board"> | **Control board** | 2 | USB-C to the computer, a 12 V power socket and two 3-pin motor ports. |
+
+### Base, neck and head
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/gimbal-base.jpg" width="170" alt="Gimbal base"> | **Gimbal base** | 1 | Printed. Holds the head yaw motor (ID 7). |
+| <img src="parts/gimbal-yaw-link.jpg" width="170" alt="Gimbal yaw link"> | **Gimbal yaw link** | 1 | Printed. Turns on motor 7 and holds the pitch motor (ID 8). |
+| <img src="parts/head-camera-bracket.jpg" width="170" alt="Head camera bracket"> | **Head camera bracket** | 1 | Printed. Bolts to both horns of motor 8. |
+| <img src="parts/head-camera.jpg" width="170" alt="Head camera"> | **Head camera** | 1 | 2 MP USB camera module, 32×32 mm. |
+| <img src="parts/arm-base-left-half.jpg" width="170" alt="Arm base (left half)"> | **Arm base (left half)** | 1 | Printed. Carries the left turntable. |
+| <img src="parts/arm-base-right-half.jpg" width="170" alt="Arm base (right half)"> | **Arm base (right half)** | 1 | Printed. Carries the right turntable. |
+| <img src="parts/centre-shell.jpg" width="170" alt="Centre shell"> | **Centre shell** | 1 | Printed. Bridges the two halves; the neck stands on it and cables run through it. |
+| <img src="parts/neck.jpg" width="170" alt="Neck"> | **Neck** | 1 | Printed lattice tower, hollow for cables. |
+| <img src="parts/arm-turntable.jpg" width="170" alt="Arm turntable"> | **Arm turntable** | 2 | Printed. One under each arm: it lets you choose which way the arm faces. |
+
+### Drive wheels
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/left-wheel-mount.jpg" width="170" alt="Left wheel mount"> | **Left wheel mount** | 1 | Printed. Cradles the corner of the cart frame and holds the wheel motor. |
+| <img src="parts/bearing-30-37-4.jpg" width="170" alt="Bearing 30×37×4"> | **Bearing 30×37×4** | 2 | Thin bearing that takes the load off the motor shaft. |
+| <img src="parts/wheel-hub.jpg" width="170" alt="Wheel hub"> | **Wheel hub** | 2 | Printed. Bolts to the motor horn; its boss runs in the bearing. |
+| <img src="parts/walker-wheel-5-in.jpg" width="170" alt="Walker wheel (5 in)"> | **Walker wheel (5 in)** | 2 | 127 mm wheel with a grey tyre. Sold as a replacement wheel for walking frames. |
+| <img src="parts/wheel-cap.jpg" width="170" alt="Wheel cap"> | **Wheel cap** | 2 | Printed. Clamps the wheel against the hub with five long screws. |
+| <img src="parts/right-wheel-mount.jpg" width="170" alt="Right wheel mount"> | **Right wheel mount** | 1 | Printed. Cradles the corner of the cart frame and holds the wheel motor. |
+| <img src="parts/tube-clip.jpg" width="170" alt="Tube clip"> | **Tube clip** | 2 | Printed. Closes over the cart tube; two screws. |
+
+### Power
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/12-v-8-a-power-supply.jpg" width="170" alt="12 V 8 A power supply"> | **12 V 8 A power supply** | 2 | One per motor control board. |
+
+### Computer (you supply)
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/raspberry-pi-5-in-a-case.jpg" width="170" alt="Raspberry Pi 5 in a case"> | **Raspberry Pi 5 in a case** | 1 | You supply this (or use a laptop). |
+| <img src="parts/usb-hub.jpg" width="170" alt="USB hub"> | **USB hub** | 1 | You supply this. Two boards and three cameras are five USB devices. |
+
+### Tools (you supply)
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/phillips-screwdriver.jpg" width="170" alt="Phillips screwdriver"> | **Phillips screwdriver** | 1 | PH0/PH1 for the small motor screws. |
+| <img src="parts/2-5-mm-hex-key.jpg" width="170" alt="2.5 mm hex key"> | **2.5 mm hex key** | 1 | For the M3 socket screws. |
+| <img src="parts/flush-cutters.jpg" width="170" alt="Flush cutters"> | **Flush cutters** | 1 | To open the cart mesh for cables, and to trim print supports. |
+| <img src="parts/paint-marker.jpg" width="170" alt="Paint marker"> | **Paint marker** | 1 | To write the motor ID on every motor. |
+
+### IKEA RÅSKOG cart (you supply)
+
+| | Part | Count | |
+| --- | --- | --- | --- |
+| <img src="parts/cart-base-frame.jpg" width="170" alt="Cart base frame"> | **Cart base frame** | 1 | IKEA RÅSKOG. The floor tube loop the castors screw into. |
+| <img src="parts/cart-uprights.jpg" width="170" alt="Cart uprights"> | **Cart uprights** | 2 | IKEA RÅSKOG. One pair per short end. |
+| <img src="parts/cart-tray.jpg" width="170" alt="Cart tray"> | **Cart tray** | 3 | IKEA RÅSKOG. Three identical steel trays with a mesh floor. |
+| <img src="parts/tray-clamp.jpg" width="170" alt="Tray clamp"> | **Tray clamp** | 6 | IKEA RÅSKOG. Clamp plate, carriage bolt and cap nut. |
+| <img src="parts/locking-castor.jpg" width="170" alt="Locking castor"> | **Locking castor** | 2 | IKEA RÅSKOG. Fitted to the two rear corners. |
+| <img src="parts/castor-spare.jpg" width="170" alt="Castor (spare)"> | **Castor (spare)** | 2 | IKEA RÅSKOG. The two front castors are not fitted: the drive wheels take their place. |

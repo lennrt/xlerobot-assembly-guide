@@ -47,3 +47,44 @@ export function chapterNeeds(tl, robot, variant) {
     return built.length || motors.length || horns || parts.size || screws.size || cables.size ? needs : null;
   });
 }
+
+// Every distinct part of a build option, grouped the way a builder meets them, with how many
+// there are. Identical parts (the two arms, the sixteen motors) appear once. `id` is one part
+// that stands for the entry; `file` names its picture in docs/parts/.
+export function partsCatalogue(robot, tl) {
+  const active = tl.helpers.partActive;
+  const ids = Object.keys(robot.parts).filter((id) => active.has(id));
+  const kind = (id) => (['servo', 'horn'].includes(robot.parts[id].kind) ? robot.parts[id].kind : null);
+  const sections = [
+    { title: 'Motors and horns', ids: ids.filter((id) => kind(id) === 'servo' || kind(id) === 'horn') },
+    { title: 'Arm parts', note: 'The two arms are identical, so there are two of each.', ids: ids.filter((id) => /^[LR]\./.test(id) && !kind(id)) },
+    { title: 'Base, neck and head', ids: ids.filter((id) => /^[TH]\./.test(id) && !kind(id)) },
+    { title: 'Drive wheels', ids: ids.filter((id) => /^W[LR]\./.test(id) && !kind(id)) },
+    { title: 'Power', ids: ids.filter((id) => id.startsWith('P.')) },
+    { title: 'Computer', supplied: true, ids: ids.filter((id) => id.startsWith('E.')) },
+    { title: 'Tools', supplied: true, ids: ids.filter((id) => id.startsWith('X.')) },
+    { title: 'IKEA RÅSKOG cart', supplied: true, ids: ids.filter((id) => id.startsWith('C.')) },
+  ];
+  const generic = (id) => {
+    if (kind(id) === 'servo') return { name: 'Motor (STS3215)', note: '12 V serial bus servo. All sixteen are the same until each is given its ID.' };
+    if (kind(id) === 'horn') return id.endsWith('.hd')
+      ? { name: 'Drive horn', note: 'Brass disc for the splined output shaft, held by one M3×6 screw. One per motor.' }
+      : { name: 'Idler horn', note: 'Free-turning disc for the back of a motor. No screw. Not every motor gets one.' };
+    const d = describe(id);
+    return { name: d.name.replace(/ · (left|right) arm$/, ''), note: d.note };
+  };
+  const out = [];
+  for (const sec of sections) {
+    const items = new Map();
+    for (const id of sec.ids) {
+      const g = generic(id);
+      if (!items.has(g.name)) items.set(g.name, { id, name: g.name, note: g.note, qty: 0, file: `${g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.jpg` });
+      items.get(g.name).qty++;
+    }
+    // in the order the build first uses them; parts it never fits (tools, spares) keep their place at the end
+    const when = (it) => tl.placedAt.get(it.id) ?? Infinity;
+    const list = [...items.values()].sort((x, y) => when(x) - when(y));
+    if (list.length) out.push({ title: sec.title, note: sec.note, supplied: !!sec.supplied, items: list });
+  }
+  return out;
+}
