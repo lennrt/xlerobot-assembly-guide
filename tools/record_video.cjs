@@ -20,13 +20,12 @@
 // Needs ffmpeg on the PATH and Playwright with its Chromium:
 //   npm install --no-save playwright && npx playwright install chromium
 'use strict';
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { serve, launch, ready, message } = require('./lib/browser.cjs');
 
-const ROOT = path.resolve(__dirname, '..');
 const OPTIONS = {
   variant: ['cart', 'build option: cart or kit'],
   out: ['', 'output file (default xlerobot-<variant>.mp4)'],
@@ -63,20 +62,6 @@ function parseArgs(argv) {
 function usage() {
   console.log('usage: node tools/record_video.cjs [options]\n');
   for (const [k, [d, help]] of Object.entries(OPTIONS)) console.log(`  --${k.padEnd(14)} ${help}${d !== '' && d !== false ? ` (default ${d})` : ''}`);
-}
-
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
-function serve() {
-  const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
-    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404).end('not found'); return; }
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(data);
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
 // ------------------------------------------------------------------- chapters and subtitles
@@ -133,20 +118,15 @@ async function main() {
   if (!(fps > 0) || !(speed > 0)) throw new Error('--fps and --speed must be positive numbers');
   const out = path.resolve(o.out || `xlerobot-${o.variant}.mp4`);
 
-  let chromium;
-  try { ({ chromium } = require('playwright')); } catch {
-    throw new Error('Playwright is not installed. Run: npm install --no-save playwright && npx playwright install chromium');
-  }
-  const server = await serve();
-  const args = ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(o.software ? ['--use-gl=angle', '--use-angle=swiftshader'] : [])];
-  const browser = await chromium.launch({ headless: !o.headed, args });
+  const { server, base } = await serve();
+  const browser = await launch({ software: o.software, headed: o.headed });
   let ffmpeg;
   let metaFile = null;
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +o.scale, colorScheme: o.theme === 'dark' ? 'dark' : 'light' });
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}${o.captions === 'off' ? '&caption=0' : ''}`);
-    await page.waitForFunction('document.getElementById("app").dataset.ready === "1"', null, { timeout: 180000 });
+    await page.goto(`${base}/index.html?present=1&static=1&variant=${encodeURIComponent(o.variant)}${o.captions === 'off' ? '&caption=0' : ''}`);
+    await ready(page);
     await page.evaluate(() => document.fonts.ready);
 
     const range = await page.evaluate(([from, to, labels]) => {
@@ -226,9 +206,4 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  // an error raised inside the page arrives wrapped, with a stack: keep the sentence
-  const message = String(e.message).split('\n')[0].replace(/^page\.\w+: (Error: )?/, '');
-  console.error(`\nrecord_video: ${message}`);
-  process.exit(1);
-});
+main().catch((e) => { console.error(`\nrecord_video: ${message(e)}`); process.exit(1); });

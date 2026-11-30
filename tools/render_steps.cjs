@@ -11,11 +11,10 @@
 // Run tools/export_steps.mjs afterwards: it links the pictures into the listings. Needs
 // Playwright with its Chromium (see tools/record_video.cjs); no ffmpeg.
 'use strict';
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { ROOT, serve, launch, ready, message } = require('./lib/browser.cjs');
 
-const ROOT = path.resolve(__dirname, '..');
 const OPTIONS = {
   variant: ['', 'build option: cart or kit (default: both)'],
   only: ['', 'comma-separated step ids to render (default: all)'],
@@ -41,20 +40,6 @@ function parseArgs(argv) {
   return o;
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.txt': 'text/plain; charset=utf-8' };
-function serve() {
-  const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
-    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404).end('not found'); return; }
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(data);
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
-
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
 
 async function main() {
@@ -63,19 +48,14 @@ async function main() {
   if (!m) throw new Error('--size must look like 880x550');
   const variants = o.variant ? [o.variant] : ['cart', 'kit'];
   const only = o.only ? new Set(o.only.split(',').map((s) => s.trim())) : null;
-  let chromium;
-  try { ({ chromium } = require('playwright')); } catch {
-    throw new Error('Playwright is not installed. Run: npm install --no-save playwright && npx playwright install chromium');
-  }
-  const server = await serve();
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(o.software ? ['--use-gl=angle', '--use-angle=swiftshader'] : [])] });
+  const { server, base } = await serve();
+  const browser = await launch({ software: o.software });
   try {
     for (const variant of o['pdf-only'] ? [] : variants) {
       const page = await browser.newPage({ viewport: { width: +m[1], height: +m[2] }, deviceScaleFactor: 1, colorScheme: o.theme === 'dark' ? 'dark' : 'light' });
       page.on('pageerror', (e) => console.error('page error:', e.message));
       await page.goto(`${base}/index.html?present=1&caption=0&still=1&static=1&variant=${encodeURIComponent(variant)}`);
-      await page.waitForFunction('document.getElementById("app").dataset.ready === "1"', null, { timeout: 180000 });
+      await ready(page);
       await page.evaluate(() => document.fonts.ready);
       const steps = await page.evaluate(() => ({ variant: window.__xle.variant, ids: window.__xle.tl.steps.map((s) => s.id) }));
       if (steps.variant !== variant) throw new Error(`unknown build option "${variant}": use cart or kit`);
@@ -114,4 +94,4 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(`\nrender_steps: ${String(e.message).split('\n')[0].replace(/^page\.\w+: (Error: )?/, '')}`); process.exit(1); });
+main().catch((e) => { console.error(`\nrender_steps: ${message(e)}`); process.exit(1); });
