@@ -16,6 +16,10 @@
 //   --sidecars-only    write those three files for the range and render nothing
 //   --intro 3          seconds of opening card (title, build option, "unofficial" notice).
 //                      A recording that starts at the first step gets 3 s unless told otherwise.
+//   --by-chapter DIR   render one file per chapter into DIR, then join them into the output
+//                      (.mp4 only). A chapter already rendered with the same settings is not
+//                      rendered again, so a long recording can be stopped and resumed, and
+//                      after a change to some steps only their chapters are redone.
 //
 // Needs ffmpeg on the PATH and Playwright with its Chromium:
 //   npm install --no-save playwright && npx playwright install chromium
@@ -43,6 +47,7 @@ const OPTIONS = {
   captions: ['on', 'the caption box in the picture: on or off'],
   subtitles: [false, 'also write <out>.srt, <out>.chapters.txt and <out>.ffmeta'],
   'sidecars-only': [false, 'write the subtitle and chapter files and render nothing'],
+  'by-chapter': ['', 'folder for one file per chapter; finished chapters are reused (.mp4 only)'],
   software: [false, 'force software rendering (no GPU)'],
   headed: [false, 'show the browser window while recording'],
 };
@@ -73,9 +78,8 @@ const clock = (sec, sep) => {
 };
 
 // steps: [{ t0, d, no, title, text, chapter, check }] on the build clock -> times in the video
-function sidecars(steps, { t0, speed, hold, title, lead = 0 }) {
-  const at = (t) => lead + (t - t0) / speed;
-  const end = at(steps[steps.length - 1].t0 + steps[steps.length - 1].d) + hold;
+// `at` maps a moment on the build clock to its time in the video; `end` is the video's length.
+function sidecars(steps, { at, end, title }) {
   const chapters = [];
   for (const s of steps) {
     const last = chapters[chapters.length - 1];
@@ -108,6 +112,61 @@ function encoderArgs(out, fps, quality, meta) {
   }
 }
 
+// Renders the frames of [t0, t1) on the build clock into one file. Returns the number of frames.
+async function renderRange(page, { t0, t1, intro, hold, fps, speed, out, quality, meta, label }) {
+  const body = Math.max(1, Math.round(((t1 - t0) / speed) * fps));
+  const introFrames = Math.round(intro * fps);
+  const frames = body + Math.round(hold * fps);
+  const ffmpeg = spawn('ffmpeg', encoderArgs(out, fps, quality, meta), { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = new Promise((resolve, reject) => {
+    ffmpeg.on('error', (e) => reject(new Error(e.code === 'ENOENT' ? 'ffmpeg was not found on the PATH' : e.message)));
+    ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with code ${code}`))));
+  });
+  ffmpeg.stdin.on('error', () => { /* reported through "close" */ });
+  const send = async (shot) => { if (!ffmpeg.stdin.write(shot)) await new Promise((r) => ffmpeg.stdin.once('drain', r)); };
+  const shoot = () => page.screenshot({ type: 'jpeg', quality: 95 });
+  try {
+    if (introFrames > 0) {
+      // the opening card over the first frame: held, then faded out over the last half second
+      await page.evaluate((time) => { window.__xle.api.seek(time); window.__xle.api.titleCard(1); return new Promise((r) => requestAnimationFrame(r)); }, t0);
+      const fade = Math.min(Math.round(fps * 0.5), introFrames - 1);
+      const card = await shoot();
+      for (let n = 0; n < introFrames - fade; n++) await send(card);
+      for (let n = 1; n <= fade; n++) {
+        await page.evaluate((v) => { window.__xle.api.titleCard(v); return new Promise((r) => requestAnimationFrame(r)); }, 1 - n / (fade + 1));
+        await send(await shoot());
+      }
+      await page.evaluate(() => window.__xle.api.titleCard(0));
+    }
+    const started = Date.now();
+    for (let n = 0; n < frames; n++) {
+      // stop a hair before the end of the range: the instant a step ends is also the start of the
+      // next one, and the closing hold must keep showing the step that was recorded
+      const t = Math.min(t1 - 1e-4, t0 + (n * speed) / fps);
+      await page.evaluate((time) => { window.__xle.api.seek(time); return new Promise((r) => requestAnimationFrame(r)); }, t);
+      await send(await shoot());
+      if (n % Math.max(1, Math.round(fps * 2)) === 0 || n === frames - 1) {
+        const elapsed = (Date.now() - started) / 1000;
+        const left = n > 0 ? (elapsed / n) * (frames - n) : 0;
+        const eta = n === frames - 1 ? 'done' : n > 0 ? `about ${Math.ceil(left / 60)} min left` : '';
+        process.stdout.write(`\r  ${label}frame ${n + 1}/${frames}  ${(((n + 1) / frames) * 100).toFixed(0)}%  ${eta}            `);
+      }
+    }
+    process.stdout.write('\n');
+    ffmpeg.stdin.end();
+    await done;
+  } finally {
+    if (ffmpeg.exitCode === null) ffmpeg.kill();
+  }
+  return introFrames + frames;
+}
+
+const run = (cmd, args) => new Promise((resolve, reject) => {
+  const p = spawn(cmd, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+  p.on('error', (e) => reject(new Error(e.code === 'ENOENT' ? `${cmd} was not found on the PATH` : e.message)));
+  p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited with code ${code}`))));
+});
+
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const m = /^(\d+)x(\d+)$/.exec(o.size);
@@ -115,12 +174,15 @@ async function main() {
   const [width, height] = [+m[1], +m[2]];
   const fps = +o.fps;
   const speed = +o.speed;
+  const hold = +o.hold;
   if (!(fps > 0) || !(speed > 0)) throw new Error('--fps and --speed must be positive numbers');
   const out = path.resolve(o.out || `xlerobot-${o.variant}.mp4`);
+  const ext = path.extname(out).toLowerCase();
+  const dir = o['by-chapter'] ? path.resolve(o['by-chapter']) : null;
+  if (dir && ext !== '.mp4') throw new Error('--by-chapter writes .mp4 only');
 
   const { server, base } = await serve();
   const browser = await launch({ software: o.software, headed: o.headed });
-  let ffmpeg;
   let metaFile = null;
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +o.scale, colorScheme: o.theme === 'dark' ? 'dark' : 'light' });
@@ -142,64 +204,70 @@ async function main() {
     }, [o.from, o.to, o.labels !== 'off']);
     if (range.variant !== o.variant) throw new Error(`unknown build option "${o.variant}": use cart or kit`);
 
-    const still = ['.gif', '.webp'].includes(path.extname(out).toLowerCase());
-    const intro = o.intro !== '' ? Math.max(0, +o.intro || 0) : range.first && !still ? 3 : 0;
-    const side = sidecars(range.cues, { t0: range.t0, speed, hold: +o.hold, lead: intro, title: `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}` });
+    const intro = o.intro !== '' ? Math.max(0, +o.intro || 0) : range.first && !['.gif', '.webp'].includes(ext) ? 3 : 0;
+    const title = `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}`;
     const stem = out.replace(/\.[^.\\/]+$/, '');
-    if (o.subtitles || o['sidecars-only']) {
+    const writeSidecars = (side) => {
       fs.writeFileSync(`${stem}.srt`, side.srt);
       fs.writeFileSync(`${stem}.chapters.txt`, side.list);
       fs.writeFileSync(`${stem}.ffmeta`, side.ffmeta);
       console.log(`wrote ${stem}.srt, .chapters.txt and .ffmeta (${range.cues.length} steps, ${side.chapters.length} chapters)`);
-    }
-    if (o['sidecars-only']) return;
-    const withChapters = ['.mp4', '.webm'].includes(path.extname(out).toLowerCase());
-    if (withChapters) { metaFile = path.join(os.tmpdir(), `xlerobot-${process.pid}.ffmeta`); fs.writeFileSync(metaFile, side.ffmeta); }
+    };
+    const common = { fps, speed, quality: o.quality };
 
-    const span = (range.t1 - range.t0) / speed;
-    const frames = Math.max(1, Math.round(span * fps)) + Math.round(+o.hold * fps);
-    console.log(`${range.steps} steps, ${span.toFixed(1)} s of video (${intro ? `${intro} s opening card, ` : ''}+${o.hold} s hold), ${frames} frames at ${width * o.scale}x${height * o.scale} -> ${out}`);
-
-    ffmpeg = spawn('ffmpeg', encoderArgs(out, fps, o.quality, metaFile), { stdio: ['pipe', 'inherit', 'inherit'] });
-    const done = new Promise((resolve, reject) => {
-      ffmpeg.on('error', (e) => reject(new Error(e.code === 'ENOENT' ? 'ffmpeg was not found on the PATH' : e.message)));
-      ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with code ${code}`))));
-    });
-    ffmpeg.stdin.on('error', () => { /* reported through "close" */ });
-
-    const send = async (shot) => { if (!ffmpeg.stdin.write(shot)) await new Promise((r) => ffmpeg.stdin.once('drain', r)); };
-    if (intro > 0) {
-      // the opening card over the first frame: held, then faded out over the last half second
-      await page.evaluate((time) => { window.__xle.api.seek(time); window.__xle.api.titleCard(1); return new Promise((r) => requestAnimationFrame(r)); }, range.t0);
-      const fade = Math.min(Math.round(fps * 0.5), Math.round(intro * fps) - 1);
-      const card = await page.screenshot({ type: 'jpeg', quality: 95 });
-      for (let n = 0; n < Math.round(intro * fps) - fade; n++) await send(card);
-      for (let n = 1; n <= fade; n++) {
-        await page.evaluate((v) => { window.__xle.api.titleCard(v); return new Promise((r) => requestAnimationFrame(r)); }, 1 - n / (fade + 1));
-        await send(await page.screenshot({ type: 'jpeg', quality: 95 }));
+    if (!dir) {
+      // one run, one file
+      const side = sidecars(range.cues, { at: (t) => intro + (t - range.t0) / speed, end: intro + (range.t1 - range.t0) / speed + hold, title });
+      if (o.subtitles || o['sidecars-only']) writeSidecars(side);
+      if (o['sidecars-only']) return;
+      if (['.mp4', '.webm'].includes(ext)) { metaFile = path.join(os.tmpdir(), `xlerobot-${process.pid}.ffmeta`); fs.writeFileSync(metaFile, side.ffmeta); }
+      console.log(`${range.steps} steps, ${((range.t1 - range.t0) / speed).toFixed(1)} s of video (${intro ? `${intro} s opening card, ` : ''}+${hold} s hold) at ${width * o.scale}x${height * o.scale} -> ${out}`);
+      await renderRange(page, { ...common, t0: range.t0, t1: range.t1, intro, hold, out, meta: metaFile, label: '' });
+    } else {
+      // one file per chapter of the range, reused when nothing about it has changed, then joined
+      const parts = [];
+      for (const cue of range.cues) {
+        const last = parts[parts.length - 1];
+        if (last && last.title === cue.chapter) { last.t1 = cue.t0 + cue.d; last.cues.push(cue); } else parts.push({ title: cue.chapter, t0: cue.t0, t1: cue.t0 + cue.d, cues: [cue] });
       }
-      await page.evaluate(() => window.__xle.api.titleCard(0));
-    }
-    const started = Date.now();
-    for (let n = 0; n < frames; n++) {
-      // stop a hair before the end of the range: the instant a step ends is also the start of the
-      // next one, and the closing hold must keep showing the step that was recorded
-      const t = Math.min(range.t1 - 1e-4, range.t0 + (n * speed) / fps);
-      await page.evaluate((time) => { window.__xle.api.seek(time); return new Promise((r) => requestAnimationFrame(r)); }, t);
-      await send(await page.screenshot({ type: 'jpeg', quality: 95 }));
-      if (n % Math.max(1, Math.round(fps * 2)) === 0 || n === frames - 1) {
-        const elapsed = (Date.now() - started) / 1000;
-        const left = n > 0 ? (elapsed / n) * (frames - n) : 0;
-        const eta = n === frames - 1 ? 'done' : n > 0 ? `about ${Math.ceil(left / 60)} min left` : '';
-        process.stdout.write(`\r  frame ${n + 1}/${frames}  ${(((n + 1) / frames) * 100).toFixed(0)}%  ${eta}            `);
+      const settings = JSON.stringify({ size: o.size, scale: o.scale, fps, speed, quality: o.quality, theme: o.theme, labels: o.labels, captions: o.captions });
+      let start = 0;
+      for (const [i, part] of parts.entries()) {
+        part.intro = i === 0 ? intro : 0;
+        part.hold = i === parts.length - 1 ? hold : 0;
+        part.frames = Math.round(part.intro * fps) + Math.max(1, Math.round(((part.t1 - part.t0) / speed) * fps)) + Math.round(part.hold * fps);
+        part.start = start;
+        start += part.frames / fps;
+        part.file = path.join(dir, `${o.variant}-${String(i + 1).padStart(2, '0')}-${part.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`);
+        // what the chapter shows: if the steps, their text or the settings change, it is rendered again
+        part.stamp = JSON.stringify({ settings, intro: part.intro, hold: part.hold, cues: part.cues, total: await page.evaluate(() => window.__xle.tl.total) });
       }
+      const at = (t) => { const part = parts.find((x) => t < x.t1) || parts[parts.length - 1]; return part.start + part.intro + (Math.min(t, part.t1) - part.t0) / speed; };
+      const side = sidecars(range.cues, { at, end: start, title });
+      for (const [i, part] of parts.entries()) { side.chapters[i].start = part.start; side.chapters[i].end = part.start + part.frames / fps; }
+      const clockStamp = (sec) => { const t = Math.floor(sec + 0.05); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+      side.list = parts.map((x) => `${clockStamp(x.start)} ${x.title}`).join('\n') + '\n';
+      side.ffmeta = [';FFMETADATA1', `title=${title}`, ...parts.flatMap((x) => ['[CHAPTER]', 'TIMEBASE=1/1000', `START=${Math.round(x.start * 1000)}`, `END=${Math.round((x.start + x.frames / fps) * 1000)}`, `title=${x.title}`])].join('\n') + '\n';
+      if (o.subtitles || o['sidecars-only']) writeSidecars(side);
+      if (o['sidecars-only']) return;
+      fs.mkdirSync(dir, { recursive: true });
+      console.log(`${range.steps} steps in ${parts.length} chapters, ${start.toFixed(1)} s of video at ${width * o.scale}x${height * o.scale}, one file per chapter in ${dir}`);
+      for (const [i, part] of parts.entries()) {
+        const done = `${part.file}.json`;
+        if (fs.existsSync(part.file) && fs.existsSync(done) && fs.readFileSync(done, 'utf8') === part.stamp) { console.log(`  ${i + 1}/${parts.length} ${part.title}: already rendered`); continue; }
+        fs.rmSync(done, { force: true });
+        await renderRange(page, { ...common, t0: part.t0, t1: part.t1, intro: part.intro, hold: part.hold, out: part.file, meta: null, label: `${i + 1}/${parts.length} ${part.title}: ` });
+        fs.writeFileSync(done, part.stamp);
+      }
+      const list = path.join(dir, `${o.variant}-join.txt`);
+      fs.writeFileSync(list, parts.map((x) => `file '${x.file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+      metaFile = path.join(dir, `${o.variant}-chapters.ffmeta`);
+      fs.writeFileSync(metaFile, side.ffmeta);
+      await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-i', metaFile, '-map', '0:v', '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', out]);
+      metaFile = null; // kept beside the chapter files
     }
-    process.stdout.write('\n');
-    ffmpeg.stdin.end();
-    await done;
     console.log(`wrote ${out} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);
   } finally {
-    if (ffmpeg && ffmpeg.exitCode === null) ffmpeg.kill();
     if (metaFile) fs.rmSync(metaFile, { force: true });
     await browser.close();
     server.close();
