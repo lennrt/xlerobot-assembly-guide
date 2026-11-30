@@ -14,6 +14,8 @@
 //                      (a chapter list for a video description) and <out>.ffmeta
 //   --captions off     leave the caption box out of the picture (use with --subtitles)
 //   --sidecars-only    write those three files for the range and render nothing
+//   --intro 3          seconds of opening card (title, build option, "unofficial" notice).
+//                      A recording that starts at the first step gets 3 s unless told otherwise.
 //
 // Needs ffmpeg on the PATH and Playwright with its Chromium:
 //   npm install --no-save playwright && npx playwright install chromium
@@ -37,6 +39,7 @@ const OPTIONS = {
   scale: ['1', 'device pixel ratio; 2 renders at twice the size'],
   quality: ['18', 'x264/VP9 quality (CRF): lower is better and larger'],
   hold: ['1.5', 'seconds to hold the last frame'],
+  intro: ['', 'seconds of opening card; default 3 when recording from the first step, else 0'],
   labels: ['on', 'part callouts in the 3D view: on or off'],
   captions: ['on', 'the caption box in the picture: on or off'],
   subtitles: [false, 'also write <out>.srt, <out>.chapters.txt and <out>.ffmeta'],
@@ -84,9 +87,9 @@ const clock = (sec, sep) => {
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
 };
 
-// steps: [{ t0, d, no, title, text, chapter }] on the build clock -> times in the video
-function sidecars(steps, { t0, speed, hold, title }) {
-  const at = (t) => (t - t0) / speed;
+// steps: [{ t0, d, no, title, text, chapter, check }] on the build clock -> times in the video
+function sidecars(steps, { t0, speed, hold, title, lead = 0 }) {
+  const at = (t) => lead + (t - t0) / speed;
   const end = at(steps[steps.length - 1].t0 + steps[steps.length - 1].d) + hold;
   const chapters = [];
   for (const s of steps) {
@@ -94,9 +97,11 @@ function sidecars(steps, { t0, speed, hold, title }) {
     if (last && last.title === s.chapter) last.end = at(s.t0 + s.d); else chapters.push({ title: s.chapter, start: at(s.t0), end: at(s.t0 + s.d) });
   }
   chapters[chapters.length - 1].end = end;
+  chapters[0].start = 0; // the opening card belongs to the first chapter
   const srt = steps.map((s, i) => {
     const stop = i === steps.length - 1 ? end : at(s.t0 + s.d) - 0.05;
-    return `${i + 1}\n${clock(at(s.t0), ',')} --> ${clock(stop, ',')}\n${s.no} ${s.title}\n${plain(s.text)}\n`;
+    const check = s.check ? '\n(Check this step: not in the written manual yet.)' : '';
+    return `${i + 1}\n${clock(at(s.t0), ',')} --> ${clock(stop, ',')}\n${s.no} ${s.title}\n${plain(s.text)}${check}\n`;
   }).join('\n');
   const stamp = (sec) => { const t = Math.floor(sec + 0.05); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const list = chapters.map((c) => `${stamp(c.start)} ${c.title}`).join('\n') + '\n';
@@ -152,12 +157,14 @@ async function main() {
       const a = find(from, 0);
       const b = find(to, steps.length - 1);
       if (b < a) throw new Error('--to comes before --from');
-      const cues = steps.slice(a, b + 1).map((s) => ({ t0: s.t0, d: s.duration, title: s.title, text: s.text, chapter: app.tl.chapters[s.chapterIndex].title, no: `${s.chapterIndex + 1}.${String(s.indexInChapter + 1).padStart(2, '0')}` }));
-      return { t0: steps[a].t0, t1: steps[b].t0 + steps[b].duration, steps: b - a + 1, variant: app.variant, cues, title: `${document.querySelector('.brand-text strong')?.textContent || document.title} assembly` };
+      const cues = app.api.stepInfo().slice(a, b + 1).map((s) => ({ ...s, d: s.duration }));
+      return { t0: steps[a].t0, t1: steps[b].t0 + steps[b].duration, steps: b - a + 1, first: a === 0, variant: app.variant, cues, title: `${document.querySelector('.brand-text strong')?.textContent || document.title} assembly` };
     }, [o.from, o.to, o.labels !== 'off']);
     if (range.variant !== o.variant) throw new Error(`unknown build option "${o.variant}": use cart or kit`);
 
-    const side = sidecars(range.cues, { t0: range.t0, speed, hold: +o.hold, title: `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}` });
+    const still = ['.gif', '.webp'].includes(path.extname(out).toLowerCase());
+    const intro = o.intro !== '' ? Math.max(0, +o.intro || 0) : range.first && !still ? 3 : 0;
+    const side = sidecars(range.cues, { t0: range.t0, speed, hold: +o.hold, lead: intro, title: `${range.title}, ${o.variant === 'cart' ? 'with the IKEA cart' : 'kit only'}` });
     const stem = out.replace(/\.[^.\\/]+$/, '');
     if (o.subtitles || o['sidecars-only']) {
       fs.writeFileSync(`${stem}.srt`, side.srt);
@@ -171,7 +178,7 @@ async function main() {
 
     const span = (range.t1 - range.t0) / speed;
     const frames = Math.max(1, Math.round(span * fps)) + Math.round(+o.hold * fps);
-    console.log(`${range.steps} steps, ${span.toFixed(1)} s of video (+${o.hold} s hold), ${frames} frames at ${width * o.scale}x${height * o.scale} -> ${out}`);
+    console.log(`${range.steps} steps, ${span.toFixed(1)} s of video (${intro ? `${intro} s opening card, ` : ''}+${o.hold} s hold), ${frames} frames at ${width * o.scale}x${height * o.scale} -> ${out}`);
 
     ffmpeg = spawn('ffmpeg', encoderArgs(out, fps, o.quality, metaFile), { stdio: ['pipe', 'inherit', 'inherit'] });
     const done = new Promise((resolve, reject) => {
@@ -180,14 +187,26 @@ async function main() {
     });
     ffmpeg.stdin.on('error', () => { /* reported through "close" */ });
 
+    const send = async (shot) => { if (!ffmpeg.stdin.write(shot)) await new Promise((r) => ffmpeg.stdin.once('drain', r)); };
+    if (intro > 0) {
+      // the opening card over the first frame: held, then faded out over the last half second
+      await page.evaluate((time) => { window.__xle.api.seek(time); window.__xle.api.titleCard(1); return new Promise((r) => requestAnimationFrame(r)); }, range.t0);
+      const fade = Math.min(Math.round(fps * 0.5), Math.round(intro * fps) - 1);
+      const card = await page.screenshot({ type: 'jpeg', quality: 95 });
+      for (let n = 0; n < Math.round(intro * fps) - fade; n++) await send(card);
+      for (let n = 1; n <= fade; n++) {
+        await page.evaluate((v) => { window.__xle.api.titleCard(v); return new Promise((r) => requestAnimationFrame(r)); }, 1 - n / (fade + 1));
+        await send(await page.screenshot({ type: 'jpeg', quality: 95 }));
+      }
+      await page.evaluate(() => window.__xle.api.titleCard(0));
+    }
     const started = Date.now();
     for (let n = 0; n < frames; n++) {
       // stop a hair before the end of the range: the instant a step ends is also the start of the
       // next one, and the closing hold must keep showing the step that was recorded
       const t = Math.min(range.t1 - 1e-4, range.t0 + (n * speed) / fps);
       await page.evaluate((time) => { window.__xle.api.seek(time); return new Promise((r) => requestAnimationFrame(r)); }, t);
-      const shot = await page.screenshot({ type: 'jpeg', quality: 95 });
-      if (!ffmpeg.stdin.write(shot)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
+      await send(await page.screenshot({ type: 'jpeg', quality: 95 }));
       if (n % Math.max(1, Math.round(fps * 2)) === 0 || n === frames - 1) {
         const elapsed = (Date.now() - started) / 1000;
         const left = n > 0 ? (elapsed / n) * (frames - n) : 0;

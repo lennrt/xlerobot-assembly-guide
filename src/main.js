@@ -41,6 +41,9 @@ window.__xle = app; // handy in the console and for automated checks
 app.api = {
   goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v) => buildVariant(v), select: (id) => select(id),
   seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u), still: (i) => still(i),
+  // for the recorder: the opening card, and what it needs to know about each step
+  titleCard: (opacity) => { const el = $('titlecard'); $('tc-sub').textContent = VARIANTS[app.variant].label; el.hidden = !(opacity > 0); el.style.opacity = String(opacity); },
+  stepInfo: () => app.tl.steps.map((s) => ({ id: s.id, t0: s.t0, duration: s.duration, title: s.title, text: s.text, chapter: app.tl.chapters[s.chapterIndex].title, no: `${s.chapterIndex + 1}.${String(s.indexInChapter + 1).padStart(2, '0')}`, check: !!SOURCES[s.source]?.check })),
 };
 
 // ------------------------------------------------------------------------------------ boot
@@ -500,6 +503,7 @@ function renderPanel() {
     $('cap-title').textContent = step.title;
     $('cap-text').innerHTML = step.text || '';
     $('cap-hw').innerHTML = hw.map(([k, n]) => `<li><b>${n}×</b> ${esc(FASTENERS[k]?.name || k)}</li>`).join('');
+    $('cap-check').hidden = !src?.check;
   }
   if (TWEAK) renderTweak();
 }

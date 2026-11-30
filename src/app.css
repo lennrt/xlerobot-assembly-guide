@@ -144,6 +144,16 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 4
 .cap-hw:empty { display: none; }
 .cap-hw li { border: 1px solid var(--line); background: var(--surface-2); border-radius: 0.5em; padding: 0.4em 0.6em; }
 .cap-hw li b { color: var(--accent-ink); }
+.cap-check { font-size: 0.74em; line-height: 1.35; color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 0.5em; padding: 0.4em 0.65em; }
+.cap-check b { font: 600 0.92em/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; margin-right: 0.5em; }
+/* the opening card of a recorded video */
+#titlecard { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: color-mix(in srgb, var(--scene-bg) 86%, transparent); font-size: clamp(14px, 1.6vw, 36px); pointer-events: none; }
+.tc-inner { width: min(78%, 34em); display: grid; gap: 0.45em; background: var(--surface); border: 1px solid var(--line); border-left: 0.35em solid var(--accent); border-radius: 0.7em; padding: 1.5em 1.7em 1.6em; box-shadow: var(--shadow); }
+.tc-kicker { font: 600 0.72em/1.2 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-ink); }
+.tc-title { font: 700 3em/1 var(--font-display); letter-spacing: 0.005em; }
+.tc-sub { font: 600 1.3em/1.2 var(--font-display); color: var(--ink-2); }
+.tc-note { margin: 0.7em 0 0; font-size: 0.8em; line-height: 1.45; color: var(--ink-2); max-width: 46em; border-top: 1px solid var(--line); padding-top: 0.9em; }
+.tc-note b { color: var(--warn-ink); background: var(--warn-bg); border-radius: 0.3em; padding: 0 0.3em; }
 .cap-bar { height: 0.22em; border-radius: 0.11em; background: var(--line); overflow: hidden; margin-top: 0.15em; }
 .cap-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
 #hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font: 500 12px/1.2 var(--font-body); color: var(--ink-2); background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; pointer-events: none; transition: opacity 0.5s; max-width: calc(100% - 32px); text-align: center; }
