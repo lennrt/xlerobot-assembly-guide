@@ -3,7 +3,7 @@
 // use. They complement tools/check.mjs, which checks the step data without drawing anything.
 //
 //   node tools/test_page.cjs              the interaction tests (a few minutes without a GPU)
-//   node tools/test_page.cjs --full       also draw every step of both build options
+//   node tools/test_page.cjs --full       also draw every step of all four builds
 //   node tools/test_page.cjs --only resume,graphics
 //   node tools/test_page.cjs --software   force software rendering
 //
@@ -311,13 +311,24 @@ test('graphics', async ({ open }) => {
   await page.close();
 });
 
-test('phone', async ({ open }) => {
+test('phone', async ({ open, context, base }) => {
   const page = await open('?static=1&gfx=sharp&variant=cart#cart-L-j1-shoulder', { viewport: { width: 390, height: 780 } });
   const m = await page.evaluate(() => { const r = document.querySelector('.hud-tools').getBoundingClientRect(); return { scrolls: document.documentElement.scrollWidth > innerWidth, left: r.left, right: r.right, width: innerWidth, stage: document.getElementById('stage').clientHeight }; });
   assert.equal(m.scrolls, false, 'the page does not scroll sideways');
   assert.ok(m.left >= 0 && m.right <= m.width, 'the viewpoint buttons fit');
   assert.ok(m.stage > 250, `the 3D view keeps a usable height (${m.stage}px)`);
   await page.close();
+  // the widest case: both build choices on, a long chapter title, and the web font missing
+  const wide = await context.newPage();
+  await wide.setViewportSize({ width: 360, height: 740 });
+  await wide.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  await wide.goto(`${base}/index.html?static=1&gfx=sharp&variant=cart&arms=assembled#cart-a-check`);
+  await ready(wide);
+  const w = await wide.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth, toggle: document.getElementById('arms-toggle').getBoundingClientRect().right, stage: document.getElementById('stage').clientHeight }));
+  assert.ok(w.scroll <= w.width, `no sideways scroll at ${w.width}px (content is ${w.scroll}px wide)`);
+  assert.ok(w.toggle <= w.width, 'the arms toggle is on screen');
+  assert.ok(w.stage > 220, `the 3D view keeps a usable height (${w.stage}px)`);
+  await wide.close();
 });
 
 test('opened from disk', async ({ context }) => {
@@ -330,16 +341,16 @@ test('opened from disk', async ({ context }) => {
 });
 
 test('every step draws', async ({ open }) => {
-  for (const variant of ['cart', 'kit']) {
-    const page = await open(`?static=1&gfx=sharp&variant=${variant}`, { viewport: { width: 900, height: 620 } });
+  for (const [variant, arms] of [['cart', 'loose'], ['kit', 'loose'], ['cart', 'assembled'], ['kit', 'assembled']]) {
+    const page = await open(`?static=1&gfx=sharp&variant=${variant}&arms=${arms}`, { viewport: { width: 900, height: 620 } });
     const n = (await state(page)).steps;
     for (let i = 0; i < n; i++) {
       for (const u of [0.4, 1]) {
         await page.evaluate(([i, u]) => { const a = window.__xle; a.api.goTo(i, { u, fly: false }); a.viewer.renderNow(); }, [i, u]);
       }
-      if (i % 10 === 0) process.stdout.write(`\r  ${variant}: step ${i + 1} of ${n}   `);
+      if (i % 10 === 0) process.stdout.write(`\r  ${variant}, arms ${arms}: step ${i + 1} of ${n}   `);
     }
-    process.stdout.write(`\r  ${variant}: ${n} steps drawn part-way and at their end\n`);
+    process.stdout.write(`\r  ${variant}, arms ${arms}: ${n} steps drawn part-way and at their end\n`);
     await page.close(); // console errors and warnings (such as a step with nothing to frame) fail the test
   }
 }, { full: true });
@@ -369,7 +380,7 @@ async function main() {
       };
       const started = Date.now();
       try {
-        await t.fn({ open, context });
+        await t.fn({ open, context, base });
         assert.deepEqual(problems, [], 'no errors or warnings in the console');
         console.log(`ok    ${t.name} (${((Date.now() - started) / 1000).toFixed(0)} s)`);
       } catch (e) {

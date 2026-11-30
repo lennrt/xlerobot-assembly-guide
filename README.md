@@ -141,7 +141,7 @@ Each step picture shows the step finished, from the step's own viewpoint, with w
 
 ```sh
 node tools/test_page.cjs          # playback, chapters, search, checklists, viewpoints, graphics levels, phone layout…
-node tools/test_page.cjs --full   # also draws every step of both build options and fails on any console error
+node tools/test_page.cjs --full   # also draws every step of all four builds and fails on any console error
 ```
 
 `npm test` runs the data checks and then the browser tests.

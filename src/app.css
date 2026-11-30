@@ -58,7 +58,8 @@ button { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; overflow-wrap: anywhere; }
 
-#app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; position: relative; }
+/* one column that never grows past the screen: long text inside a bar is cut short, the page is not widened */
+#app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; position: relative; }
 
 /* ------------------------------------------------------------------------ bars */
 .bar { display: flex; align-items: center; gap: 12px; background: var(--surface); padding-block: 8px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
@@ -251,7 +252,7 @@ table.ticks td[colspan] { font-family: var(--font-body); white-space: normal; }
 .tp { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
 .tp.primary { background: var(--accent); border-color: var(--accent); color: #1b1206; width: 52px; }
 .tp:disabled { opacity: 0.4; cursor: default; }
-.scrub { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.scrub { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .scrub-track { position: relative; height: 22px; }
 .scrub-chapters { position: absolute; left: 0; right: 0; top: 8px; height: 6px; display: flex; gap: 2px; }
 .scrub-chapters i { display: block; height: 100%; background: var(--line); border-radius: 2px; min-width: 2px; }
@@ -345,7 +346,7 @@ legend { font: 600 12px/1 var(--font-display); letter-spacing: 0.12em; text-tran
 @media (max-width: 560px) {
   #topbar { gap: 8px; }
   .bar-actions { margin-left: auto; }
-  .build-opts { order: 5; flex-basis: 100%; margin-left: 0; justify-content: space-between; } /* the two build choices get a row of their own */
+  .build-opts { order: 5; flex-basis: 100%; margin-left: 0; justify-content: space-between; flex-wrap: wrap; row-gap: 6px; } /* the two build choices get a row of their own */
   .toggle { padding: 8px 11px 8px 9px; font-size: 13px; }
   #hud-step { display: none; }
   .hud-views button { padding: 0 8px; }
@@ -357,4 +358,8 @@ legend { font: 600 12px/1 var(--font-display); letter-spacing: 0.12em; text-tran
   .lbl3d.group small { display: none; }
 }
 @media (hover: none) and (pointer: coarse) { #set-keys { display: none; } } /* no keyboard on a phone */
+@media (max-width: 400px) {
+  .variant button { padding: 6px 7px; font-size: 12.5px; }
+  .toggle { padding: 8px 9px 8px 8px; font-size: 12.5px; gap: 5px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
