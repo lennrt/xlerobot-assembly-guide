@@ -1,8 +1,14 @@
 # XLeRobot assembly guide
 
-An interactive 3D assembly guide for the XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion). It shows every part laid out, an exploded view, and then each part being fitted in order. It is a static web page built on three.js: it needs no server-side code and does not talk to the robot.
+An interactive 3D supplement to the official assembly instructions for the XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion), meant to be useful at the workbench. It shows every part laid out, an exploded view, and then each part being fitted in order, one step at a time, with checklists, search and a printable manual. It is a static web page built on three.js: it needs no server-side code and does not talk to the robot.
 
-This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers.
+This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers. Start with the official material and use this alongside it:
+
+- **Official 0.4.0 assembly video** by WowRobo (45 min): [YouTube](https://www.youtube.com/watch?v=4bXCFw57T60) · [Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)
+- **XLeRobot documentation**: [home](https://xlerobot.readthedocs.io/en/latest/) · [assembly](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble.html) · [dual-wheel (0.4.0) page](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble_2wheel.html) · [GitHub](https://github.com/Vector-Wangel/XLeRobot)
+- **SO-101 arm guide**: [LeRobot SO-101](https://huggingface.co/docs/lerobot/so101)
+
+Where this guide and the official material disagree, trust the official material, and please [report it](#found-a-wrong-step).
 
 ## Watch the build
 
@@ -211,11 +217,13 @@ The whole with-cart build is 6 min 21 s at normal speed. Without a GPU, a 1280×
 | [LeRobot SO-101 guide](https://huggingface.co/docs/lerobot/so101) | `huggingface/lerobot` `main`, fetched 2026-11-27 | Arm assembly order, screw counts, motor setup |
 | Retailer listing | search-result excerpts, 2026-11-27 | Kit contents |
 
+Not yet used as a source: the [official XLeRobot 0.4.0 assembly video](https://www.youtube.com/watch?v=4bXCFw57T60) by WowRobo ([Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)). Checking the steps marked "Check this step" against it is the most useful correction anyone can make.
+
 Every step names where it comes from. Of the 76 with-cart steps: 33 follow the SO-101 guide, 17 the XLeRobot guide, 3 the XLeRobot software, 2 the 0.4.0 notes page, 2 the IKEA manual, 1 the retailer listing, and 4 are overview steps. The other **14 are marked "Check this step"**: 9 worked out from the CAD and 5 from photos of finished robots.
 
 ## Limits you should know about
 
-- **The 0.4.0-specific steps are reconstructed.** Upstream's written 0.4.0 page is still being written, and the official assembly video was not available when this was made. The wheel modules, head bracket, turntables, and where the arm base sits in the top tray (and how it is fixed) come from the CAD and from two upstream photos. Compare those steps with the official video.
+- **The 0.4.0-specific steps are reconstructed.** Upstream's written [0.4.0 page](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble_2wheel.html) is still under construction and has no step-by-step instructions. The [official 0.4.0 assembly video](https://www.youtube.com/watch?v=4bXCFw57T60) (WowRobo, January 2026) covers the build, but these steps were not checked against it: the wheel modules, head bracket, turntables, and where the arm base sits in the top tray (and how it is fixed) come from the CAD and from two upstream photos. Compare those steps with the video before you rely on them.
 - **Kit contents** come from descriptions of the retailer's listing, not from an opened kit. Kits change between batches; trust your packing list.
 - **What "assembled" means.** The assembled-arms build assumes each arm arrives with its six motors fitted and numbered, the motor cables linked, and the control board mounted, and that the wrist cameras are packed separately. That follows the seller's description of the combination kit; it has not been checked against one. If your arms came with the cameras fitted, skip those two steps. If something else is missing, the loose-parts build shows how it goes on.
 - **Screw sizes** for the XLeRobot-specific joints (arm base, neck, wheel caps, tube clips) are read from hole diameters in the CAD, not from a parts list. The SO-101 screw sizes and counts are from its guide.

@@ -1,6 +1,6 @@
 # Contributing
 
-Corrections are the most useful contribution. Fourteen steps are marked "Check this step" because they were worked out from the CAD and from photos, not from a written manual. If you have built the kit, or have the official assembly video open, you can confirm or fix them. They are listed at the top of [docs/steps-cart.md](docs/steps-cart.md#steps-to-check).
+Corrections are the most useful contribution. Fourteen steps are marked "Check this step" because they were worked out from the CAD and from photos, not from a written manual. If you have built the kit, or have the [official 0.4.0 assembly video](https://www.youtube.com/watch?v=4bXCFw57T60) ([Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)) open, you can confirm or fix them. They are listed at the top of [docs/steps-cart.md](docs/steps-cart.md#steps-to-check).
 
 ## Reporting a wrong step
 

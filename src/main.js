@@ -189,7 +189,7 @@ function buildVariant(variant, arms = app.arms) {
   buildScrubChapters();
   for (const b of document.querySelectorAll('.variant button')) b.setAttribute('aria-checked', String(b.dataset.variant === variant));
   $('set-cart-wrap').hidden = variant !== 'cart';
-  $('about-text').innerHTML = `An unofficial guide to the ${esc(KIT.product)}, not produced or endorsed by its makers or sellers. The 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). Steps marked <em>Check this step</em> are not in the written manual yet: compare them with the official assembly video.`;
+  $('about-text').innerHTML = `An unofficial, interactive supplement to the official instructions for the ${esc(KIT.product)}, meant for use at the workbench; it is not produced or endorsed by its makers or sellers. Use it alongside the <a href="https://www.youtube.com/watch?v=4bXCFw57T60" target="_blank" rel="noopener">official 0.4.0 assembly video</a> (<a href="https://www.bilibili.com/video/BV1JpiqBfEuf/" target="_blank" rel="noopener">Bilibili</a>) and the <a href="https://xlerobot.readthedocs.io/en/latest/" target="_blank" rel="noopener">XLeRobot documentation</a>, and trust them where they differ. The 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). Steps marked <em>Check this step</em> are not in the written manual yet: compare them with the official video.`;
   store.set('variant', variant);
   store.set('arms', app.arms);
   $('arms-toggle').setAttribute('aria-pressed', String(app.arms === 'assembled'));
