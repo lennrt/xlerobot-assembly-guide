@@ -250,8 +250,8 @@ The script only reads CAD and URDF files from the two checkouts; it runs nothing
 
 ## Licences
 
-- The guide's own source code and text are licensed under the Apache License 2.0; see [LICENSE](LICENSE).
-
+- The guide's own source code and text are licensed under the Apache License 2.0; see [LICENSE](LICENSE). Copyright 2026 Lennart Rudolph.
 - `assets/meshes.bin` is derived from XLeRobot and SO-ARM100 CAD, both Apache-2.0; see [NOTICE](NOTICE) and `licenses/`.
 - `vendor/three/` is three.js, MIT; see `licenses/three-LICENSE.txt`.
+- The fonts (Barlow Semi Condensed, IBM Plex Sans, IBM Plex Mono) are loaded from Google Fonts and are licensed under the SIL Open Font License 1.1; see [NOTICE](NOTICE).
 - IKEA and RÅSKOG are trademarks of their owner. The cart model is an original approximation and no IKEA drawing is reproduced.

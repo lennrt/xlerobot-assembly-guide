@@ -1,4 +1,10 @@
-XLeRobot assembly guide — third-party notices
+XLeRobot assembly guide
+Copyright 2026 Lennart Rudolph
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party notices
+-------------------
 
 The mesh pack in assets/ (meshes.bin, meshes.json) and the kinematic data in assets/cad.json
 are derived works of the following open-hardware projects, both licensed under the Apache
@@ -23,3 +29,8 @@ The exact source file and commit for every mesh are recorded per mesh in assets/
 three.js r170 (vendor/three/) — Copyright 2010-2024 three.js authors, MIT licence
 (licenses/three-LICENSE.txt). The addons under vendor/three/addons/ are unmodified except
 that their import of 'three' is rewritten to a relative path.
+
+Fonts — index.html loads Barlow Semi Condensed (Copyright 2017 The Barlow Project Authors),
+IBM Plex Sans and IBM Plex Mono (Copyright © 2017 IBM Corp.) from Google Fonts at run time.
+All three are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). The font files are not redistributed in this repository.
