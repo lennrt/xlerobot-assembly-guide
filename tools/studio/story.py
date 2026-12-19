@@ -128,13 +128,15 @@ def shots(st):
     kit = key.startswith("kit")
     # Introduce the scale, working end of the arm and source of traction.
     if name == "o.intro":
-        still("Bench build" if kit else "Mobile build", "Two-wheel servo kit",
-              sec=5.6, orbit=(-.43, .22), weight=2, kind="hero", pad=1.04)
+        greeting = motion(1, len(actions)-1, "Say hello", "Two-wheel servo kit", greeting=True,
+                          sec=st["duration"], weight=2, kind="hero", frame=[.94, .92])
+        # Use the last few seconds of the settled pose for the pull-back.
+        greeting.request["range"] = [.000002, 1]
         detail("Wrist camera", "L.cam L.gripper L.jaw L.s6", [1, .5, .65], "SO-101 follower arm",
-               sec=3.2, orbit=(-.18, .21), kind="hero")
+               sec=2.86, orbit=(-.18, .21), kind="hero")
         detail("Left drive", wheel("L"), [.85, .28, .47], "W9  /  127 mm wheel",
-               sec=3.2, orbit=(.18, -.21), kind="hero")
-        still("XLeRobot 0.4.0", "Ready for inspection", view="frontLeft", kind="hero", pad=1.04)
+               sec=2.86, orbit=(.18, -.21), kind="hero")
+        still("XLeRobot 0.4.0", "Ready for inspection", view="frontLeft", kind="hero", pad=1.04, frame=[.94, .92])
     elif name == "o.explode":
         motion(0, 0, "Exploded view", "Assembly relationships", sec=4.6, kind="overview", pad=1.05)
     elif name in ("o.done", "o.doneKit"):
@@ -257,7 +259,7 @@ def shots(st):
     elif name in ("f.cart", "f.kit"):
         still("Power down", "Keep the platform secure", view="rearRight", weight=.6)
         still("Bench build complete" if kit else "Cart build complete", "XLeRobot 0.4.0",
-              sec=6.6, orbit=(-.24, .84), pad=1.04, weight=2.0, kind="hero")
+              sec=6.6, orbit=(-.24, .84), pad=1.04, weight=2.0, kind="hero", frame=[.94, .92])
     else:
         build_shots(st, actions, motion, still, detail)
 
@@ -428,7 +430,7 @@ def build_shots(st, actions, move, still, detail):
 # A fractional cue switches tools or sides partway through a longer phrase.
 # Shared across mirrored chapters, with separate cuts for different scripts.
 CUTS = {
-    "o.intro": [1.10, 2.57, 3.82],
+    "o.intro": [2.41, 3.48, 4.36],
     "o.done": [1],
     "o.doneKit": [2],
     "p.kit": [1.44, 2],

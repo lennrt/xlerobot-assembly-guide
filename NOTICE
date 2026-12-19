@@ -11,18 +11,19 @@ are derived works of the following open-hardware projects, both licensed under t
 License, Version 2.0. Copies of the licences are in licenses/.
 
 1. XLeRobot — https://github.com/Vector-Wangel/XLeRobot
-   Commit de51ed34cfe29ba1ca6d910a8e656fff6fd949ae
+   Commit 7af6d56384391a04f5e9ec4978639eb59c0bf113
    Files used: hardware/step/XLeRobot_040/XLeRobot040_armbase.step,
    hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step,
    hardware/step/RGBD_Gimbal/Assembly_RGBD_Gimbal.step (servo positions only).
    Changes: individual solids tessellated to triangle meshes, converted from millimetres to
-   metres, quantised; parts the STEP files store loose are re-seated in src/engine/robot.js.
+   metres and quantised. The guide re-seats loose parts and illustrates matched clamp
+   holes in the assembled view. The loose comparison uses the original hole spacing.
 
 2. SO-ARM100 (SO-101) — https://github.com/TheRobotStudio/SO-ARM100
    Commit 141aea7bcac2744d92998e30268c413202a56f96
    Files used: Simulation/SO101/assets/*.stl, Simulation/SO101/so101_new_calib_camera.urdf.
-   Changes: meshes decimated and quantised; the servo mesh cut into body and horn; link,
-   joint and visual transforms copied from the URDF into assets/cad.json.
+   The full-resolution meshes are quantised. The servo was split into body and horn. Link,
+   joint and visual transforms were copied from the URDF into assets/cad.json.
 
 The exact source file and commit for every mesh are recorded per mesh in assets/meshes.json.
 
@@ -30,7 +31,15 @@ three.js r170 (vendor/three/) — Copyright 2010-2024 three.js authors, MIT lice
 (licenses/three-LICENSE.txt). The addons under vendor/three/addons/ are unmodified except
 that their import of 'three' is rewritten to a relative path.
 
-Fonts — index.html loads Barlow Semi Condensed (Copyright 2017 The Barlow Project Authors),
-IBM Plex Sans and IBM Plex Mono (Copyright © 2017 IBM Corp.) from Google Fonts at run time.
-All three are licensed under the SIL Open Font License, Version 1.1
-(https://openfontlicense.org). The font files are not redistributed in this repository.
+Inter, Space Grotesk and IBM Plex Mono (vendor/fonts/) are Latin WOFF2 subsets
+distributed by Fontsource under the SIL Open Font License 1.1.
+
+  Inter — Copyright 2016 The Inter Project Authors (licenses/inter-OFL.txt)
+  Space Grotesk — Copyright 2020 The Space Grotesk Project Authors
+  (licenses/space-grotesk-OFL.txt)
+  IBM Plex Mono — Copyright 2017 IBM Corp. (licenses/ibm-plex-mono-OFL.txt)
+
+The English voice track is synthesised with Kokoro v1.0 (af_heart).
+The Apache-2.0 model is available from https://huggingface.co/hexgrad/Kokoro-82M.
+The rendering tools load model files separately from the kokoro-onnx project
+at https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1.

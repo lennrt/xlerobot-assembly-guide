@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { once } from 'node:events';
 import * as T from '../../vendor/three/three.module.min.js';
 import { loadAssets, compile, BUILDS } from '../lib/build.mjs';
-import { arrange, layoutFasteners, posePoints, shotCamera, fitCamera, shotState, leadStudy } from '../../src/engine/director.js';
+import { arrange, layoutFasteners, posePoints, shotCamera, fitCamera, shotState, leadStudy, greetingPoints, greetingCamera } from '../../src/engine/director.js';
 import { VIEWS } from '../../src/engine/viewer.js';
 import { fixingCamera } from '../../src/engine/inspection.js';
 
@@ -60,9 +60,14 @@ function partShot(ctx, { part, ids = [part], w, h, view }) {
   return { S, camera };
 }
 
-function stepShot(ctx, { id, w, h, u, still = false, view, detail, fixing, pad, frame, orbit = 0, zoom = 1, range }) {
+function stepShot(ctx, { id, w, h, u, still = false, view, detail, fixing, pad, frame, orbit = 0, zoom = 1, range, greeting }) {
   const st = ctx.tl.steps.find((s) => s.id === id);
   if (!st) throw new Error('Unknown shot ' + id);
+  if (greeting) {
+    if (!ctx.greeting) ctx.greeting = greetingPoints(ctx, st.index);
+    const camera = greetingCamera(ctx, u, { points: ctx.greeting, aspect: w/h, frame });
+    return { S: shotState(ctx, st.index, u), camera };
+  }
   if (fixing != null) {
     const k = JSON.stringify([id, 'fixing', fixing, w / h, view, frame]);
     if (!ctx.camera.has(k)) ctx.camera.set(k, fixingCamera(ctx, st.index, fixing, { aspect: w / h, frame, view }));

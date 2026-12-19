@@ -15,6 +15,7 @@ const HOLD = 0.55; // quiet time at the end of every step
 
 const EASE = {
   linear: (t) => t,
+  sine: (t) => 0.5 - 0.5 * Math.cos(Math.PI * t),
   smooth,
   out: (t) => 1 - (1 - t) * (1 - t),
   inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
@@ -397,7 +398,7 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
               ? Object.values(robot.frames).filter((f) => f.id === name || (f.jointName === name && f.id.startsWith(act.frame)))
               : Object.values(robot.frames).filter((f) => f.id === name);
             if (!targets.length) tl.warnings.push(`step ${st.id}: unknown joint ${name}`);
-            for (const f of targets) tween(`f.${f.id}.q`, q, a, b, 'inOut');
+            for (const f of targets) tween(`f.${f.id}.q`, q, a, b, act.ease || 'inOut');
           }
           break;
         }

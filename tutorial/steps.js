@@ -117,7 +117,7 @@ function armSteps(s) {
     { group: 'Joint 1', id: `${s}.j1.horns`, title: 'Fit both horns to motor 1', view: 'frontRight',
       text: HORNS,
       source: 'so101', actions: hornsOn(m(1), up) },
-    { group: 'Joint 1', id: `${s}.j1.motor`, title: 'Drop motor 1 into the base', view: 'frontRight',
+    { group: 'Joint 1', id: `${s}.j1.motor`, title: 'Seat motor 1 in the base', view: 'frontRight',
       text: 'Lower the motor into the base with the shaft pointing up. Fix it with four M2×6 screws. Insert two from the top and two from below.',
       source: 'so101', actions: [seat(m(1), { with: [m(1) + '.hd', m(1) + '.hi'] }), ...caseScrews(m(1))] },
     { group: 'Joint 1', id: `${s}.j1.holder`, title: 'Slide the motor holder over motor 1', view: 'frontLeft',
@@ -265,6 +265,32 @@ function wheelSteps(s, n) {
   ];
 }
 
+// The greeting only animates the illustration. No servo commands are sent.
+// Radians, in the same joint order as the SO-101 follower URDF.
+function hello(dur, pan, lift, elbow, flex, roll, gap, yaw, pitch) {
+  return [
+    joint('L', { shoulder_pan: pan, shoulder_lift: lift, elbow_flex: elbow,
+      wrist_flex: flex, wrist_roll: roll, gripper: gap }, { dur, ease: 'sine' }),
+    joint(null, { 'head.yaw': yaw, 'head.pitch': pitch }, { par: true, dur, ease: 'sine' }),
+  ];
+}
+
+const greeting = [
+  // Spot the viewer. Lift the arm and wave twice.
+  ...hello(.38, -.04, .05, .03, .02, .03, .14, .18, .11),
+  ...hello(1.14, -.99, .09, -.86, -1.01, -.28, .85, .36, -.08),
+  ...hello(.44, -1.08, .11, -.59, -.69, .16, .93, .27, .01),
+  ...hello(.44, -.92, .08, -.93, -1.03, -.33, .78, .15, -.05),
+  ...hello(.44, -1.08, .11, -.59, -.69, .16, .93, .12, .02),
+  ...hello(.44, -.92, .08, -.91, -1.03, -.33, .78, .11, -.04),
+  // Two quick jaw taps and a nod. Finish exactly at the build pose.
+  ...hello(.3, -1, .09, -.61, -1, -.11, .06, .12, .06),
+  ...hello(.27, -1, .09, -.61, -1, -.11, .70, .14, .17),
+  ...hello(.27, -1, .09, -.61, -1, -.11, .06, .16, .03),
+  ...hello(.31, -1, .09, -.61, -1, -.11, .50, .17, -.04),
+  ...hello(1.20, 0, 0, 0, 0, 0, 0, 0, 0),
+];
+
 const wave = [
   joint('L', { shoulder_lift: -0.4, elbow_flex: 0.5, gripper: 0.8 }, { dur: 1.2 }), joint('R', { shoulder_lift: -0.4, elbow_flex: 0.5, gripper: 0.8 }, { par: true, dur: 1.2 }),
   joint(null, { 'head.yaw': 0.5, 'head.pitch': -0.25 }, { dur: 1.1 }), joint(null, { 'head.yaw': 0, 'head.pitch': 0 }, { dur: 1.1 }),
@@ -276,10 +302,10 @@ export const chapters = [
   { id: 'overview', title: 'Overview', overview: true,
     summary: 'Every part, the exploded view, and the finished build.',
     steps: [
-      { id: 'o.intro', title: 'Meet XLeRobot', view: [0.68, 0.34, 1], focus: 'robot', hold: 0.8,
+      { id: 'o.intro', title: 'Meet XLeRobot', view: [0.60, 0.49, 1], focus: 'robot', hold: 3.47,
         text: 'Assemble the 0.4.0 two-wheel servo kit, from motor IDs to the first motion checks. Choose the build that matches your parts.',
         tips: ['Use this guide alongside the official video. Check each flagged fit against your hardware before tightening.'],
-        actions: [{ do: 'finale', dur: 0 }, wait(3.2)] },
+        actions: [{ do: 'finale', dur: 0 }, ...greeting] },
       { id: 'o.explode', title: 'How it goes together', view: 'frontRight', focus: 'robot', widget: 'explode', pad: 1.08, hold: 1.4,
         text: 'Trace the main assemblies from the drive wheels to the head. The spread view shows where parts belong. Follow the build steps for the installation order.',
         actions: [explode(1, { dur: 3.2 }), wait(1.2)] },

@@ -1,0 +1,50 @@
+# Render the assembly films
+
+Run these commands from the repository root. The viewer and the manuals do not need Python, a compiler or a speech model. The offline renderer uses the same Three.js models, joint transforms, camera fits and wire paths as the guide.
+
+## Build tools
+
+The reference environment is Linux with Python 3.12, Node 22 or newer, a C++17 compiler with OpenMP, Embree 4 and FFmpeg 7 with libx264 and the loudnorm filter. Install the development headers for Embree 4 (on Debian 13, `libembree-dev`) and the GitHub CLI for the optional model download.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/studio/requirements.txt
+mkdir -p build/studio build/narration
+c++ -std=c++17 -O3 -march=native -ffast-math -fopenmp -Wall -Wextra \
+  tools/studio/render.cpp -lembree4 -o build/studio/render
+gh release download model-files-v1.1 --repo thewh1teagle/kokoro-onnx \
+  --pattern kokoro-v1.0.onnx --pattern voices-v1.0.bin --dir build/narration
+```
+
+The two model files are also available on the [release page](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). `narrate.py` checks their SHA-256 hashes before inference. The model, the voice library, the working audio and the frame cache stay under the ignored `build/` directory. All speech synthesis and rendering run locally.
+
+## Make an edit
+
+1. Edit the guide in [tutorial/steps.js](../../tutorial/steps.js). Change the shot list and spoken cue indices in [story.py](story.py) when the action or phrasing changes. Mirrored steps share cut points.
+2. Rebuild the script and speech. The pronunciation table expands the motor labels, dimensions and model names. Listen to revised takes before rendering. A missing spoken form for a number fails the build.
+3. Render the unique poses for the selected steps. A camera cut has one title, an optional face or tool label and either a hold or a range of actual assembly motion.
+4. Encode and check a short interval, then build the release.
+
+```sh
+node tools/studio/script.mjs
+python tools/studio/narrate.py
+python tools/studio/story.py
+export OMP_NUM_THREADS=4 OMP_WAIT_POLICY=PASSIVE OPENBLAS_NUM_THREADS=1
+python tools/studio/frames.py --selection cart --first 11 --last 16
+python tools/studio/film.py --key cart --first 11 --last 16 --crf 17 --out build/review
+```
+
+`--first` is zero-based and `--last` is exclusive. The example covers the left arm from its base to the first shoulder. `--step` in `frames.py` also accepts a regular expression such as `'^L\.j1\.'`. Use `--sample 12` for a contact sheet pass that renders every twelfth pose and both endpoints.
+
+```sh
+python tools/studio/frames.py
+python tools/studio/frames.py --check
+python tools/studio/film.py --tracks-only --out build/review
+```
+
+The four builds share identical poses. Budget several hours and at least 15 GB of free storage for a complete render. The cache stores atomic 4:4:4 JPEGs at quality 98. Each pose key includes the build, step, time, camera, resolution and sample setting. If the mesh, rig or shader changes, bump `EDITION` in `frames.py` or move `build/frames` aside before rendering. The script can resume after a normal interruption.
+
+`film.py` lays out the type at twice the output resolution. It measures the narration and makes a second loudness pass targeting −17 LUFS and −1.8 dBTP. The muxer checks frame count, resolution, duration, chapter markers, colour matrix and the selectable English track. Use `--master --out build/masters` for local high-bitrate copies. A normal encode refuses to replace a video with a file larger than GitHub’s 100 MiB limit.
+
+The opening wave is a visual greeting. It uses the same joint hierarchy as the later assembly tests and returns all joints to neutral before the exploded view. It is not a motion file for a physical robot.

@@ -326,3 +326,29 @@ export function leadStudy({ tl, rig, cables }, side, { aspect, frame, view }) {
   const camera = fitCamera(points, view || [.3, 1, .84], { aspect, frame, pad: 1.17 });
   return { S, camera };
 }
+
+// Keep the head and both claws inside the opening shot through the full arc.
+// The camera backs away as the arm lowers. Interpolate focus and distance
+// independently to keep the camera on the outside of the arc.
+export function greetingPoints(ctx, i = 0) {
+  const close = posePoints(ctx, i, {
+    detail: ['L.gripper', 'L.jaw', 'L.cam', 'L.wrist', 'R.gripper', 'R.cam',
+      'R.jaw', 'H.cam', 'H.bracket', 'L.s2', 'R.s2', 'T.center', 'L.s5', 'R.s5'],
+  });
+  const wide = posePoints(ctx, i, { still: true });
+  return { close, wide };
+}
+
+export function greetingCamera(ctx, u, { points, aspect, frame = [.94, .92], fov = 26 }) {
+  const { close, wide } = points || greetingPoints(ctx);
+  const k = smooth(clamp01((u - .46) / .493));
+  const wideView = ctx.variant === 'kit' ? [.72, .47, 1] : [.60, .49, 1];
+  const a = fitCamera(close, [.025, .091, 1], { aspect, fov, frame, pad: 1.048 });
+  const b = fitCamera(wide, wideView, { aspect, fov, frame, pad: 1.045 });
+  const start = a.position.clone().sub(a.target);
+  const end = b.position.clone().sub(b.target);
+  const distance = start.length() * (1-k) + end.length() * k;
+  const target = a.target.lerp(b.target, k);
+  const position = start.normalize().lerp(end.normalize(), k).normalize().multiplyScalar(distance).add(target);
+  return { target, position, fov };
+}

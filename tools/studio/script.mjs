@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Build the release shooting script from the same selected steps as the guide.
 import fs from 'node:fs';
+import path from 'node:path';
 import { loadAssets, compile, BUILDS } from '../lib/build.mjs';
 import { SOURCES, describe, ARMS, VARIANTS } from '../../tutorial/kit.js';
 import { fastenerName, stepHardware, partsCatalogue } from '../../tutorial/summary.js';
@@ -60,4 +61,6 @@ for (const spec of BUILDS) {
   productions[spec.key] = { ...spec, filename, label: VARIANTS[spec.variant].short + ' · ' + ARMS[spec.arms].short,
     chapters: ctx.tl.chapters, steps: ctx.tl.steps.map((st) => script(ctx, st)) };
 }
-fs.writeFileSync(process.argv[2] || 'build/studio/script.json', JSON.stringify({ productions, catalogue: [...catalogue.values()] }, null, 2));
+const destination = process.argv[2] || 'build/studio/script.json';
+fs.mkdirSync(path.dirname(destination), { recursive: true });
+fs.writeFileSync(destination, JSON.stringify({ productions, catalogue: [...catalogue.values()] }, null, 2));
