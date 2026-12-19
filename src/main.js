@@ -1114,7 +1114,11 @@ function wireUi() {
   $('toc-find').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const first = document.querySelector('.toc-ch:not([hidden]) .toc-steps li:not([hidden]) button');
-    if (first && $('toc-find').value.trim()) first.click();
+    if (!first || !$('toc-find').value.trim()) return;
+    // Focus returns to the trigger during this keydown. Suppress the native
+    // button click or Enter immediately opens the chapters a second time.
+    e.preventDefault();
+    first.click();
   });
   $('settings-close').addEventListener('click', closeDrawers);
   $('scrim').addEventListener('click', closeDrawers);
