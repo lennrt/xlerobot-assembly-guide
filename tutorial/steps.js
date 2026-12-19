@@ -11,7 +11,7 @@
 //          { ride: 'L.s1' }                travel with another part that is still hovering
 //   seat(parts), lift(parts, { from })    seat or withdraw a motor and its riders
 //   removeScrews, refitScrews              reuse a named screw set on a built arm
-//   screws(kind, anchors)                  drive screws at named anchors (see robot.js)
+//   screws(kind, anchors, {approach})      drive screws at named anchors, optional travel in metres
 //   attach(frame, { from })                move a finished sub-assembly onto its parent
 //   bench(frame, spot)                     move a sub-assembly to a named spot (kit.js SPOTS)
 //   joint(arm, { shoulder_lift: 0.4 })     move joints (radians)
@@ -437,11 +437,11 @@ export const chapters = [
           nuts(at('top', 'centre', [0, 1, 2, 3, 4, 5]).map((a) => a + 'Nut'))] },
       { id: 't.neck', title: 'Stand the neck upright', view: 'frontLeft', focus: ['H.neck', 'T.center'],
         text: 'Align the four foot holes on the shell. Leave a path for the cables. Start opposite corners first and secure all four from below. Check that the neck stands square without rocking.',
-        source: 'cad', actions: [place('H.neck', { from: [0, 0.08, 0] }), screws('M3neck', at('top', 'neck', CROSS)), nuts(at('top', 'neck', CROSS).map((a) => a + 'Nut'))] },
+        source: 'cad', actions: [place('H.neck', { from: [0, 0.08, 0] }), screws('M3neck', at('top', 'neck', CROSS)), nuts(at('top', 'neck', CROSS).map((a) => a + 'Nut'), { approach: 0.0055 })] },
       { id: 't.head', title: 'Set the head on the neck', view: 'frontRight', focus: ['H.gimbalBase', 'H.bracket', 'H.cam'],
         text: 'Route the motor and camera leads down the neck, keeping a loop for movement. Face the lens forward. Align all four flange holes. Support the head and secure the fixings underneath.',
         tips: ['Support the head while starting the fasteners. Check pan and tilt clearance with power disconnected.'],
-        source: 'cad', actions: [attach('head', { from: [0, 0.085, 0] }), screws('M3head', at('head', 'neck', CROSS)), nuts(at('head', 'nut', CROSS))] },
+        source: 'cad', actions: [attach('head', { from: [0, 0.085, 0] }), screws('M3head', at('head', 'neck', CROSS)), nuts(at('head', 'nut', CROSS), { approach: 0.003 })] },
       { id: 't.tables', title: 'Load the turntable pockets', view: 'under', focus: ['T.tableL', 'T.tableR'],
         text: 'Inspect the underside of each disc. For the hex-pocket version, seat four M3 nuts in the deep recesses. Hold them in place while turning the discs over.',
         warn: ['Check your discs for captive nuts or inserts. Leave the three outer indexing holes free.'],

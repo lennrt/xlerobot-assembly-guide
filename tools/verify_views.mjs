@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Check the shot list, task clock and cameras without a GPU. Visibility is
-// measured from the face of a seated fixing towards its actual film camera.
+// measured from each moving fixing towards its actual film camera.
 import assert from 'node:assert/strict';
-import { Raycaster, DoubleSide } from '../vendor/three/three.module.min.js';
+import { Raycaster, DoubleSide, Matrix4, Vector3 } from '../vendor/three/three.module.min.js';
 import { loadAssets, BUILDS, compile } from './lib/build.mjs';
-import { arrange } from '../src/engine/director.js';
+import { arrange, shotState } from '../src/engine/director.js';
 import { fixingViews, fixingPoints, fixingCamera, clampPitches } from '../src/engine/inspection.js';
 import { inspect, benchCamera, benchState } from '../src/engine/workbench.js';
 import { FILMS, shotsFor } from '../tutorial/media.js';
@@ -14,6 +14,9 @@ function visibleHeads(ctx, index, k, view, request) {
   const { rig } = ctx;
   const pose = fixingCamera(ctx, index, k, { aspect: 1664 / 1440, view: request.view, frame: [.94, .82] });
   const { heads } = fixingPoints(ctx, index, view);
+  const set = rig.screwSets.get(view.setId);
+  const screw = rig.screwMeshes.get(set.kind);
+  const m = new Matrix4();
   const models = [];
   rig.root.updateMatrixWorld(true);
   for (const [id, item] of rig.items) {
@@ -27,12 +30,20 @@ function visibleHeads(ctx, index, k, view, request) {
   // The centre of a nut is hollow. Look for intervening part geometry,
   // leaving the fastening hardware itself out of the obstruction test.
   const ray = new Raycaster();
-  for (const [j, { head }] of heads.entries()) {
-    const direction = pose.position.clone().sub(head).normalize();
-    ray.set(head.clone().addScaledVector(direction, .00012), direction);
-    ray.far = ray.ray.origin.distanceTo(pose.position);
-    const [blocker] = ray.intersectObjects(models, false);
-    assert(!blocker, `${view.setId} head ${j} hidden by ${blocker?.object.userData.modelId}`);
+  // A long approach may start behind a flange even with all seated
+  // heads in view. Test the entry, staggered travel and final seating.
+  for (const fraction of [.16, .35, .49, .6, .72, .8, .88, view.remove ? 0 : 1]) {
+    rig.evaluate(shotState(ctx, index, view.start + fraction * (view.end - view.start)));
+    rig.root.updateMatrixWorld(true);
+    for (const [j] of heads.entries()) {
+      screw.getMatrixAt(set.base + j, m);
+      const head = new Vector3(0, screw.geometry.boundingBox.max.y, 0).applyMatrix4(m);
+      const direction = pose.position.clone().sub(head).normalize();
+      ray.set(head.clone().addScaledVector(direction, .00012), direction);
+      ray.far = ray.ray.origin.distanceTo(pose.position);
+      const [blocker] = ray.intersectObjects(models, false);
+      assert(!blocker, `${view.setId} head ${j} at ${fraction} hidden by ${blocker?.object.userData.modelId}`);
+    }
   }
   return heads.length;
 }

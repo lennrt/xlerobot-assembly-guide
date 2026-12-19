@@ -440,7 +440,10 @@ export class Rig {
         const start = n > 1 ? (i / (n - 1)) * (1 - w) : 0;
         const u = smooth(clamp01((seat - start) / w));
         const { pos, dir } = this.anchorWorld(set.anchors[i], _p, _p2);
-        const travel = (len + (set.kind === 'clipNut' ? 0.005 : nut ? 0.013 : 0.017)) * (1 - u) + (set.proud || 0) + exScrew;
+        // Start inside the available pocket when a rail would otherwise
+        // hide the fastener. The seated transform is always the anchor.
+        const approach = set.approach ?? (len + (set.kind === 'clipNut' ? 0.005 : nut ? 0.013 : 0.017));
+        const travel = approach * (1 - u) + (set.proud || 0) + exScrew;
         pos.addScaledVector(dir, -travel);
         if (rideD) pos.add(rideD);
         _q.setFromUnitVectors(_down, dir);

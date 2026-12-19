@@ -26,6 +26,9 @@ def path_for(req):
     version = EDITION
     if "fixing" in req and req["id"] in ("L.j1.shoulder", "w.wheel", "w.right.wheel"):
         version += "-cross"
+    # New views into the frame and gimbal recesses.
+    if "fixing" in req and req["id"] in ("t.centre", "t.neck", "t.head", "t.lockL", "t.lockR"):
+        version += "-recess"
     key = hashlib.sha256((version + json.dumps(req, sort_keys=True)).encode()).hexdigest()
     return CACHE / key[:2] / (key[2:28] + ".jpg")
 

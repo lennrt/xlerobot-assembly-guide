@@ -358,7 +358,7 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
           if (dims && !dims[act.kind]) { tl.warnings.push(`step ${st.id}: unknown screw size "${act.kind}"`); break; }
           const id = act.id || `${st.id}#${screwCounter++}`;
           timing.setId = id;
-          rig.ensureScrewSet({ id, kind: act.kind, anchors, turns: act.turns, proud: act.proud });
+          rig.ensureScrewSet({ id, kind: act.kind, anchors, turns: act.turns, proud: act.proud, approach: act.approach });
           if (act.ride) set(`s.${id}.ride`, act.ride, a);
           tween(`s.${id}.vis`, 1, a, a + (b - a) * 0.12);
           tween(`s.${id}.hl`, 1, a, a + (b - a) * 0.12);
