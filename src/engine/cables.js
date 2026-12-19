@@ -107,15 +107,28 @@ export class Cables {
       for (const p of it.plugs) if (p) p.mesh.visible = false;
       it.mesh.visible = false;
       if (!active) continue;
-      let pts = it.def.pts.map((wp, i, a) => this._resolve(wp, i === 0 ? it.plugs[0] : i === a.length - 1 ? it.plugs[1] : null));
+      let pts;
+      if (S.get('x.singleLead') === it.def.id) {
+        const plug = it.plugs[1];
+        const loose = V(-.049, .004, -.015);
+        plug.mesh.matrix.copy(plug.basis).setPosition(loose);
+        plug.mesh.matrixWorldNeedsUpdate = true;
+        const socket = this._resolve(it.def.pts[0], it.plugs[0]);
+        pts = [loose.clone().addScaledVector(plug.forward, plug.length), V(-.029,.003,-.014),
+          V(-.024,.002,.029), V(-.006,.002,.041), V(.015,.004,.037),
+          socket.clone().add(V(0, -.003, .013)), socket].reverse();
+      } else {
+        pts = it.def.pts.map((wp, i, a) => this._resolve(wp, i === 0 ? it.plugs[0] : i === a.length - 1 ? it.plugs[1] : null));
+      }
       if (pts.some((p) => !p) || pts.length < 2) continue;
       if (S.get('x.isolate') && it.def.id === 'H.c7') {
         const start = pts[0], end = pts.at(-1);
         pts = [start, start.clone().add(V(0.014, 0, 0.002)), V(0, 0.005, 0.032),
           end.clone().add(V(-0.005, 0, 0.016)), end];
       }
-      if (it.plugs[0]) it.plugs[0].mesh.visible = true;
-      if (it.plugs[1]) it.plugs[1].mesh.visible = draw >= 0.999;
+      const reverse = S.get('x.unplugGripper') && /^[LR]\.c6$/.test(it.def.id);
+      if (it.plugs[0]) it.plugs[0].mesh.visible = !reverse || draw >= .999;
+      if (it.plugs[1]) it.plugs[1].mesh.visible = reverse || draw >= .999;
       let key = '';
       for (const p of pts) key += `${p.x.toFixed(5)},${p.y.toFixed(5)},${p.z.toFixed(5)};`;
       if (key !== it.key) {
@@ -139,7 +152,8 @@ export class Cables {
         it.glow.emissiveIntensity = 0.35 * hl;
         it.mesh.material = it.glow;
       } else it.mesh.material = it.base;
-      it.mesh.geometry.setDrawRange(0, Math.max(1, Math.floor(it.segs * Math.min(1, draw))) * RADIAL * 6);
+      const visible = Math.max(1, draw >= .999 ? it.segs : Math.floor(it.segs * draw));
+      it.mesh.geometry.setDrawRange((reverse ? it.segs - visible : 0) * RADIAL * 6, visible * RADIAL * 6);
     }
   }
 }

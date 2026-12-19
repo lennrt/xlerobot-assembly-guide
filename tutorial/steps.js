@@ -58,14 +58,15 @@ function hornsOn(m, from, { idler = true } = {}) {
   return a;
 }
 const ring = (m, o = {}) => [
-  screws('M3x6', at(m, 'driveRing', [0, 1, 2, 3]), { proud: m.endsWith('4') ? 0.003 : 0.0035, ...o }),
-  screws('M3x6', at(m, 'idlerRing', [0, 1, 2, 3]), { proud: m.endsWith('4') ? 0.0028 : 0.0035, ...o }),
+  screws('M3x6', at(m, 'driveRing', CROSS), { proud: m.endsWith('4') ? 0.003 : 0.0035, ...o }),
+  screws('M3x6', at(m, 'idlerRing', CROSS), { proud: m.endsWith('4') ? 0.0028 : 0.0035, ...o }),
 ];
 const caseScrews = (m, id) => ['caseTop', 'caseBottom'].map((face, i) =>
   screws('M2x6', at(m, face, [0, 1]), { dur: 1.3, ...(id ? { id: id + '.' + i } : {}) }));
 const HORNS = 'Push the drive horn onto the splined shaft. Secure its centre with one M3×6 screw. Press the free idler onto the other side. Leave its centre empty.';
 const HORNS_AGAIN = 'Fit the drive horn to the splined side with one M3×6 centre screw. Press the idler onto the opposite side without a screw.';
 const FOUR = [0, 1, 2, 3];
+const CROSS = [0, 3, 1, 2];  // Opposite corners on a row-major four-hole pattern.
 const motor6 = (s) => [`${s}.s6.hd`, `${s}.s6.hi`, `${s}.jaw`];
 
 // The same wrist adapter is fitted in both builds. Fitting the two captive
@@ -81,11 +82,11 @@ function cameraSteps(s, assembled = false) {
   const reuse = (op) => [0, 1].map((i) => ({ do: op, id: `${s}.motor6.${i}`, dur: 1.3 }));
   const preparation = assembled ? [
     { id: `a.release${s}`, group, title: `Open the ${side} gripper`, view: 'frontRight', focus: tip,
-      text: 'If the camera is already fitted, skip to its inspection. For a hex-nut mount, support the jaw, unplug the motor 6 lead and remove its four case screws. Lift the motor and jaw together.',
+      text: 'If the camera is already fitted, skip to its inspection. For a hex-nut mount, support the jaw and unplug motor 6. Remove its four case screws. Lift the motor and jaw together.',
       warn: ['Disconnect USB and servo power first. Stop if your mount differs.'],
       source: 'wrist', actions: [cable(`${s}.c6`, { to: 0, dur: 1 }), ...reuse('removeScrews'), { do: 'lift', from: [0, 0.077, 0], ...move }] },
     { id: `a.nuts${s}`, group, title: `Capture the ${side} camera nuts`, view: 'frontLeft', focus: tip,
-      text: 'Place two M3 hex nuts into the pockets inside the fixed jaw. Hold them flat. Lower motor 6 back into its original position, refit its four screws and reconnect the lead.',
+      text: 'Seat two M3 nuts inside the fixed jaw. Hold them flat. Lower motor 6 into its original position. Refit both pairs of case screws. Reconnect the lead.',
       source: 'wrist', actions: [nuts(at(bracket, 'nut', [0, 1])), { do: 'seat', ...move }, ...reuse('refitScrews'), cable(`${s}.c6`, { dur: 1.2 })] },
   ] : [];
   return [
@@ -97,7 +98,7 @@ function cameraSteps(s, assembled = false) {
     { group, id: assembled ? `a.cam${s}` : `${s}.cam`, prebuilt: false, title: `Fit the ${side} wrist camera`, view: 'rearRight', focus: [cam, bracket, `${s}.gripper`],
       text: 'Pass the lens through the opening from behind. Fit the four M2 screws. Check that the lens faces the fingertips and that the cable clears the moving jaw.',
       tips: ['Use the camera hardware that matches your board. Check the screw depth. Adjust a manual-focus lens later with the live image.'],
-      source: 'wrist', actions: [place(cam, { fromAnchor: cam + ':screw0', d: 0.044 }), screws('M2camera', at(cam, 'screw', FOUR))] },
+      source: 'wrist', actions: [place(cam, { fromAnchor: cam + ':screw0', d: 0.044 }), screws('M2camera', at(cam, 'screw', CROSS))] },
   ];
 }
 
@@ -179,7 +180,7 @@ function armSteps(s) {
 
     { group: 'Gripper', id: `${s}.g.body`, title: 'Attach the gripper', view: 'frontRight',
       text: 'Push the gripper body onto the wrist horn. Fix it with four M3×6 screws.',
-      source: 'so101', actions: [place(p('gripper'), { fromAnchor: m(5) + ':driveCentre', d: 0.1 }), screws('M3x6', at(m(5), 'driveRing', [0, 1, 2, 3]), { proud: 0.003 })] },
+      source: 'so101', actions: [place(p('gripper'), { fromAnchor: m(5) + ':driveCentre', d: 0.1 }), screws('M3x6', at(m(5), 'driveRing', CROSS), { proud: 0.003 })] },
     { group: 'Gripper', id: `${s}.g.nuts`, prebuilt: false, title: 'Seat the two camera nuts', view: 'frontLeft', focus: [p('gripper')],
       text: 'For the hex-nut camera mount, press two M3 nuts into the pockets inside the fixed jaw. Check that both sit flat before fitting motor 6.',
       tips: ['Skip this operation if your camera mount has no captive nuts.'],
@@ -188,7 +189,7 @@ function armSteps(s) {
       text: 'Insert motor 6 into the gripper body. Fix it with two M2×6 screws on each side.',
       source: 'so101', actions: [place(m(6), { from: [0, 0.09, 0] }), ...caseScrews(m(6), `${s}.motor6`)] },
     { group: 'Gripper', id: `${s}.g.horns`, title: 'Fit both horns to motor 6', view: 'frontRight',
-      text: 'Drive horn with one M3×6 screw. Second horn on the other side, without a screw.',
+      text: 'Secure the drive horn with one M3×6 screw. Fit the idler horn on the other side without a screw.',
       source: 'so101', actions: [
         place(m(6) + '.hd', { ride: m(6), fromAnchor: m(6) + ':driveCentre', d: 0.04, dur: 1.3 }),
         screws('M3x6', [m(6) + ':driveCentre'], { ride: m(6), dur: 1.1 }),
@@ -202,9 +203,9 @@ function armSteps(s) {
     { group: 'Camera and board', id: `${s}.board`, title: 'Fit the control board', view: 'rear',
       text: `Seat the rear plate. Mount the ${side} controller on its supports with the ports exposed. Check all four fixings. This board runs the ${side} arm and the ${s === 'L' ? 'head' : 'wheels'}.`,
       tips: ['On a Waveshare board, both jumpers must be on the B (USB) position.'],
-      source: 'cad', actions: [place(p('plate'), { from: [0, 0, -0.07] }), place(p('board'), { from: [0, 0, -0.07] }), screws('M2board', at(p('board'), 'screw', [0, 1, 2, 3]))] },
+      source: 'cad', actions: [place(p('plate'), { from: [0, 0, -0.07] }), place(p('board'), { from: [0, 0, -0.07] }), screws('M2board', at(p('board'), 'screw', CROSS))] },
     { group: 'Camera and board', id: `${s}.chain`, title: 'Link the six motors', view: 'right', focus: [`${s}.*`],
-      text: 'Join motor 6 to 5, then 5 to 4, 4 to 3, 3 to 2 and 2 to 1. Connect 1 to this arm’s board. Leave the second board port free.',
+      text: 'Connect motor 6 to 5 at the wrist. Join 5 to 4, then 4 to 3. Continue down the arm from 3 to 2 and 2 to 1. Connect motor 1 to this arm’s board. Leave the second motor port free.',
       warn: ['Disconnect power and USB. Confirm all six IDs first. Match the 3-pin plug orientation at both ends.'],
       source: 'so101', actions: [6, 5, 4, 3, 2, 1].map((n) => cable(`${s}.c${n}`, { dur: 1.25 })) },
     { group: 'Camera and board', id: `${s}.done`, title: `The ${side} arm is done`, view: 'frontRight', focus: [`${s}.*`],
@@ -255,7 +256,7 @@ function wheelSteps(s, n) {
       { warn: ['Verify screw reach through the hub. The centre screw must stay clear of the hub.'] }),
     step('wheel', `Clamp the ${side} wheel`,
       'Centre the 127 mm wheel on the hub. Align the five cap holes with the spaces between spokes. Start the five long bolts, then tighten evenly in a star pattern.',
-      [place(w + '.wheel', along(0.075)), place(w + '.cap', along(0.074)), screws('M3cap', at(w, 'cap', [0, 2, 4, 1, 3]), { turns: 4, dur: 2.4 })],
+      [place(w + '.wheel', along(0.075)), place(w + '.cap', along(0.074)), screws('M3cap', at(w, 'cap', [0, 2, 3, 1, 4]), { turns: 4, dur: 2.4 })],
       { warn: ['Confirm the cap hardware and retention method for your wheel. No bolt should press on a spoke or rub the mount.'] }),
     step('check', `Check the ${side} wheel`,
       'Sight along the axle. Check for an even gap around the tyre, a square cap and secure fasteners. Support the module when setting it aside.',
@@ -300,7 +301,7 @@ export const chapters = [
     summary: 'Inventory, tools, power checks and motor IDs.',
     steps: [
       { id: 'p.kit', title: 'Check what you have', view: 'top', focus: 'layout',
-        text: 'Compare your packing list with the parts below. Confirm the servo version, the arm option and the camera brackets before opening the screw bags.',
+        text: 'Compare the parts with your packing list. Confirm the servo version, the arm option and the camera brackets before opening the screw bags.',
         tips: ['A complete arm here includes its board and linked motors. Use the loose-arm chapters for any missing operation.'],
         table: 'kit', widget: 'arms', source: 'listing', actions: [wait(2)] },
       { id: 'p.tools', title: 'Set up a clear bench', view: 'top', focus: ['X.screwdriver', 'X.hexKey', 'X.cutter', 'X.marker'], pad: 1.25,
@@ -335,8 +336,8 @@ export const chapters = [
         tips: ['With LeRobot, use the SO-101 follower setup for IDs 1–6 on each arm. Use the two-wheel driver mapping for 7–10. Follow the motor names in the prompts.'],
         source: 'driver', actions: [wait(2.4)] },
       { id: 'p.bus', title: 'Verify the two ID lists', view: 'top', focus: allServos, table: 'motors',
-        text: 'Check the labels against the two lists. The left board takes the head as well as the left arm. Both wheels belong to the right board.',
-        tips: ['Left board 1–8. Right board 1–6, 9 and 10. Set aside any motor that failed readback. Complete setup before assembly.'],
+        text: 'Check both lists. The left board uses IDs 1–6 for the arm and 7–8 for the head. The right board uses 1–6 for the arm and 9–10 for the wheels.',
+        tips: ['Set aside any motor that failed readback. Complete ID setup before assembly.'],
         warn: ['Disconnect all supplies and USB. Leave them off throughout the mechanical build.'],
         source: 'driver', actions: [wait(2.2)] },
     ] },
@@ -376,7 +377,7 @@ export const chapters = [
       { id: 'h.yaw', title: 'Fasten the pan link', view: 'high', focus: ['H.gimbalYaw', 'H.gimbalBase'],
         text: 'Centre H7. Lower the link onto the horn. Line up the four recessed holes and tighten the M3 screws in opposing pairs.',
         tips: ['The pan link should clear the base throughout its permitted travel.'],
-        source: 'cad', actions: [place('H.gimbalYaw', { from: [0, 0.06, 0] }), screws('M3x6', at('H.s7', 'driveRing', FOUR), { proud: 0.003 })] },
+        source: 'cad', actions: [place('H.gimbalYaw', { from: [0, 0.06, 0] }), screws('M3x6', at('H.s7', 'driveRing', CROSS), { proud: 0.003 })] },
       { id: 'h.pitch', title: 'Fit both horns to H8', view: 'frontRight',
         text: HORNS, source: 'cad', actions: hornsOn('H.s8', [0, 0.066, 0]) },
       { id: 'h.tilt', title: 'Fit H8 in the pan link', view: 'rearLeft', focus: ['H.gimbalYaw', 'H.s8'],
@@ -386,10 +387,10 @@ export const chapters = [
       { id: 'h.bracket', title: 'Fit the camera bracket', view: 'frontRight',
         text: 'Centre H8. Seat one ear on each horn with the camera plate facing forward. Start four M3 screws on each side. Check the bracket moves freely.',
         warn: ['This is the RGB bracket. Stop if the ears need to be forced or your depth camera uses a different holder.'],
-        source: 'cad', actions: [place('H.bracket', { from: [0, 0.072, 0.02] }), screws('M3x6', at('H.bracket', 'drive', FOUR)), screws('M3x6', at('H.bracket', 'idler', FOUR))] },
+        source: 'cad', actions: [place('H.bracket', { from: [0, 0.072, 0.02] }), screws('M3x6', at('H.bracket', 'drive', CROSS)), screws('M3x6', at('H.bracket', 'idler', CROSS))] },
       { id: 'h.cam', title: 'Fit the head camera', view: 'frontRight', focus: ['H.bracket', 'H.cam'],
         text: 'Feed the lead through the opening and seat the board with the lens forward. Align the four corners. Tighten the small camera screws evenly without bending the board.',
-        source: 'cad', actions: [place('H.cam', { fromAnchor: 'H.cam:screw0', d: 0.042 }), screws('M2camera', at('H.cam', 'screw', FOUR))] },
+        source: 'cad', actions: [place('H.cam', { fromAnchor: 'H.cam:screw0', d: 0.042 }), screws('M2camera', at('H.cam', 'screw', CROSS))] },
       { id: 'h.link', title: 'Link H7 to H8', view: 'rearLeft', focus: ['H.gimbalBase', 'H.gimbalYaw', 'H.s7', 'H.s8', 'H.bracket', 'H.cam'],
         text: 'Join the head motors with one 3-pin lead. Keep a free socket on H7 for the controller cable. Check for slack in both pan and tilt.',
         tips: ['Limit movement to the available cable slack. Store the head upright.'],
@@ -410,11 +411,11 @@ export const chapters = [
           nuts(at('top', 'centre', [0, 1, 2, 3, 4, 5]).map((a) => a + 'Nut'))] },
       { id: 't.neck', title: 'Stand the neck upright', view: 'frontLeft', focus: ['H.neck', 'T.center'],
         text: 'Align the four foot holes on the shell. Leave a path for the cables. Secure opposite corners first, then check that the neck stands square without rocking.',
-        source: 'cad', actions: [place('H.neck', { from: [0, 0.08, 0] }), screws('M3neck', at('top', 'neck', FOUR)), nuts(at('top', 'neck', FOUR).map((a) => a + 'Nut'))] },
+        source: 'cad', actions: [place('H.neck', { from: [0, 0.08, 0] }), screws('M3neck', at('top', 'neck', CROSS)), nuts(at('top', 'neck', CROSS).map((a) => a + 'Nut'))] },
       { id: 't.head', title: 'Set the head on the neck', view: 'frontRight', focus: ['H.gimbalBase', 'H.bracket', 'H.cam'],
         text: 'Route the motor and camera leads down the neck, keeping a loop for movement. Face the lens forward. Align all four flange holes and secure the head.',
         tips: ['Support the head while starting the fasteners. Check pan and tilt clearance with power disconnected.'],
-        source: 'cad', actions: [attach('head', { from: [0, 0.085, 0] }), screws('M3head', at('head', 'neck', FOUR)), nuts(at('head', 'nut', FOUR))] },
+        source: 'cad', actions: [attach('head', { from: [0, 0.085, 0] }), screws('M3head', at('head', 'neck', CROSS)), nuts(at('head', 'nut', CROSS))] },
       { id: 't.tables', title: 'Load the turntable pockets', view: 'under', focus: ['T.tableL', 'T.tableR'],
         text: 'Inspect the underside of each disc. For the hex-pocket version, seat four M3 nuts in the deep recesses. Hold them in place while turning the discs over.',
         warn: ['Check your discs for captive nuts or inserts. Leave the three outer indexing holes free.'],
@@ -434,7 +435,7 @@ export const chapters = [
         id: 't.arm' + s, title: `Mount the ${s === 'L' ? 'left' : 'right'} arm`, view: s === 'L' ? 'frontRight' : 'frontLeft', focus: [s + '.*', 'T.table' + s],
         text: `Support the ${s === 'L' ? 'left' : 'right'} arm with the board at the back. Fit the ribs into the slots. Align all four feet and start the mounting bolts. Tighten in a cross pattern.`,
         warn: ['Check that each bolt engages its captive nut and clears the base below. Never pull a misaligned foot down with the bolts.'],
-        source: 'cad', actions: [attach(s, { from: [0, 0.12, 0] }), screws('M3foot', at(s, 'foot', [0, 3, 1, 2]), { turns: 3 })],
+        source: 'cad', actions: [attach(s, { from: [0, 0.12, 0] }), screws('M3foot', at(s, 'foot', CROSS), { turns: 3 })],
       })),
       { id: 't.turn', title: 'Check the two arm bases', view: 'high', focus: ['L.*', 'R.*', 'T.*', 'H.*'],
         text: 'Look down from above. Confirm both bases are secure, the boards are accessible and neither arm fouls the head or its neighbour. Support the assembly before moving it.',
@@ -447,12 +448,12 @@ export const chapters = [
   { id: 'cart', title: 'The cart', variants: ['cart'],
     summary: 'Build the RÅSKOG frame, then fit two rear castors and two front drives.',
     steps: [
-      { id: 'c.fit', title: 'Compare the clamp holes', view: [0.12, 1, 0.16], focus: ['WL.mount', 'WL.clip'],
+      { id: 'c.fit', title: 'Compare the clamp holes', view: [0, 1, 0.001], focus: ['WL.mount', 'WL.clip'],
         text: 'Measure between the hole centres on both pairs. The reference CAD shows 35.6 mm on the clip and 33.6 mm on the mount. The next views assume matching parts.',
         warn: ['Stop if the patterns differ. Get a compatible set and the specified hardware. Do not force or drill the parts.'],
         source: 'cad', actions: [wait(3)] },
       { id: 'c.frame', title: 'Assemble the uprights', view: 'frontRight',
-        text: 'Follow steps 1 and 2 of the manual for your cart. Join the post sections with the supplied screws. Fit each pair into the sockets on its end of the frame.',
+        text: 'Follow steps 1 and 2 in your cart manual. Join the post sections with the supplied screws. Fit each pair into the sockets on its end of the frame.',
         tips: ['Check the tray holes line up before tightening. The illustration groups each post pair and its fittings.'],
         source: 'ikea', actions: [place('C.frame'), place(['C.postsA', 'C.postsB'], { from: [0, 0.16, 0] })] },
       ...['bottom', 'middle', 'top'].map((level, i) => ({
@@ -468,7 +469,7 @@ export const chapters = [
         source: 'photo', actions: [bench('cart', 'cartOnBack', { dur: 2 }), place(['C.castor.rl', 'C.castor.rr'], { fromLocal: [0, -0.1, 0] })] },
       ...['L', 'R'].map((s, i) => ({
         id: 'c.wheel' + s, title: `Clamp the ${i ? 'right' : 'left'} drive`, view: i ? 'frontLeft' : 'frontRight', focus: ['W' + s + '.*'],
-        text: `Seat W${i + 9} on the front-${i ? 'right' : 'left'} bend, tyre outside. Keep the lead clear. For the matched set shown, hold the nuts in the clip and start both bolts from below.`,
+        text: `Seat W${i + 9} on the front-${i ? 'right' : 'left'} bend, tyre outside. Keep the lead clear. Hold both nuts in the matched clip. Seat the clip and start both bolts from below.`,
         warn: ['Verify the clip fit, all retainers and any stem fixing against your servo kit. Stop if the holes need forcing or the module can twist.'],
         source: 'photo', actions: [attach('W' + s, { fromLocal: [0, -0.122, 0] }),
           place('W' + s + '.clip', { fromLocal: [0, -0.008, 0], hover: true }),
@@ -492,14 +493,14 @@ export const chapters = [
         text: 'With a helper, support the base and lower it into the upper tray. The arms face the drive wheels. Secure the base with the specified retainers for your cart and kit.',
         warn: ['The image shows placement only. Verify the retention method in the official build. Stop if the platform can lift, slide or tip.'],
         source: 'photo', actions: [attach('top', { from: [0, 0.22, 0] })] },
-      { id: 'm.compute', title: 'Secure the computer and hub', view: 'frontLeft', focus: ['E.*', 'C.tray1'],
+      { id: 'm.compute', title: 'Secure the computer and hub', view: [0.27, 0.53, -1], focus: ['E.*', 'C.tray1'],
         text: 'Secure the cased computer and hub to the middle tray. Keep ports accessible and leave room around the cooling vents. Provide separate rated power for the host.',
         tips: ['A laptop can replace the Pi. Count two controller links and three camera links when choosing a hub.'],
-        source: 'bench', actions: [attach('E', { dur: 0.05 }), place(['E.pi', 'E.hub'], { from: [0, 0.12, 0.16] })] },
-      { id: 'm.power', title: 'Keep the supplies low', view: 'frontLeft', focus: ['P.*', 'C.tray0'],
+        source: 'bench', actions: [attach('E', { dur: 0.05 }), place(['E.pi', 'E.hub'], { from: [0, 0.123, -0.325], overRim: true, dur: 2.8 })] },
+      { id: 'm.power', title: 'Keep the supplies low', view: [0.27, 0.53, -1], focus: ['P.*', 'C.tray0'],
         text: 'Secure both disconnected servo supplies on the lower tray. Separate them for cooling and keep the disconnects accessible. Label one for each controller.',
         warn: ['Mains adapters are for stationary use. Never drive the cart with a trailing mains lead.'],
-        source: 'bench', actions: [attach('P', { dur: 0.05 }), place(['P.psu1', 'P.psu2'], { from: [0, 0.12, 0.16] })] },
+        source: 'bench', actions: [attach('P', { dur: 0.05 }), place(['P.psu1', 'P.psu2'], { from: [0, 0.123, -0.325], overRim: true, dur: 2.8 })] },
     ] },
 
   { id: 'bench', title: 'On the bench', variants: ['kit'], summary: 'Secure each assembly for a stationary test.',
@@ -566,8 +567,8 @@ export const chapters = [
         tips: ['For dropouts, test one stream at a time and check USB bandwidth and hub power.'],
         source: 'wrist', actions: [wait(2)] },
       { id: 'f.test', title: 'Test one movement at a time', view: 'frontRight', focus: 'robot',
-        text: 'At minimum speed, test each joint separately, then each supported wheel. Confirm direction and clearance. Stop, isolate power and correct any fault before retesting.',
-        warn: ['The motion here illustrates the checks. Keep drive wheels raised and hands clear during powered tests.'],
+        text: 'Test one joint at a time at minimum speed. Check the left arm, then the right arm and the head. Test W9 and W10 separately. Confirm direction and clearance. Stop and isolate power on any fault.',
+        warn: ['Keep both tyres raised. Clear the reach of both arms and keep hands away. These movements are examples.'],
         source: 'bench', actions: [
           joint('L', { gripper: 0.75 }), joint('L', { gripper: 0 }), joint('R', { gripper: 0.75 }), joint('R', { gripper: 0 }),
           joint(null, { 'head.yaw': -0.4 }), joint(null, { 'head.yaw': 0 }),

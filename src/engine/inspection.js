@@ -110,3 +110,29 @@ export function fixingCamera(ctx, i, index, opt) {
     minimum: view.count === 1 ? 0.047 : view.count === 2 ? 0.055 : 0.052, pad: 1.22, ...opt,
   });
 }
+
+// Reference measurements use the unmodified loose parts. Return points in
+// the current pose so the annotations follow a user orbiting the assembly.
+export function clampPitches({ rig }) {
+  return ['WL.clip', 'WL.mount'].map((id, i) => {
+    const item = rig.items.get(id);
+    const { mesh } = item.part;
+    const { center, half } = rig.assets.meshes.get(mesh);
+    const holes = rig.assets.cad.analytic[mesh].cylinders.filter((c) =>
+      c.dir[1] > .99 && (i ? c.r === .0017 : c.r < .0025));
+    if (holes.length !== 2) throw new Error('Unexpected clamp datum ' + id);
+    const points = holes.map((c) => V(...c.foot).sub(center).setY(-half.y).applyMatrix4(item.object.matrix));
+    const mm = (points[0].distanceTo(points[1]) * 1000).toFixed(1);
+    return { id, label: (i ? 'Mount' : 'Clip') + ' · ' + mm + ' mm', points };
+  });
+}
+
+export function jumperPoint({ rig }, id = 'L.board') {
+  const board = rig.items.get(id).object;
+  const jumpers = board.getObjectByName('jumpers');
+  const { geometry } = jumpers;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const p = geometry.boundingBox.getCenter(V());
+  p.y = geometry.boundingBox.max.y;
+  return p.applyMatrix4(jumpers.matrix).applyMatrix4(board.matrix);
+}

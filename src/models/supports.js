@@ -11,8 +11,8 @@ export function makeSupports(materials) {
   for (const cart of [true, false]) for (const side of ['L', 'R']) {
     const g = new THREE.Group();
     const h = LIFT + (cart ? CART.tubeY - CART.tubeR : 0.042525);
-    const w = cart ? 0.058 : 0.036;
-    const d = cart ? 0.116 : 0.043;
+    const w = cart ? 0.044 : 0.036;
+    const d = cart ? 0.144 : 0.043;
     const pad = materials.get('rubberBlack');
     const body = materials.variant('plasticGrey', { color: 0x607487, roughness: 0.6, metalness: 0.3 });
     const stripe = materials.variant('plasticWhite', { color: 0xf2a531 });
@@ -35,7 +35,7 @@ export function makeSupports(materials) {
       g.visible = cart === (variant === 'cart');
       if (!g.visible) continue;
       const sign = side === 'L' ? 1 : -1;
-      if (cart) g.position.set(sign * CART.frameHalfX, 0, 0).applyMatrix4(rig.frameWorld.get('cart'));
+      if (cart) g.position.set(sign * CART.frameHalfX, 0, -0.017).applyMatrix4(rig.frameWorld.get('cart'));
       else {
         const motor = 'W' + side + (side === 'L' ? '.s9' : '.s10');
         const { pos } = rig.anchorWorld(motor + ':socket0');

@@ -71,8 +71,10 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
   const st = tl.steps[i];
   const S = tl.stateAt(i, u);
   const now = u * st.duration;
+  // In a retrofit the wrist end stays plugged in while motor 6 comes out.
+  if (/^a\.(release|nuts)/.test(st.id)) S.set('x.unplugGripper', true);
   const testing = st.chapter === 'finish' && st.id !== 'f.cart';
-  if (testing || (variant === 'kit' && (st.chapter === 'bench' || st.chapter === 'wiring' || st.id === 'o.intro'))) {
+  if (testing || (variant === 'kit' && (st.chapter === 'bench' || st.chapter === 'wiring' || ['o.intro', 'o.doneKit', 'o.explode'].includes(st.id)))) {
     S.set('x.supports', variant);
     for (const name of variant === 'cart' ? ['cart'] : ['WL', 'WR']) {
       const key = 'f.' + name + '.free';
@@ -92,8 +94,11 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
     for (const id of cables.items.keys()) S.set(`c.${id}.draw`, 0);
     if (st.id === 'c.fit') {
       const pose = (x, y, z) => new THREE.Matrix4().makeRotationZ(Math.PI).setPosition(x, y, z);
-      S.set('p.WL.mount.display', pose(0.018, 0.032, 0));
-      S.set('p.WL.clip.display', pose(-0.058, 0.005, 0.03));
+      // Align the two mating faces in one plane. Comparing the loose pieces
+      // at different heights would reverse their apparent pitch in perspective.
+      const half = (id) => rig.assets.meshes.get(robot.parts[id].mesh).half.y;
+      S.set('p.WL.mount.display', pose(0.025, 0.065 - half('WL.mount'), 0));
+      S.set('p.WL.clip.display', pose(-0.077, 0.065 - half('WL.clip'), 0.029745));
     } else if (st.id === 'p.isolate') {
       S.set('x.isolate', 1);
       S.set('p.L.board.display', new THREE.Matrix4().makeTranslation(-0.048, 0.006, -0.012));
@@ -112,6 +117,24 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
     return S;
   }
   if (!st.overview) {
+    // As the tool changes, let the previous part return to its real finish.
+    // This keeps a new screw visible against the part it is fixing.
+    const tools = st.timed.filter(({ act, setId, start }) => start <= now + 1e-7 &&
+      (setId || ['place', 'attach', 'seat', 'lift', 'cable'].includes(act.do)));
+    if (tools.length > 1) {
+      const current = tools.at(-1);
+      const previous = 1 - smooth(clamp01((now - current.start) / 0.12));
+      const keys = ({ act, setId }) => new Set(setId ? ['screws:' + setId]
+        : act.do === 'cable' ? ['cable:' + act.id]
+        : act.do === 'attach' ? tl.helpers.ownParts(act.frame)
+        : [].concat(act.parts || [], act.with || []));
+      const active = keys(current), fading = keys(tools.at(-2));
+      for (const id of st.touched) {
+        if (active.has(id)) continue;
+        const key = (id.startsWith('screws:') ? 's.' + id.slice(7) : id.startsWith('cable:') ? 'c.' + id.slice(6) : 'p.' + id) + '.hl';
+        S.set(key, fading.has(id) ? (S.get(key) || 0) * previous : 0);
+      }
+    }
     // Bring a part in on its own axis. An assembly entering from another
     // station begins above the mounting face, never behind the camera.
     for (const { act, start, end } of st.timed) {
@@ -126,7 +149,15 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
           S.set(p + '.stage', 1);
           const raw = clamp01(t * (1 + (ids.length - 1) * 0.3) - 0.3 * index);
           const off = S.get(p + '.off');
-          if (act.hover) {
+          if (act.overRim) {
+            // Carry the electronics over the back edge of the shelf at a
+            // constant height, then lower. A diagonal path cuts the metal.
+            const d = off.clone();
+            d.z *= 1 - smooth(clamp01((raw - .04) / .52));
+            d.y *= 1 - smooth(clamp01((raw - .56) / .40));
+            S.set(p + '.off', d);
+            S.set(p + '.seat', raw >= .96 ? 1 : 0);
+          } else if (act.hover) {
             if (off && raw < 1) S.set(p + '.off', off.clone().multiplyScalar(1 + 0.23 * (1 - smooth(raw))));
           } else if (off) {
             S.set(p + '.seat', clamp01((raw - 0.12) / 0.82));
@@ -209,12 +240,12 @@ export function fitCamera(points, dir, { aspect, frame = [1, 1], fov = 26, pad =
   return { target, position: target.clone().addScaledVector(back, distance), fov };
 }
 
-export function posePoints(ctx, i, { still = false, detail = null } = {}) {
+export function posePoints(ctx, i, { still = false, detail = null, range = null } = {}) {
   const { rig, tl, robot, cables, layout } = ctx;
   const st = tl.steps[i];
   const points = [];
   const includeWire = st.touched.some((id) => id.startsWith('cable:'));
-  const samples = new Set(still || sheets.has(st.id) || st.focus === 'layout' ? [st.stillU] : [0, st.stillU, 1]);
+  const samples = new Set(range || (still || sheets.has(st.id) || st.focus === 'layout' ? [st.stillU] : [0, st.stillU, 1]));
   if (!still && st.focus !== 'layout') {
     for (const { act, start, end } of st.timed) {
       if (['place', 'attach', 'seat', 'screws', 'lift', 'refitScrews', 'removeScrews'].includes(act.do)) {
@@ -228,9 +259,10 @@ export function posePoints(ctx, i, { still = false, detail = null } = {}) {
     }
     if (st.widget === 'explode') samples.add(1);
   }
-  if (st.focus === 'layout') corners(layout.bounds, new THREE.Matrix4(), points);
+  if (st.focus === 'layout' && !detail) corners(layout.bounds, new THREE.Matrix4(), points);
   const fixed = detail || (Array.isArray(st.focus) ? tl.helpers.expand(st.focus) : null);
   for (const u of samples) {
+    if (range && (u < range[0] || u > range[1])) continue;
     const S = shotState(ctx, i, u);
     rig.evaluate(S);
     const ids = fixed || (st.focus === 'layout' ? [...tl.helpers.partActive] : focusIds(st, S, robot, tl.helpers));
@@ -268,4 +300,25 @@ export function shotCamera(ctx, i, opt) {
   const st = ctx.tl.steps[i];
   const pad = opt.pad ?? (st.focus === 'layout' ? 1.06 : st.pad || (st.focus === 'robot' ? 1.08 : 1.14));
   return fitCamera(opt.points || posePoints(ctx, i, opt), opt.view || st.view || 'frontRight', { ...opt, pad });
+}
+
+// The arm assembly illustrations leave the free cables out for visibility.
+// Lift one example motor onto the mat to show what to connect in advance.
+export function leadStudy({ tl, rig, cables }, side, { aspect, frame, view }) {
+  const id = side + '.s1', lead = side + '.c1';
+  const S = new Map(tl.initialState);
+  for (const part of tl.helpers.partActive) S.set('p.' + part + '.vis', part === id ? 1 : 0);
+  for (const set of rig.screwSets.keys()) S.set('s.' + set + '.vis', 0);
+  for (const c of cables.items.keys()) S.set('c.' + c + '.draw', c === lead ? 1 : 0);
+  S.set('x.singleLead', lead);
+  S.set('p.' + id + '.display', new THREE.Matrix4().makeRotationY(Math.PI).setPosition(.021, .0124, -.013));
+  S.set('p.' + id + '.tag', 1);
+  S.set('p.' + id + '.stage', 1);
+  rig.evaluate(S);
+  cables.evaluate(S);
+  const points = cables.items.get(lead).mesh.geometry.parameters.path.getPoints(32);
+  points.push(V(-.050, 0, -.022), V(-.050, .010, -.010));
+  corners(rig.boxOf([id]), new THREE.Matrix4(), points);
+  const camera = fitCamera(points, view || [.3, 1, .84], { aspect, frame, pad: 1.17 });
+  return { S, camera };
 }
