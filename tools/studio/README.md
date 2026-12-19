@@ -62,6 +62,8 @@ The independent verifier rebuilds the step list, reads the player's frame index 
 
 To verify the checked-in videos, run `python tools/studio/verify_release.py`. To check a short interval, use the same key and step range used to render it. For example, `python tools/studio/verify_release.py --key cart --first 11 --last 16 --file docs/video/first-joint.mp4`.
 
+After copying the verified files to `docs/video/`, use `npm run test:films` with Playwright and a Chromium build with H.264 support. It launches the guide's own loopback server, checks byte ranges, seeks through the steps in both directions and returns to the matching 3D view. Pass `-- cart` to test the complete cart film alone. Use `-- --index-only` to check the step boundaries without loading any video files.
+
 The opening wave is a visual greeting. It uses the same joint hierarchy as the later assembly tests and returns all joints to neutral before the exploded view. Never send these illustrative poses to a physical robot.
 
 ## Inspection views and print figures

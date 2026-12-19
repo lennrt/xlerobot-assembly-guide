@@ -10,6 +10,7 @@
     "check:views": "node tools/verify_views.mjs",
     "test": "npm run check && node tools/test_page.cjs",
     "test:manuals": "node tools/test_manual.cjs",
+    "test:films": "node tools/test_films.cjs",
     "portable": "node tools/package_guide.mjs --extract",
     "test:portable": "node tools/test_portable.cjs",
     "steps": "node tools/export_steps.mjs",
