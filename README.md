@@ -12,7 +12,7 @@
 Build the two-wheel servo version on a workbench or an IKEA RÅSKOG cart. Start with loose SO-101 parts or preassembled arms. Inspect the work from any angle, replay an operation and check your progress. The guide runs locally in your browser and sends no commands to the robot.
 
 > [!IMPORTANT]
-> This unofficial guide supplements the manufacturer's instructions. Compare the motor voltage, printed parts and fasteners with your kit before fitting anything. The reference drive clip and mount have different hole spacings. Stop if your parts do not match.
+> This unofficial guide supplements the manufacturer's instructions. Compare the motor voltage, printed parts and fasteners with your kit before fitting anything. The reference drive clip and mount have different hole spacings. Stop if your parts do not match. [Check the assumptions and fit warnings](docs/assumptions.md).
 
 Use the official references alongside the guide.
 
