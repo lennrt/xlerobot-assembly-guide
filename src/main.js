@@ -22,6 +22,7 @@ import { chapterNeeds, stepHardware as hardwareOf, motorLabel, partsCatalogue } 
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const portable = !!document.getElementById('packed-guide');
 const TWEAK = params.has('tweak');
 // ?present=1 swaps the controls for captions and drives the camera from the timeline alone,
 // so any moment looks the same every time it is shown. tools/record_video.cjs uses it.
@@ -65,7 +66,7 @@ async function boot() {
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   try {
-    app.assets = await loadAssets(new URL('../assets/', import.meta.url).href, (p, note) => { $('load-fill').style.width = `${Math.round(p * 100)}%`; $('load-note').textContent = note; });
+    app.assets = await loadAssets(portable ? '' : new URL('../assets/', import.meta.url).href, (p, note) => { $('load-fill').style.width = `${Math.round(p * 100)}%`; $('load-note').textContent = note; });
   } catch (e) { return fail(`${e.message}. Check the files under assets/ and reload.`); }
 
   app.viewer.motion = new MotionDetail(app.assets);
@@ -108,7 +109,8 @@ async function boot() {
   app.viewer.afterRender = updateLabels;
   app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if ((app.follow || app.detail) && !app.viewer.userMoved) frameStep(false); };
   app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); if (app.viewOverride) { app.viewOverride = null; syncViewButtons(); } };
-  if (!reducedMotion && !startId && !params.has('static')) play();
+  if (!PRESENT && params.get('film') === '1') $('btn-film').click();
+  else if (!reducedMotion && !startId && !params.has('static')) play();
   setTimeout(() => $('hint').classList.add('gone'), 9000);
 }
 
@@ -721,10 +723,10 @@ function buildToc() {
   });
   // the same steps laid out for paper, if this copy of the guide was published with its docs/ folder
   const build = buildKey(app);
-  const manual = new URL(`../docs/manual-${build}.html`, import.meta.url).href;
+  const manual = portable ? `docs/manual-${build}.html` : new URL(`../docs/manual-${build}.html`, import.meta.url).href;
   const current = () => buildKey(app);
-  fetch(manual, { method: 'HEAD' }).then((r) => {
-    if (!r.ok || build !== current() || body.querySelector('.toc-print')) return;
+  const link = () => {
+    if (build !== current() || body.querySelector('.toc-print')) return;
     const a = document.createElement('a');
     a.className = 'toc-print';
     a.href = manual;
@@ -732,7 +734,9 @@ function buildToc() {
     a.rel = 'noopener';
     a.innerHTML = '<b>Printable manual</b><span>Every step with its picture, laid out for paper or PDF.</span>';
     body.append(a);
-  }).catch(() => { /* no docs folder here: no link */ });
+  };
+  if (portable) link();
+  else fetch(manual, { method: 'HEAD' }).then((r) => { if (r.ok) link(); }).catch(() => {});
 }
 // Only deliberate checkmarks count. A builder may review a later chapter
 // or watch the whole animation without having touched a single screw.

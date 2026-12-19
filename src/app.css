@@ -434,6 +434,19 @@ legend { font: 600 12px/1 var(--font-display); letter-spacing: 0.12em; text-tran
 #film-inspect { padding: 12px 16px; font: 620 14px/1.2 var(--font-body); color: var(--surface-2); background: var(--ink); border-radius: 7px; }
 #film footer { flex-wrap: wrap; gap: 8px 20px; }
 #film a { color: var(--info); }
+#film-local { background: var(--surface); color: var(--info); border: 1px solid var(--line); padding: 8px 12px; border-radius: 7px; font: 620 13px/1.2 var(--font-body); }
+#film-local:hover { border-color: currentColor; }
+#film-error { overflow-wrap: anywhere; line-height: 1.45; }
+#film-choice { display: flex; align-items: center; background: var(--surface); gap: 4%; }
+#film-poster { width: 56%; height: auto; min-width: 0; }
+#film-choice > div { padding: 20px 4% 20px 0; max-width: 49ch; }
+#film-choice strong { font: 650 19px/1.35 var(--font-display); }
+#film-choice p { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+#film-stream { font: 650 14px/1.35 var(--font-body); color: #071b2b; background: var(--orange); padding: 10px 18px; border-radius: 7px; }
+@media (max-width: 720px), (max-height: 500px) {
+  #film-choice > div { max-width: none; padding: 16px; }
+  #film-poster { display: none; }
+}
 #film-status { margin-left: auto; font-family: var(--font-mono); }
 
 @media (max-width: 1210px) {

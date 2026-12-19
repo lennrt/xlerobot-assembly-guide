@@ -183,12 +183,27 @@
       <button class="ghost" type="button" id="film-close" aria-label="Close film" autofocus><span class="ico ico-x" aria-hidden="true"></span></button>
     </header>
     <video id="film-video" controls playsinline preload="none" aria-label="Narrated assembly film"></video>
+    <div id="film-choice" hidden>
+      <img id="film-poster" alt="" width="800" height="450">
+      <div>
+        <strong>Watch from this step</strong>
+        <p>Play online or open the matching MP4 from your device. The guide keeps your selection until you close this page.</p>
+        <button type="button" id="film-stream">Play online</button>
+      </div>
+    </div>
     <p hidden id="film-error" role="alert"></p>
     <div class="film-opts">
       <select id="film-step" aria-label="Jump to a step in the film"></select>
       <button type="button" id="film-inspect">Continue in 3D <span aria-hidden="true">→</span></button>
     </div>
-    <footer><a id="film-mp4" download>Download MP4</a><a id="film-srt" download>Subtitles</a><a id="film-transcript" download>Timed text</a><span id="film-status"></span></footer>
+    <footer>
+      <button type="button" id="film-local">Open MP4…</button>
+      <input type="file" accept="video/mp4,.mp4" id="film-picker" hidden>
+      <a id="film-mp4" download>Download MP4</a>
+      <a id="film-srt" download>Subtitles</a>
+      <a id="film-transcript" download>Timed text</a>
+      <span id="film-status"></span>
+    </footer>
   </dialog>
 </div>
 <script>

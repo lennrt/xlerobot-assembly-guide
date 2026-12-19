@@ -36,6 +36,20 @@ npm run check
 
 The motion data reuses the source positions and normals. The simplifier preserves the six extremes of each part. Auto can use the lighter geometry on distant parts during motion. Sharp, the film renderer and the printed figures always use the full meshes. A changed mesh or material also needs a fresh render cache.
 
+## Package the offline guide
+
+The ZIP contains a self-contained 3D page, all four illustrated manuals, the checks and licences, and timed text. Readers can choose an online film or open their local MP4. The page keeps the file in memory for the session. A selected file never leaves the device.
+
+After building the current posters, subtitles and films, run the following commands with Node 22 or newer, FFmpeg, and Playwright for the browser test.
+
+```sh
+npm install --prefix build/offline --ignore-scripts --no-save esbuild@0.28.2 fflate@0.8.2 marked@16.4.2
+npm run portable
+npm run test:portable
+```
+
+The build writes `build/portable/XLeRobot-guide.zip` and an unpacked copy in the same directory. Test the ZIP contents before updating the download in `docs/`. Use `npm run portable -- --repo OWNER/REPOSITORY` to change the film source for a fork. The test denies external requests, checks both links for every step, opens each corresponding local film and checks the English captions.
+
 ## Licence
 
 Contributions to the guide are licensed under the [Apache License 2.0](LICENSE). Preserve attribution and applicable licences for all third-party material.
