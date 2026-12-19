@@ -8,6 +8,7 @@
 // It exits with status 1 if anything is wrong. It does not draw anything, so it cannot tell
 // whether a step looks right: for that, open the page.
 import { createHash } from 'node:crypto';
+import { Matrix4, Vector3 } from '../vendor/three/three.module.min.js';
 import { distantMeshes } from '../src/engine/motion.js';
 import { computeLayout } from '../src/engine/layout.js';
 import { VIEWS } from '../src/engine/viewer.js';
@@ -179,6 +180,18 @@ for (const build of BUILDS) {
   const fg = groups.find((g) => g.id === 'fasteners');
   if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: 0.03 }));
   const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
+  rig.slots = layout.slots;
+  for (const id of ['o.layout', 'p.kit']) {
+    const step = tl.steps.find((st) => st.id === id);
+    rig.evaluate(tl.stateAt(step.index, 1));
+    for (const [part, slot] of layout.slots) {
+      const { object } = rig.items.get(part);
+      const expected = new Matrix4().compose(slot.p, slot.q, new Vector3(1, 1, 1));
+      if (!object.visible || !object.matrix.elements.every((n, i) => Math.abs(n - expected.elements[i]) < 1e-7)) {
+        fail(at(id), `loose part ${part} is missing from its inventory slot`);
+      }
+    }
+  }
   for (const id of active) {
     if (describe(id).name === id) fail(name, `part ${id} has no name in tutorial/kit.js`);
     if (!layout.slots.has(id) && !tl.prebuilt.parts.has(id)) fail(name, `part ${id} is in no group of the parts layout (layoutGroups in tutorial/kit.js)`);

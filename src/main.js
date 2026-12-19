@@ -506,7 +506,9 @@ function renderPanel() {
   const chNo = step.chapterIndex + 1;
   $('p-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>${step.group || step.kicker ? `<span>· ${esc(step.group || step.kicker)}</span>` : ''}`;
   $('p-title').textContent = step.title;
-  $('p-text').innerHTML = `<p>${step.text || ''}</p>`;
+  const text = (step.text || '').replace(/\b(?:motor \d{1,2}|\d+(?:\.\d+)? (?:V|mm|cm|kg|mm²))\b/gi,
+    (term) => `<span class="unit">${term}</span>`);
+  $('p-text').innerHTML = `<p>${text}</p>`;
   const opt = $('p-optional');
   if (ch.optional && step.indexInChapter === 0) {
     opt.hidden = false;

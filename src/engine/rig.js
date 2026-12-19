@@ -299,7 +299,10 @@ export class Rig {
         }
       }
       const ride = S.get(`p.${id}.ride`);
-      const rideD = ride ? this._rideOffset(S, ride, ex, 0) : null;
+      // An uncollected part stays in its own slot. Blend in the carrier's
+      // offset on the way to the assembly, including nested wrist parts.
+      const rideD = ride && stage > 0 ? this._rideOffset(S, ride, ex, 0) : null;
+      if (rideD && stage < 1) rideD.multiplyScalar(smooth(stage));
       if (rideD) { const e = object.matrix.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
       const display = S.get(`p.${id}.display`);
       if (display) object.matrix.copy(display);

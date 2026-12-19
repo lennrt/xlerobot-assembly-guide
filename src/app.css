@@ -11,7 +11,7 @@
   --line: #d6dfe6; --accent: #fb7628; --accent-soft: #ffeadc; --accent-ink: #963d07;
   --info: #09679a; --warn-bg: #fff1cf; --warn-ink: #6a4700; --warn-line: #e9c46a;
   --scene-bg: #f1f4f6; --scene-floor: #1e364a; --scene-edge: #c3d3de;
-  --scene-mat: #eff4f7; --scene-grid: #e0e6ec; --scene-grid-bold: #cbd5df;
+  --scene-mat: #98b0c3; --scene-grid: #6a8299; --scene-grid-bold: #60748e;
   --scene-accent: #ff641d; --scene-ghost: #177df2;
   --shadow: 0 8px 36px #0a1a3021;
   --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
@@ -219,6 +219,8 @@ main { display: grid; grid-template-areas: "instructions model"; grid-template-c
 .kicker b { color: var(--orange); font: 400 14px/1 var(--font-mono); border-right: 1px solid #5a6878; padding-right: 11px; margin-right: 5px; }
 #p-title { margin: 0; font: 670 clamp(27px, 2.5vw, 42px)/1.1 var(--font-display); letter-spacing: -.035em; text-wrap: balance; }
 .body p { margin: 0; font-size: clamp(15.5px, 1.17vw, 19px); line-height: 1.54; color: #e4edf7; text-wrap: pretty; }
+#p-text { text-wrap: pretty; }
+#p-text .unit { white-space: nowrap; }
 #p-views:empty { display: none; }
 #p-views { display: grid; border-block: 1px solid var(--hairline); padding-top: 17px; margin-top: 4px; }
 #p-views h2 { font: 600 11.5px/1.4 var(--font-body); text-transform: uppercase; letter-spacing: .12em; margin: 0 0 9px; color: var(--muted); }
