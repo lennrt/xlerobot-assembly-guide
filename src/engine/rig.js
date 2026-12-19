@@ -104,19 +104,20 @@ export class Rig {
     let tex = this.tagTextures.get(text);
     if (!tex) {
       const c = document.createElement('canvas');
-      c.width = 128; c.height = 80;
+      c.width = 256; c.height = 160;
       const g = c.getContext('2d');
-      g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, 128, 80);
-      g.strokeStyle = '#1b1c1f'; g.lineWidth = 3; g.strokeRect(2.5, 2.5, 123, 75);
-      g.fillStyle = '#16171a'; g.font = '700 50px "Space Grotesk", "Arial Narrow", Arial, sans-serif';
+      g.scale(2, 2);
+      g.fillStyle = '#fafbfc'; g.fillRect(0, 0, 128, 80);
+      g.fillStyle = part.bus === 1 ? '#0085ba' : '#e97425'; g.fillRect(0, 0, 10, 80);
+      g.fillStyle = '#0c1a2c'; g.font = '700 49px "Space Grotesk", Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(text, 64, 43);
+      g.fillText(text, 69, 43, 107);
       tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       this.tagTextures.set(text, tex);
     }
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     const m = this.assets.meshes.get('servo_body');
     // sticker on both long side faces of the servo (native servo frame: +/-Y faces)
     const group = new THREE.Group();
@@ -463,7 +464,9 @@ export class Rig {
         mesh.userData.fxMat.emissive = this.accent.clone();
       }
       const fx = mesh.userData.fxMat;
-      fx.color.copy(mesh.userData.baseMat.color).lerp(this.accent, 0.68 * hl);
+      const tint = ['pla', 'plaAlt'].includes(mesh.userData.baseMat.name) ? .78
+        : item.part.kind === 'horn' ? .32 : item.part.kind === 'servo' ? .25 : .44;
+      fx.color.copy(mesh.userData.baseMat.color).lerp(this.accent, tint * hl);
       fx.emissive.copy(this.accent);
       fx.emissiveIntensity = hl * 0.055;
       if (hl <= 0.004 && mesh.userData.baseMat.emissive) { fx.emissive.copy(mesh.userData.baseMat.emissive); fx.emissiveIntensity = mesh.userData.baseMat.emissiveIntensity; }

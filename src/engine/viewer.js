@@ -19,7 +19,7 @@ export const VIEWS = {
 };
 
 // The fixed viewpoints offered as buttons in the 3D view.
-export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top']];
+export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['under', 'Bottom']];
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -32,7 +32,7 @@ export class Viewer {
     container.prepend(canvas);
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     } catch (e) {
       throw new Error('WebGL is not available in this browser, so the 3D view cannot start.');
     }
@@ -40,19 +40,19 @@ export class Viewer {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = .92;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
+    this.camera = new THREE.PerspectiveCamera(26, 1, 0.001, 100);
     this.camera.position.set(1.2, 0.9, 1.6);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
-    this.controls.minDistance = 0.06;
-    this.controls.maxDistance = 7;
-    this.controls.maxPolarAngle = Math.PI * 0.93;
+    this.controls.minDistance = 0.015;
+    this.controls.maxDistance = 40;
+    this.controls.maxPolarAngle = Math.PI;
     this.controls.zoomSpeed = 0.9;
     this.controls.target.set(0, 0.2, 0);
     this.userMoved = false;
@@ -70,14 +70,17 @@ export class Viewer {
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0002;
-    this.key.shadow.normalBias = 0.012;
+    this.key.shadow.normalBias = .0005;
     this.key.shadow.radius = 3;
     this.scene.add(this.key, this.key.target);
     this.fill = new THREE.DirectionalLight(0xdfe9ff, 0.5);
     this.scene.add(this.fill, this.fill.target);
+    this.front = new THREE.DirectionalLight(0xf8fbff, .74);
+    this.scene.add(this.front, this.front.target);
 
-    // ground: a large matte floor and, on top of it, the cutting mat with a centimetre grid
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.95, metalness: 0 }));
+    // A transparent shadow catcher leaves the studio gradient uninterrupted.
+    // Use the gridded cutting mat only when laying out inventory.
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.ShadowMaterial({ color: 0x13283c, opacity: .23, depthWrite: false }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.y = -0.0012;
     this.floor.receiveShadow = true;
@@ -119,12 +122,13 @@ export class Viewer {
 
   setTheme({ bg, floor, mat, grid, gridBold, dark }) {
     this.theme = { bg, floor, mat, grid, gridBold, dark };
-    this.scene.background = new THREE.Color(bg);
+    this.renderer.setClearColor(0, 0);
     this.scene.fog.color.set(bg);
     this.floor.material.color.set(floor);
-    this.hemi.intensity = dark ? 0.38 : 0.55;
-    this.scene.environmentIntensity = dark ? 0.42 : 0.55;
-    this.key.intensity = dark ? 2.0 : 2.3;
+    this.floor.material.opacity = dark ? .48 : .24;
+    this.hemi.intensity = dark ? .56 : .72;
+    this.scene.environmentIntensity = dark ? .55 : .66;
+    this.key.intensity = dark ? 1.92 : 2.12;
     this._paintMat();
     this.dirty = true;
   }
@@ -216,6 +220,7 @@ export class Viewer {
   }
 
   setPose(pose) {
+    this._camAnim = null;
     this.camera.position.copy(pose.position);
     this.controls.target.copy(pose.target);
     this.camera.lookAt(pose.target);
@@ -231,7 +236,7 @@ export class Viewer {
 
   _fitClip() {
     const d = this.camera.position.distanceTo(this.controls.target);
-    this.camera.near = Math.max(0.004, d * 0.02);
+    this.camera.near = Math.max(0.00075, d * 0.012);
     this.camera.far = Math.max(20, d * 12);
     this.camera.updateProjectionMatrix();
     // fog only softens the far floor; it must never reach what the camera is framing
@@ -241,15 +246,19 @@ export class Viewer {
 
   _updateLights() {
     const t = this.controls.target;
-    const d = Math.max(0.35, this.camera.position.distanceTo(t));
-    const span = Math.min(3.2, Math.max(0.35, d * 0.62));
-    this.key.position.set(t.x + span * 0.9, t.y + span * 2.4, t.z + span * 1.3);
+    const d = this.camera.position.distanceTo(t);
+    const span = Math.min(4, Math.max(.075, d * .49 * Math.max(1, this.camera.aspect * .76)));
+    this.key.shadow.normalBias = Math.min(.002, span * .0019);
+    this.key.position.set(t.x - span * 1.35, t.y + span * 2.5, t.z + span * .75);
     this.key.target.position.copy(t);
     const cam = this.key.shadow.camera;
     cam.left = -span; cam.right = span; cam.top = span; cam.bottom = -span;
     cam.near = 0.05; cam.far = span * 6;
     cam.updateProjectionMatrix();
-    this.fill.position.set(t.x - span * 1.6, t.y + span * 1.1, t.z - span * 0.7);
+    this.fill.position.set(t.x + span, t.y + span * .9, t.z - span * 1.45);
+    this.fill.intensity = 1.12;
+    this.front.position.copy(this.camera.position);
+    this.front.target.position.copy(t);
     this.fill.target.position.copy(t);
   }
 
@@ -263,8 +272,15 @@ export class Viewer {
       const a = this._camAnim;
       a.t = Math.min(1, a.t + dt / a.seconds);
       const k = a.t * a.t * (3 - 2 * a.t);
-      this.camera.position.lerpVectors(a.from.position, a.to.position, k);
+      // Interpolate an orbit, so a change to the opposite side never
+      // carries the camera through the centre of the part.
+      const start = a.from.position.clone().sub(a.from.target);
+      const end = a.to.position.clone().sub(a.to.target);
+      const dist = (1 - k) * start.length() + k * end.length();
+      const rotation = new THREE.Quaternion().setFromUnitVectors(start.normalize(), end.normalize());
+      const dir = start.applyQuaternion(new THREE.Quaternion().slerp(rotation, k));
       this.controls.target.lerpVectors(a.from.target, a.to.target, k);
+      this.camera.position.copy(this.controls.target).addScaledVector(dir, dist);
       if (a.t >= 1) this._camAnim = null;
       this.dirty = true;
     }
