@@ -17,21 +17,22 @@ export function buildWalkerWheel(M) {
     [rimOut - 0.0006, -t + 0.0032], [rimOut + 0.0042, -t + 0.0004], [R - 0.0052, -t], [R - 0.0022, -t + 0.0014],
     [R - 0.0006, -t + 0.0040], [R, -t + 0.0080], [R, t - 0.0080], [R - 0.0006, t - 0.0040], [R - 0.0022, t - 0.0014],
     [R - 0.0052, t], [rimOut + 0.0042, t - 0.0004], [rimOut - 0.0006, t - 0.0032],
-  ], 56, 'x', 60);
+  ], 112, 'x', 60);
   g.add(mk(tyre, M.get('rubberGrey'), 'tyre'));
 
   // rim ring, centre boss with the open bore, and a 5-spoke web between them
   const black = [];
-  black.push(lathe([[rimIn, -hw], [rimOut, -hw], [rimOut, hw], [rimIn, hw], [rimIn, -hw]], 56, 'x'));
+  black.push(lathe([[rimIn, -hw], [rimOut, -hw], [rimOut, hw], [rimIn, hw], [rimIn, -hw]], 112, 'x'));
   const bossR = bore + 0.0078;
   black.push(lathe([
     [bore, -hw], [bossR - 0.001, -hw], [bossR, -hw + 0.001], [bossR, hw - 0.001], [bossR - 0.001, hw], [bore, hw], [bore, -hw],
   ], 40, 'x'));
   const web = shapeFrom(circle2D(0, 0, rimIn + 0.0008, 60));
   web.holes.push(pathFrom(circle2D(0, 0, bossR - 0.0008, 32, true)));
-  const r1 = bossR + 0.0045, r2 = rimIn - 0.0040, sw = 0.0105; // window radii, spoke width
+  const r1 = bossR + 0.0003, r2 = rimIn - 0.0040, sw = 0.0105;
   for (let k = 0; k < 5; k++) {
-    const c = (k + 0.5) * ((2 * Math.PI) / 5) + Math.PI / 2;
+    // The cap bolts lie on a 25.4 mm radius, through the five windows.
+    const c = k * ((2 * Math.PI) / 5) - Math.PI / 2;
     const a1 = Math.PI / 5 - Math.asin(sw / 2 / r1), a2 = Math.PI / 5 - Math.asin(sw / 2 / r2);
     const pts = [];
     for (let i = 0; i <= 9; i++) { const a = c - a2 + (2 * a2 * i) / 9; pts.push([r2 * Math.cos(a), r2 * Math.sin(a)]); }
@@ -39,7 +40,7 @@ export function buildWalkerWheel(M) {
     web.holes.push(pathFrom(pts.reverse()));
   }
   const webT = 0.011;
-  black.push(extrudeBasis(web, webT, [0, 1, 0], [0, 0, 1], [-webT / 2, 0, 0], 0.0012));
+  black.push(extrudeBasis(web, webT, [0, 1, 0], [0, 0, 1], [-webT / 2, 0, 0], 0.00055));
   g.add(mk(merge(black), M.get('plasticBlack'), 'hub'));
   return finish(g, { axle: [0, 0, 0] });
 }
@@ -112,14 +113,21 @@ export function screwGeometry(kind) {
   if (!spec) throw new Error(`unknown screw kind: ${kind}`);
   const [d, L, hd, hh, style] = spec;
   const r = d / 2, R = hd / 2;
+  if (style === 'nut') {
+    const nut = shapeFrom(circle2D(0, 0, R - 0.0001, 6));
+    nut.holes.push(pathFrom(circle2D(0, 0, 0.00145, 24, true)));
+    const geometry = extrudeXZ(nut, hh - 0.0002, 0.0001, 0.0001);
+    geometry.computeBoundingBox();
+    screwCache.set(kind, geometry);
+    return geometry;
+  }
   const parts = [];
 
-  // shank: chamfered tip, a short run of thread crests near the tip, plain shank above it
-  // (kept coarse and 6-sided: these are drawn hundreds of times and are a few pixels wide)
+  // Chamfered tip and fine, concentric thread detail. Pitch is illustrative.
   const neck = Math.min(0.10 * L, 0.5 * d);
   const y0 = -L + 0.30 * r;
-  const y1 = Math.min(-neck, y0 + 2.6 * d);
-  const teeth = style === 'pan-phillips' ? 5 : 6;
+  const y1 = Math.min(-neck, y0 + 0.009);
+  const teeth = Math.round((y1 - y0) / (style === 'pan-phillips' ? 0.0004 : 0.0005));
   const pitch = (y1 - y0) / teeth;
   const prof = [[0, -L], [0.66 * r, -L], [0.88 * r, y0]];
   for (let k = 0; k < teeth; k++) {
@@ -128,9 +136,9 @@ export function screwGeometry(kind) {
   }
   prof.push([0.95 * r, y1]);
   if (y1 < -1e-6) prof.push([0.95 * r, 0]);
-  parts.push(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 6));
+  parts.push(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 16));
 
-  const seg = 12;
+  const seg = 32;
   if (style === 'socket') {
     const c = 0.12 * hh;
     parts.push(lathe([[0.9 * r, 0], [R, 0], [R, hh - c], [R - c, hh]], seg));
@@ -141,7 +149,7 @@ export function screwGeometry(kind) {
     parts.push(pitWalls(hex.map(([x, z]) => [x, -z]), hh, hh - pit));
     parts.push(polyFloor(hex, hh - pit));
   } else if (style === 'pan-phillips') {
-    const seg = 10;
+    const seg = 28;
     const topR = 0.60 * R;
     parts.push(lathe([[0.9 * r, 0], [R, 0]], seg));
     parts.push(new THREE.LatheGeometry([[R, 0], [0.97 * R, 0.50 * hh], [topR, hh]].map(([x, y]) => new THREE.Vector2(x, y)), seg));

@@ -28,12 +28,17 @@ export function buildBusServoBoard(M) {
   g.name = 'board.busServo';
 
   const pcb = shapeFrom(roundedRect2D(hx, hz, 0.002, 4));
-  const holes = [[-0.0182, -0.0137], [0.0182, -0.0137], [-0.0182, 0.0137], [0.0182, 0.0137]];
+  const holes = [[-0.0185, -0.014], [0.0185, -0.014], [-0.0185, 0.014], [0.0185, 0.014]];
   for (const [x, z] of holes) pcb.holes.push(pathFrom(circle2D(x, z, 0.0015, 14, true)));
   g.add(mk(extrudeXZ(pcb, t, 0, 0), M.get('pcbBlack'), 'pcb'));
 
   const gold = [], metal = [], dark = [], black = [], white = [], blue = [], yellow = [];
   for (const [x, z] of holes) {
+    // Representative insulating spacer and insert, seated through the plate.
+    black.push(place(lathe([[0.0011, -0.002], [0.0031, -0.002], [0.0031, 0],
+      [0.0011, 0], [0.0011, -0.002]], 28), x, 0, z));
+    gold.push(place(lathe([[0.001, -0.006], [0.00245, -0.006], [0.00245, -0.002],
+      [0.001, -0.002], [0.001, -0.006]], 24), x, 0, z));
     for (const [y, rot] of [[t + 0.00004, -Math.PI / 2], [-0.00004, Math.PI / 2]]) {
       const ring = new THREE.RingGeometry(0.0015, 0.0026, 16);
       gold.push(place(ring, x, y, z, rot, 0, 0));
@@ -143,14 +148,15 @@ export function buildUsbHub(M) {
   // captive lead with a moulded USB-A plug
   const p = [V(-L / 2 + 0.002, H / 2, 0), V(-L / 2 - 0.012, H / 2, 0), V(-L / 2 - 0.028, H / 2 - 0.001, 0.005), V(-L / 2 - 0.043, 0.0042, 0.014), V(-L / 2 - 0.054, 0.0042, 0.026), V(-L / 2 - 0.060, 0.0042, 0.040)];
   const curve = new THREE.CatmullRomCurve3(p, false, 'centripetal');
-  const cable = [sweep(curve.getPoints(22), 0.0017, 8)];
-  cable.push(place(lathe([[0.0034, 0], [0.0030, 0.006], [0.0020, 0.011]], 10, 'x'), -L / 2, H / 2, 0, 0, Math.PI, 0));
-  g.add(mk(merge(cable), M.get('cableBlack'), 'lead'));
+  const relief = place(lathe([[0.0034, 0], [0.0030, 0.006], [0.0020, 0.011]], 16, 'x'), -L / 2, H / 2, 0, 0, Math.PI, 0);
+  g.add(mk(relief, M.get('cableBlack'), 'relief'));
+  g.add(mk(sweep(curve.getPoints(22), 0.0017, 12), M.get('cableBlack'), 'lead'));
   const end = p[p.length - 1];
   const boot = place(box(0.0125, 0.0068, 0.020, 0.0018), end.x, 0.0042, end.z + 0.009);
   g.add(mk(boot, M.get('plasticBlack'), 'plugBoot'));
   g.add(mk(place(box(0.0120, 0.0045, 0.0120, 0.0005), end.x, 0.0042, end.z + 0.0245), M.get('zinc'), 'plug'));
-  a.up = V(end.x, 0.0042, end.z + 0.0305);
+  a.up = V(-L / 2 - 0.010, H / 2, 0);
+  for (const o of g.children) if (['lead', 'plugBoot', 'plug'].includes(o.name)) o.userData.looseLead = true;
   g.add(mk(merge(metal), M.get('zinc'), 'ports'));
   g.add(mk(merge(dark), M.get('chip'), 'mouths'));
   return finish(g, a);
@@ -235,10 +241,13 @@ export function buildAdapter12v(M) {
   const relief = place(lathe([[0.0062, 0], [0.0056, 0.005], [0.0046, 0.013], [0.0036, 0.022], [0.0030, 0.024]], 14, 'x'), L / 2 - 0.0005, y0, 0);
   const pts = [V(L / 2 + 0.020, y0, 0), V(L / 2 + 0.036, y0 - 0.004, 0.003), V(L / 2 + 0.052, 0.0075, 0.012), V(L / 2 + 0.066, 0.0048, 0.022), V(L / 2 + 0.078, 0.0048, 0.026), V(L / 2 + 0.090, 0.0048, 0.026)];
   const cable = sweep(new THREE.CatmullRomCurve3(pts, false, 'centripetal').getPoints(26), 0.0024, 10);
-  g.add(mk(merge([relief, cable]), M.get('cableBlack'), 'lead'));
+  g.add(mk(relief, M.get('cableBlack'), 'relief'));
+  g.add(mk(cable, M.get('cableBlack'), 'lead'));
   const e = pts[pts.length - 1];
   g.add(mk(place(lathe([[0.0030, 0], [0.0046, 0.002], [0.0046, 0.020], [0.0034, 0.023]], 14, 'x'), e.x - 0.001, e.y, e.z), M.get('plasticBlack'), 'plugBoot'));
   metal.push(place(lathe([[0.00275, 0], [0.00275, 0.0095], [0.0022, 0.0105], [0.00105, 0.0105], [0.00105, 0.004]], 14, 'x'), e.x + 0.022, e.y, e.z));
-  g.add(mk(merge(metal), M.get('zinc'), 'contacts'));
-  return finish(g, { dcOut: V(e.x + 0.0325, e.y, e.z), acIn: V(-L / 2 - 0.001, H / 2, 0) });
+  g.add(mk(merge(metal.slice(0, 3)), M.get('zinc'), 'contacts'));
+  g.add(mk(metal[3], M.get('zinc'), 'plug'));
+  for (const o of g.children) if (['lead', 'plugBoot', 'plug'].includes(o.name)) o.userData.looseLead = true;
+  return finish(g, { dcOut: V(L / 2 + 0.022, y0, 0), acIn: V(-L / 2 - 0.001, H / 2, 0) });
 }

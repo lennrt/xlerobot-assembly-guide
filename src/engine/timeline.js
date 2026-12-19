@@ -1,7 +1,7 @@
 // Compiles the authored steps (tutorial/steps.js) into tweens over a flat channel state and
 // answers "what does the scene look like at step i, progress u?" for any (i, u). There is no
 // hidden simulation state: stateAt() starts from a snapshot taken at the step boundary and
-// applies that step's tweens, so scrubbing backwards, jumping chapters and (later) rendering
+// applies that step's tweens, so scrubbing backwards, jumping chapters and rendering
 // a video frame by frame all go through the same pure function.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { smooth, clamp01 } from './rig.js';
@@ -278,7 +278,8 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
       return null;
     };
 
-    for (const { act, start, end } of timed) {
+    for (const timing of timed) {
+      const { act, start, end } = timing;
       const a = norm(start);
       const b = norm(end);
       switch (act.do) {
@@ -311,11 +312,13 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
           });
           break;
         }
+        case 'lift':
         case 'seat': {
           const ids = expand(act.parts).filter((id) => partActive.has(id));
           ids.forEach((id) => {
+            if (act.do === 'lift') set(`p.${id}.off`, offsetFor(robot.parts[id].frame, act, robot.parts[id]), a);
             tween(`p.${id}.hl`, 1, a, a + (b - a) * 0.12);
-            tween(`p.${id}.seat`, 1, a, b, 'inOut');
+            tween(`p.${id}.seat`, act.do === 'lift' ? 0 : 1, a, b);
             touched.add(id);
           });
           for (const id of expand(act.with || [])) { tween(`p.${id}.hl`, 0.6, a, a + (b - a) * 0.12); touched.add(id); }
@@ -335,11 +338,25 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
           });
           break;
         }
+        case 'removeScrews':
+        case 'refitScrews': {
+          const id = act.id;
+          timing.setId = id;
+          if (!rig.screwSets.has(id)) { tl.warnings.push(`step ${st.id}: missing fasteners ${id}`); break; }
+          const refit = act.do === 'refitScrews';
+          const fade = 0.12 * (b - a);
+          tween(`s.${id}.hl`, 1, a, a + fade);
+          tween(`s.${id}.vis`, refit ? 1 : 0, refit ? a : b - fade, refit ? a + fade : b);
+          tween(`s.${id}.seat`, refit ? 1 : 0, refit ? a + fade : a, refit ? b : b - fade, 'linear');
+          touched.add('screws:' + id);
+          break;
+        }
         case 'screws': {
           const anchors = asArray(act.at).filter((x) => { if (!robot.anchors[x]) { tl.warnings.push(`step ${st.id}: unknown anchor ${x}`); return false; } return true; });
           if (!anchors.length) break;
           if (dims && !dims[act.kind]) { tl.warnings.push(`step ${st.id}: unknown screw size "${act.kind}"`); break; }
           const id = act.id || `${st.id}#${screwCounter++}`;
+          timing.setId = id;
           rig.ensureScrewSet({ id, kind: act.kind, anchors, turns: act.turns, proud: act.proud });
           if (act.ride) set(`s.${id}.ride`, act.ride, a);
           tween(`s.${id}.vis`, 1, a, a + (b - a) * 0.12);
@@ -453,7 +470,7 @@ export function compileTimeline({ chapters, variant, have = [], rig, spots = {},
     // The moment that sums the step up in one picture: every action done, what is new still
     // highlighted, and (if the step ends by parking its sub-assembly) before it is carried away.
     const stillU = Math.max(0, Math.min(focusU, fadeOutA - 1e-4));
-    return { ...st, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU, stillU };
+    return { ...st, actions: acts, timed, tweens, duration, touched: [...touched], touchedFrames: [...touchedFrames], placed, attached, pass, focusU, stillU };
   };
 
   // pass 0: whatever came assembled is built without being shown

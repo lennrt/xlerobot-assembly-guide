@@ -4,6 +4,7 @@
 // frame-exact video capture) trivial.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { frameChain } from './robot.js';
+import { makeSupports } from '../models/supports.js';
 
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
@@ -33,6 +34,8 @@ export class Rig {
     this._ghostFrame = -1;
     this.root = new THREE.Group();
     this.root.name = 'robot';
+    this.supports = makeSupports(materials);
+    this.root.add(this.supports);
     this.items = new Map(); // part id -> item
     this.frameWorld = new Map();
     this.frameOrder = [];
@@ -147,17 +150,21 @@ export class Rig {
     for (const s of this.screwSets.values()) { s.base = counts[s.kind] || 0; counts[s.kind] = s.base + s.anchors.length; }
     for (const [kind, n] of Object.entries(counts)) {
       const geo = this.screwGeometry(kind);
-      const mat = this.materials.get(kind.startsWith('M2') ? 'steel' : 'steelDark').clone();
-      mat.emissive = this.accent.clone();
-      mat.emissiveIntensity = 0;
+      const mat = this.materials.get(kind.startsWith('M2') || kind === 'M3 nut' ? 'steel' : 'steelDark').clone();
+      // A material is shared by all instances of this size. Vary the colour
+      // per screw so one new bolt never lights up the entire finished arm.
+      const metal = mat.color.clone();
+      mat.color.set(0xffffff);
+      mat.metalness = 0.68;
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       mesh.name = 'screws:' + kind;
       mesh.castShadow = true;
-      mesh.receiveShadow = false;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const white = new THREE.Color(1, 1, 1);
-      for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
+      mesh.userData.metal = metal;
+      mesh.userData.highlights = new Float32Array(n);
+      for (let i = 0; i < n; i++) mesh.setColorAt(i, metal);
       mesh.userData.dims = fastenerDims[kind];
       this.root.add(mesh);
       this.screwMeshes.set(kind, mesh);
@@ -250,6 +257,7 @@ export class Rig {
       const id = part.id;
       const vis = S.has(`p.${id}.vis`) ? S.get(`p.${id}.vis`) : 1;
       const stage = S.has(`p.${id}.stage`) ? S.get(`p.${id}.stage`) : 1;
+      if (part.matched) object.geometry = stage >= 1 && !S.has(`p.${id}.display`) ? part.matched : this.assets.meshes.get(part.mesh).geometry;
       const seat = S.has(`p.${id}.seat`) ? S.get(`p.${id}.seat`) : 1;
       if (vis <= 0.001) { object.visible = false; if (item.ghost) item.ghost.visible = false; continue; }
       object.visible = true;
@@ -292,6 +300,8 @@ export class Rig {
       const ride = S.get(`p.${id}.ride`);
       const rideD = ride ? this._rideOffset(S, ride, ex, 0) : null;
       if (rideD) { const e = object.matrix.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
+      const display = S.get(`p.${id}.display`);
+      if (display) object.matrix.copy(display);
       object.matrixWorldNeedsUpdate = true;
       const hl = S.get(`p.${id}.hl`) || 0;
       this._look(item, hl, vis);
@@ -317,7 +327,7 @@ export class Rig {
       }
       if (item.ghost) {
         item.ghost.visible = ga > 0.004;
-        if (item.ghost.visible) { item.ghost.userData.mat.opacity = 0.4 * ga; item.ghost.matrixWorldNeedsUpdate = true; }
+        if (item.ghost.visible) { item.ghost.userData.mat.opacity = 0.22 * ga; item.ghost.matrixWorldNeedsUpdate = true; }
       }
       if (item.tag) {
         const t = S.get(`p.${id}.tag`) || 0;
@@ -327,6 +337,7 @@ export class Rig {
     }
 
     this._evaluateScrews(S);
+    this.supports.userData.pose(this, S.get('x.supports'));
   }
 
   _ghost(item) {
@@ -399,7 +410,7 @@ export class Rig {
 
   _evaluateScrews(S) {
     const up = new THREE.Vector3(0, 1, 0);
-    for (const mesh of this.screwMeshes.values()) mesh.userData.maxHl = 0;
+    const tint = new THREE.Color();
     for (const set of this.screwSets.values()) {
       const mesh = this.screwMeshes.get(set.kind);
       if (!mesh) continue;
@@ -412,20 +423,23 @@ export class Rig {
       const rideId = S.get(`s.${set.id}.ride`);
       const rideD = rideId ? this._rideOffset(S, rideId, S.get('x.explode') || 0, 0) : null;
       const exScrew = (S.get('x.explode') || 0) * 0.03;
-      mesh.userData.maxHl = Math.max(mesh.userData.maxHl, hl);
+      tint.copy(mesh.userData.metal).lerp(this.accent, hl);
+      const nut = dims[4] === 'nut';
       for (let i = 0; i < n; i++) {
         const idx = set.base + i;
+        mesh.userData.highlights[idx] = hl;
+        mesh.setColorAt(idx, tint);
         if (vis <= 0.001) { _m.makeScale(0, 0, 0); mesh.setMatrixAt(idx, _m); continue; }
         // stagger: each screw runs in over a 55% window, offset through the set
         const w = n > 1 ? 0.55 : 1;
         const start = n > 1 ? (i / (n - 1)) * (1 - w) : 0;
         const u = smooth(clamp01((seat - start) / w));
         const { pos, dir } = this.anchorWorld(set.anchors[i], _p, _p2);
-        const travel = (len + 0.022) * (1 - u) + (set.proud || 0) + exScrew;
+        const travel = (len + (set.kind === 'clipNut' ? 0.005 : nut ? 0.013 : 0.017)) * (1 - u) + (set.proud || 0) + exScrew;
         pos.addScaledVector(dir, -travel);
         if (rideD) pos.add(rideD);
         _q.setFromUnitVectors(_down, dir);
-        _q2.setFromAxisAngle(up, (1 - u) * Math.PI * 2 * (set.turns ?? 3));
+        _q2.setFromAxisAngle(up, (1 - u) * Math.PI * 2 * (set.turns ?? (nut ? 0 : 2.5)));
         _q.multiply(_q2);
         const sc = 0.001 + 0.999 * smooth(clamp01(vis * 1.5));
         _s2.set(sc, sc, sc);
@@ -433,8 +447,8 @@ export class Rig {
         mesh.setMatrixAt(idx, _m);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
     }
-    for (const mesh of this.screwMeshes.values()) mesh.material.emissiveIntensity = 0.5 * mesh.userData.maxHl;
   }
 
   _look(item, hl, op) {
@@ -449,9 +463,9 @@ export class Rig {
         mesh.userData.fxMat.emissive = this.accent.clone();
       }
       const fx = mesh.userData.fxMat;
-      fx.color.copy(mesh.userData.baseMat.color);
+      fx.color.copy(mesh.userData.baseMat.color).lerp(this.accent, 0.68 * hl);
       fx.emissive.copy(this.accent);
-      fx.emissiveIntensity = (mesh.userData.baseMat.emissiveIntensity || 0) * (mesh.userData.baseMat.emissive?.getHex() ? 1 : 0) + hl * 0.42;
+      fx.emissiveIntensity = hl * 0.055;
       if (hl <= 0.004 && mesh.userData.baseMat.emissive) { fx.emissive.copy(mesh.userData.baseMat.emissive); fx.emissiveIntensity = mesh.userData.baseMat.emissiveIntensity; }
       const baseOp = mesh.userData.baseMat.opacity ?? 1;
       fx.opacity = baseOp * op;
@@ -466,7 +480,6 @@ export class Rig {
   setAccent(hex) {
     this.accent.set(hex);
     for (const item of this.items.values()) item.look.init = false;
-    for (const mesh of this.screwMeshes.values()) mesh.material.emissive.copy(this.accent);
   }
 
   // After a filament change the shared base materials have new colours; fx clones copy them

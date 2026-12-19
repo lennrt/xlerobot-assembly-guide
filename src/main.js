@@ -442,7 +442,7 @@ function syncViewButtons() {
 // ------------------------------------------------------------------------------- step sheet
 const SCREW_SVG = (kind) => {
   const d = SCREWS[kind];
-  if (!d) return '<svg width="34" height="20" viewBox="0 0 34 20" aria-hidden="true"><path d="M8 4h10l5 6-5 6H8l-5-6z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+  if (!d || d[4] === 'nut') return '<svg width="34" height="20" viewBox="0 0 34 20" aria-hidden="true"><path d="M8 4h10l5 6-5 6H8l-5-6z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
   // drawn to one common scale so the sizes can be compared: 1 mm = 2.2 px (capped)
   const k = 2200;
   const len = Math.min(40, d[1] * k);

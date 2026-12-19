@@ -1,7 +1,7 @@
 {
  "version": 1,
  "units": "metres",
- "bytes": 2484824,
+ "bytes": 5865164,
  "meshes": {
   "so101_base": {
    "v": 7513,
@@ -24,20 +24,20 @@
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/base_so101_v2.stl"
   },
   "so101_base_motor_holder": {
-   "v": 6542,
-   "tris": 9000,
+   "v": 20032,
+   "tris": 37540,
    "pos": 124200,
-   "nrm": 163452,
-   "idx": 183080,
+   "nrm": 244392,
+   "idx": 304488,
    "idxType": "u16",
    "center": [
-    0.0014735,
-    0.0537999,
+    0.0014737,
+    0.0538,
     0.0193
    ],
    "half": [
-    0.0238235,
-    0.0157001,
+    0.0238237,
+    0.0157,
     0.0401
    ],
    "scale": 0.0401,
@@ -46,9 +46,9 @@
   "so101_board_plate": {
    "v": 1273,
    "tris": 1254,
-   "pos": 237080,
-   "nrm": 244720,
-   "idx": 248540,
+   "pos": 529728,
+   "nrm": 537368,
+   "idx": 541188,
    "idxType": "u16",
    "center": [
     0.0,
@@ -64,171 +64,171 @@
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/waveshare_mounting_plate_so101_v2.stl"
   },
   "so101_shoulder": {
-   "v": 7974,
-   "tris": 8000,
-   "pos": 256064,
-   "nrm": 303908,
-   "idx": 327832,
+   "v": 13170,
+   "tris": 17672,
+   "pos": 548712,
+   "nrm": 627732,
+   "idx": 667244,
    "idxType": "u16",
    "center": [
-    -0.0298274,
-    0.0425136,
+    -0.0299,
+    0.0423,
     0.0
    ],
    "half": [
-    0.0300084,
-    0.0423137,
+    0.0299,
+    0.0421,
     0.023
    ],
-   "scale": 0.042313657,
+   "scale": 0.042099999,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/rotation_pitch_so101_v1.stl"
   },
   "so101_shoulder_motor_holder": {
-   "v": 5823,
-   "tris": 7000,
-   "pos": 375832,
-   "nrm": 410772,
-   "idx": 428244,
+   "v": 13125,
+   "tris": 22586,
+   "pos": 773276,
+   "nrm": 852028,
+   "idx": 891404,
    "idxType": "u16",
    "center": [
-    -0.0398864,
-    -0.0359916,
-    -0.0013381
+    -0.0398499,
+    -0.0360485,
+    -0.0013402
    ],
    "half": [
-    0.0140723,
-    0.0191075,
-    0.027539
+    0.014,
+    0.0190485,
+    0.0275402
    ],
-   "scale": 0.027538973,
+   "scale": 0.027540222,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/motor_holder_so101_base_v1.stl"
   },
   "so101_upper_arm": {
-   "v": 8692,
-   "tris": 9000,
-   "pos": 470244,
-   "nrm": 522396,
-   "idx": 548472,
+   "v": 17679,
+   "tris": 26068,
+   "pos": 1026920,
+   "nrm": 1132996,
+   "idx": 1186036,
    "idxType": "u16",
    "center": [
-    0.0052461,
-    0.0127423,
-    -0.0019576
+    0.006,
+    0.01225,
+    -0.00195
    ],
    "half": [
-    0.0718389,
-    0.0128084,
-    0.0336812
+    0.071085,
+    0.01225,
+    0.03365
    ],
-   "scale": 0.071838914,
+   "scale": 0.071084987,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/upper_arm_so101_v1.stl"
   },
   "so101_forearm": {
-   "v": 8926,
-   "tris": 10000,
-   "pos": 602472,
-   "nrm": 656028,
-   "idx": 682808,
+   "v": 23620,
+   "tris": 39516,
+   "pos": 1342444,
+   "nrm": 1484164,
+   "idx": 1555024,
    "idxType": "u16",
    "center": [
-    0.0111415,
-    -0.0321965,
-    -0.0019994
+    0.0115,
+    -0.032,
+    -0.002
    ],
    "half": [
-    0.0657529,
-    0.0121966,
-    0.0322006
+    0.0653499,
+    0.012,
+    0.0322
    ],
-   "scale": 0.065752934,
+   "scale": 0.065349907,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/under_arm_so101_v1.stl"
   },
   "so101_wrist_motor_holder": {
-   "v": 5924,
-   "tris": 7000,
-   "pos": 742808,
-   "nrm": 778352,
-   "idx": 796124,
+   "v": 12730,
+   "tris": 21042,
+   "pos": 1792120,
+   "nrm": 1868500,
+   "idx": 1906692,
    "idxType": "u16",
    "center": [
-    -0.0398627,
-    -0.035392,
-    -0.0019953
+    -0.0398499,
+    -0.03545,
+    -0.0019955
    ],
    "half": [
-    0.0140435,
-    0.018508,
-    0.0281957
+    0.014,
+    0.01845,
+    0.0281955
    ],
-   "scale": 0.02819571,
+   "scale": 0.028195483,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/motor_holder_so101_wrist_v1.stl"
   },
   "so101_wrist": {
-   "v": 9482,
-   "tris": 12924,
-   "pos": 838124,
-   "nrm": 895016,
-   "idx": 923464,
+   "v": 32492,
+   "tris": 53994,
+   "pos": 2032944,
+   "nrm": 2227896,
+   "idx": 2325372,
    "idxType": "u16",
    "center": [
-    0.0043295,
-    -0.0021936,
-    -0.0002373
+    0.00405,
+    -0.0021701,
+    0.0010846
    ],
    "half": [
-    0.0314295,
-    0.0178533,
-    0.0380939
+    0.03115,
+    0.0178299,
+    0.038913
    ],
-   "scale": 0.038093888,
+   "scale": 0.038913032,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/wrist_roll_pitch_so101_v2.stl"
   },
   "so101_gripper": {
-   "v": 12574,
-   "tris": 14172,
-   "pos": 1001008,
-   "nrm": 1076452,
-   "idx": 1114176,
+   "v": 20977,
+   "tris": 28796,
+   "pos": 2649336,
+   "nrm": 2775200,
+   "idx": 2838132,
    "idxType": "u16",
    "center": [
-    -0.0026958,
+    -0.0026,
     0.0017818,
-    0.0533875
+    0.0526624
    ],
    "half": [
-    0.0325042,
+    0.0326,
     0.026,
-    0.0530958
+    0.0527126
    ],
-   "scale": 0.053095818,
+   "scale": 0.052712646,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/wrist_roll_follower_so101_v1.stl"
   },
   "so101_jaw": {
-   "v": 9287,
-   "tris": 10168,
-   "pos": 1199208,
-   "nrm": 1254932,
-   "idx": 1282796,
+   "v": 19248,
+   "tris": 28270,
+   "pos": 3010908,
+   "nrm": 3126396,
+   "idx": 3184140,
    "idxType": "u16",
    "center": [
-    -0.0011499,
-    -0.0365873,
-    0.0003394
+    -0.001151,
+    -0.0360027,
+    0.0
    ],
    "half": [
-    0.0112646,
-    0.046582,
-    0.0243562
+    0.011149,
+    0.0459973,
+    0.024
    ],
-   "scale": 0.046581996,
+   "scale": 0.045997333,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/moving_jaw_so101_v1.stl"
   },
   "so101_cam_mount": {
    "v": 2800,
    "tris": 3476,
-   "pos": 1343804,
-   "nrm": 1360604,
-   "idx": 1369004,
+   "pos": 3353760,
+   "nrm": 3370560,
+   "idx": 3378960,
    "idxType": "u16",
    "center": [
     -0.0310467,
@@ -246,9 +246,9 @@
   "uvc_camera": {
    "v": 2130,
    "tris": 2575,
-   "pos": 1389860,
-   "nrm": 1402640,
-   "idx": 1409032,
+   "pos": 3399816,
+   "nrm": 3412596,
+   "idx": 3418988,
    "idxType": "u16",
    "center": [
     0.0,
@@ -264,31 +264,31 @@
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/wrist_camera_so101_v1.stl"
   },
   "servo_body": {
-   "v": 6262,
-   "tris": 6000,
-   "pos": 1424484,
-   "nrm": 1462056,
-   "idx": 1480844,
+   "v": 11740,
+   "tris": 16040,
+   "pos": 3434440,
+   "nrm": 3504880,
+   "idx": 3540100,
    "idxType": "u16",
    "center": [
     0.0,
     0.0,
-    0.0004059
+    0.0004
    ],
    "half": [
     0.0227,
     0.0124,
-    0.0198059
+    0.0198
    ],
    "scale": 0.022700001,
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/sts3215_03a_no_horn_v1.stl (horn cut off)"
   },
   "servo_horn": {
-   "v": 1523,
-   "tris": 1506,
-   "pos": 1516844,
-   "nrm": 1525984,
-   "idx": 1530556,
+   "v": 1993,
+   "tris": 2010,
+   "pos": 3636340,
+   "nrm": 3648300,
+   "idx": 3654280,
    "idxType": "u16",
    "center": [
     0.0125,
@@ -304,11 +304,11 @@
    "source": "TheRobotStudio/SO-ARM100@141aea7bcac2 Simulation/SO101/assets/sts3215_03a_no_horn_v1.stl (horn disc only)"
   },
   "xle_gimbal_yaw": {
-   "v": 4329,
-   "tris": 4837,
-   "pos": 1539592,
-   "nrm": 1565568,
-   "idx": 1578556,
+   "v": 9923,
+   "tris": 12155,
+   "pos": 3666340,
+   "nrm": 3725880,
+   "idx": 3755652,
    "idxType": "u16",
    "center": [
     0.020804,
@@ -321,14 +321,14 @@
     0.0197179
    ],
    "scale": 0.027012062,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #4"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #4"
   },
   "xle_neck": {
-   "v": 8193,
-   "tris": 9328,
-   "pos": 1607580,
-   "nrm": 1656740,
-   "idx": 1681320,
+   "v": 20126,
+   "tris": 25840,
+   "pos": 3828584,
+   "nrm": 3949340,
+   "idx": 4009720,
    "idxType": "u16",
    "center": [
     0.0234622,
@@ -341,14 +341,14 @@
     0.1212626
    ],
    "scale": 0.121262627,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #5"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #5"
   },
   "xle_gimbal_base": {
-   "v": 7293,
-   "tris": 9087,
-   "pos": 1737288,
-   "nrm": 1781048,
-   "idx": 1802928,
+   "v": 20326,
+   "tris": 33502,
+   "pos": 4164760,
+   "nrm": 4286716,
+   "idx": 4347696,
    "idxType": "u16",
    "center": [
     0.0117476,
@@ -361,14 +361,14 @@
     0.02985
    ],
    "scale": 0.0323,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #6"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #6"
   },
   "xle_head_bracket_a": {
-   "v": 3887,
-   "tris": 3850,
-   "pos": 1857452,
-   "nrm": 1880776,
-   "idx": 1892440,
+   "v": 7919,
+   "tris": 7916,
+   "pos": 4548708,
+   "nrm": 4596224,
+   "idx": 4619984,
    "idxType": "u16",
    "center": [
     -0.1101596,
@@ -381,34 +381,34 @@
     0.0322098
    ],
    "scale": 0.032209831,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #7"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #7"
   },
   "xle_head_bracket_b": {
-   "v": 3582,
-   "tris": 3712,
-   "pos": 1915540,
-   "nrm": 1937032,
-   "idx": 1947780,
+   "v": 7849,
+   "tris": 8576,
+   "pos": 4667480,
+   "nrm": 4714576,
+   "idx": 4738124,
    "idxType": "u16",
    "center": [
     -0.1628105,
     -0.0804833,
-    1.1809506
+    1.1809543
    ],
    "half": [
     0.0123527,
     0.0318048,
-    0.0236469
+    0.0236432
    ],
    "scale": 0.031804845,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #8"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #8"
   },
   "xle_armbase_a": {
-   "v": 3918,
-   "tris": 3750,
-   "pos": 1970052,
-   "nrm": 1993560,
-   "idx": 2005316,
+   "v": 7560,
+   "tris": 7618,
+   "pos": 4789580,
+   "nrm": 4834940,
+   "idx": 4857620,
    "idxType": "u16",
    "center": [
     0.0217767,
@@ -421,14 +421,14 @@
     0.0412
    ],
    "scale": 0.09985,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #9"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #9"
   },
   "xle_turntable_a": {
-   "v": 2410,
-   "tris": 2344,
-   "pos": 2027816,
-   "nrm": 2042276,
-   "idx": 2049508,
+   "v": 4564,
+   "tris": 4564,
+   "pos": 4903328,
+   "nrm": 4930712,
+   "idx": 4944404,
    "idxType": "u16",
    "center": [
     0.0213267,
@@ -441,14 +441,14 @@
     0.0063
    ],
    "scale": 0.055,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #10"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #10"
   },
   "xle_armbase_b": {
-   "v": 3774,
-   "tris": 3534,
-   "pos": 2063572,
-   "nrm": 2086216,
-   "idx": 2097540,
+   "v": 7022,
+   "tris": 6846,
+   "pos": 4971788,
+   "nrm": 5013920,
+   "idx": 5034988,
    "idxType": "u16",
    "center": [
     0.021734,
@@ -461,14 +461,14 @@
     0.0412
    ],
    "scale": 0.0981,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #11"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #11"
   },
   "xle_turntable_b": {
-   "v": 2410,
-   "tris": 2344,
-   "pos": 2118744,
-   "nrm": 2133204,
-   "idx": 2140436,
+   "v": 4564,
+   "tris": 4564,
+   "pos": 5076064,
+   "nrm": 5103448,
+   "idx": 5117140,
    "idxType": "u16",
    "center": [
     0.0213267,
@@ -481,14 +481,14 @@
     0.0063
    ],
    "scale": 0.055,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #12"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #12"
   },
   "xle_center_base": {
-   "v": 2554,
-   "tris": 2372,
-   "pos": 2154500,
-   "nrm": 2169824,
-   "idx": 2177488,
+   "v": 4738,
+   "tris": 4556,
+   "pos": 5144524,
+   "nrm": 5172952,
+   "idx": 5187168,
    "idxType": "u16",
    "center": [
     0.0074267,
@@ -501,14 +501,14 @@
     0.0324794
    ],
    "scale": 0.07525,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #13"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_armbase.step solid #13"
   },
   "xle_wheel_mount_a": {
-   "v": 3896,
-   "tris": 4356,
-   "pos": 2191720,
-   "nrm": 2215096,
-   "idx": 2226784,
+   "v": 8520,
+   "tris": 10622,
+   "pos": 5214504,
+   "nrm": 5265624,
+   "idx": 5291184,
    "idxType": "u16",
    "center": [
     -0.4065,
@@ -521,14 +521,14 @@
     0.0515
    ],
    "scale": 0.0515,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #0"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #0"
   },
   "xle_wheel_mount_b": {
-   "v": 3895,
-   "tris": 4354,
-   "pos": 2252920,
-   "nrm": 2276292,
-   "idx": 2287980,
+   "v": 8524,
+   "tris": 10630,
+   "pos": 5354916,
+   "nrm": 5406060,
+   "idx": 5431632,
    "idxType": "u16",
    "center": [
     -0.3095,
@@ -541,14 +541,14 @@
     0.0515
    ],
    "scale": 0.0515,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #1"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #1"
   },
   "xle_hub_a": {
-   "v": 3032,
-   "tris": 3480,
-   "pos": 2314104,
-   "nrm": 2332296,
-   "idx": 2341392,
+   "v": 6540,
+   "tris": 8096,
+   "pos": 5495412,
+   "nrm": 5534652,
+   "idx": 5554272,
    "idxType": "u16",
    "center": [
     -0.49075,
@@ -557,18 +557,18 @@
    ],
    "half": [
     0.0117293,
-    0.0299999,
+    0.0299957,
     0.0299666
    ],
-   "scale": 0.02999993,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #2"
+   "scale": 0.029995746,
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #2"
   },
   "xle_hub_b": {
-   "v": 3032,
-   "tris": 3480,
-   "pos": 2362272,
-   "nrm": 2380464,
-   "idx": 2389560,
+   "v": 6540,
+   "tris": 8096,
+   "pos": 5602848,
+   "nrm": 5642088,
+   "idx": 5661708,
    "idxType": "u16",
    "center": [
     -0.22525,
@@ -577,58 +577,58 @@
    ],
    "half": [
     0.0117293,
-    0.0299999,
+    0.0299957,
     0.0299666
    ],
-   "scale": 0.02999993,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #3"
+   "scale": 0.029995746,
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #3"
   },
   "xle_cap_a": {
-   "v": 2035,
-   "tris": 2064,
-   "pos": 2410440,
-   "nrm": 2422652,
-   "idx": 2428760,
+   "v": 4286,
+   "tris": 4426,
+   "pos": 5710284,
+   "nrm": 5736000,
+   "idx": 5748860,
    "idxType": "u16",
    "center": [
     -0.5336509,
     0.12265,
-    0.8231358
+    0.8231148
    ],
    "half": [
     0.0075,
-    0.0299999,
-    0.0299374
+    0.0299957,
+    0.0299584
    ],
-   "scale": 0.02999993,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #4"
+   "scale": 0.029995746,
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #4"
   },
   "xle_cap_b": {
-   "v": 2035,
-   "tris": 2064,
-   "pos": 2441144,
-   "nrm": 2453356,
-   "idx": 2459464,
+   "v": 4286,
+   "tris": 4426,
+   "pos": 5775416,
+   "nrm": 5801132,
+   "idx": 5813992,
    "idxType": "u16",
    "center": [
     -0.1823491,
     0.12265,
-    0.8231358
+    0.8231148
    ],
    "half": [
     0.0075,
-    0.0299999,
-    0.0299374
+    0.0299957,
+    0.0299584
    ],
-   "scale": 0.02999993,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #5"
+   "scale": 0.029995746,
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #5"
   },
   "xle_clip_a": {
-   "v": 446,
-   "tris": 412,
-   "pos": 2471848,
-   "nrm": 2474524,
-   "idx": 2475864,
+   "v": 834,
+   "tris": 800,
+   "pos": 5840548,
+   "nrm": 5845552,
+   "idx": 5848056,
    "idxType": "u16",
    "center": [
     -0.3665,
@@ -641,14 +641,14 @@
     0.023055
    ],
    "scale": 0.023055,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #6"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #6"
   },
   "xle_clip_b": {
-   "v": 446,
-   "tris": 412,
-   "pos": 2478336,
-   "nrm": 2481012,
-   "idx": 2482352,
+   "v": 834,
+   "tris": 800,
+   "pos": 5852856,
+   "nrm": 5857860,
+   "idx": 5860364,
    "idxType": "u16",
    "center": [
     -0.3495,
@@ -661,7 +661,7 @@
     0.023055
    ],
    "scale": 0.023055,
-   "source": "Vector-Wangel/XLeRobot@de51ed34cfe2 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #7"
+   "source": "Vector-Wangel/XLeRobot@7af6d5638439 hardware/step/XLeRobot_040/XLeRobot040_dualwheelbase.step solid #7"
   }
  }
 }

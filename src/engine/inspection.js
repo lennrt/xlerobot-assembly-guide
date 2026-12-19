@@ -1,0 +1,112 @@
+// A second view for each real fastening operation. Work from the evaluated
+// screw transform so loose motors, lifted jaws and inverted carts all work.
+import * as T from '../../vendor/three/three.module.min.js';
+import { shotState, fitCamera } from './director.js';
+import { SCREWS } from '../models/dims.js';
+import { fastenerName } from '../../tutorial/summary.js';
+
+const V = (...v) => new T.Vector3(...v);
+const up = V(0, 1, 0);
+export function fixingViews(ctx, i) {
+  const st = ctx.tl.steps[i];
+  const result = [];
+  for (const { act, start, end, setId } of st.timed) {
+    if (!setId) continue;
+    const set = ctx.rig.screwSets.get(setId);
+    const a = set.anchors[0];
+    const nut = SCREWS[set.kind][4] === 'nut';
+    const remove = act.do === 'removeScrews';
+    const refit = act.do === 'refitScrews';
+    const face = set.kind === 'clipNut' ? 'Lower tray hidden'
+      : set.kind === 'M3shell' ? (a.endsWith('0') ? 'Right flange' : 'Left flange')
+      : /driveRing|:drive\d|caseTop/.test(a) ? 'Drive side'
+      : /idlerRing|:idler\d|caseBottom/.test(a) ? 'Reverse side'
+      : a.includes(':driveCentre') ? 'Centre screw'
+      : /:side[01]/.test(a) ? (a.endsWith('0') ? 'First side' : 'Other side')
+      : /^.[.]camMount:nut/.test(a) ? 'Inside the jaw'
+      : /:nut[0-3]$/.test(a) && st.id === 't.tables' ? (a[0] === 'L' ? 'Left disc' : 'Right disc')
+      : nut ? 'Nut side' : 'Screw side';
+    const action = remove ? 'Remove' : refit ? 'Refit' : nut ? 'Seat' : 'Fit';
+    const count = set.anchors.length;
+    const label = fastenerName(set.kind);
+    result.push({ setId, face, action, count, label, nut, remove, refit, anchor: a,
+      start: start / st.duration, end: end / st.duration, seated: (remove ? start : end) / st.duration });
+  }
+  return result;
+}
+
+export function fixingPoints(ctx, i, view) {
+  const set = ctx.rig.screwSets.get(view.setId);
+  const { geometry } = ctx.rig.screwMeshes.get(set.kind);
+  const [, len, diam, height] = SCREWS[set.kind];
+  const S = shotState(ctx, i, view.seated);
+  ctx.rig.evaluate(S);
+  const mesh = ctx.rig.screwMeshes.get(set.kind);
+  const m = new T.Matrix4();
+  const points = [], heads = [];
+  const span = view.nut ? 0.013 + len : len + 0.017;
+  const axis = V();
+  const r = diam * 0.53;
+  for (let j = 0; j < set.anchors.length; ++j) {
+    mesh.getMatrixAt(set.base + j, m);
+    if (Math.abs(m.determinant()) < 0.9) throw new Error('Missing fastener ' + view.setId);
+    const n = up.clone().transformDirection(m);
+    const head = V(0, Math.max(geometry.boundingBox.max.y, height), 0).applyMatrix4(m);
+    const base = V().setFromMatrixPosition(m);
+    axis.add(n);
+    heads.push({ n, head, base });
+    for (const x of [-r, r]) for (const y of [-0.003, height + span]) for (const z of [-r, r]) {
+      points.push(V(x, y, z).applyMatrix4(m));
+    }
+  }
+  return { axis: axis.normalize(), heads, points };
+}
+
+// The default oblique view exposes both the travel and the head. For recessed
+// bolts use the more nearly axial view indicated by the clearance test.
+const angles = {
+  'L.s1:caseTop0': [0, 1, 0.17],
+  'L.s1:caseBottom0': [-0.07, -1, 0.18],
+  'L.s2:caseTop0': [-1, -0.16, 0.04],
+  'L.s2:caseBottom0': [1, 0.22, 0.08],
+  'L.s3:caseTop0': [-1, 0, 0.18],
+  'L.s3:caseBottom0': [1, 0.08, -0.21],
+  'L.s4:caseTop0': [-1, -0.15, 0],
+  'L.s4:caseBottom0': [1, 0, 0.18],
+  'H.s8:caseBottom0': [-1, -0.21, 0],
+  'H.bracket:drive0': [1, 0, -0.23],
+  'H.bracket:idler0': [-1, 0, -0.23],
+  'H.cam:screw0': [0, -0.29, 1],
+  'top:centre0': [-0.33, 1, 0.1],
+  'top:centre3': [0.33, 1, 0.1],
+  'top:centre0Nut': [0, -1, -0.42],
+  'top:neck0': [0, 1, 0.29],
+  'top:neck0Nut': [0, -1, -0.075],
+  'head:neck0': [0, 1, -0.88],
+  'head:nut0': [-0.539, -0.647, 0.539],
+  'L:nut0': [0, -1, 0.19],
+  'tableL:lock0': [0, -1, -0.42],
+  'tableR:lock0': [0, -1, -0.42],
+  'L:foot0': [0, 1, -0.42],
+  'WL:cap0': [1, 0.23, 0],
+  'WR:cap0': [-1, 0.23, 0],
+};
+export function fixingAngle(view, axis) {
+  const key = view.anchor.replace(/^R[.:]/, (m) => 'L' + m[1]);
+  const custom = angles[key];
+  if (custom) return custom;
+  if (key.includes('.s6:case')) return axis.clone().addScaledVector(up, Math.sign(axis.x) * 0.21).toArray();
+  if (/\.(s2|s3|s4):.*Ring/.test(key)) return axis.clone().add(V(0, 0.07, 0.19)).toArray();
+  const tangent = Math.abs(axis.y) > 0.8 ? V(0.34, 0, 0.54)
+    : Math.abs(axis.x) > 0.8 ? V(0, 0.45, 0.37) : V(0.47, 0.38, 0);
+  return axis.clone().add(tangent).normalize().toArray();
+}
+
+export function fixingCamera(ctx, i, index, opt) {
+  const view = fixingViews(ctx, i)[index];
+  if (!view) throw new Error('Unknown fastening view ' + ctx.tl.steps[i].id + '/' + index);
+  const { points, axis } = fixingPoints(ctx, i, view);
+  return fitCamera(points, opt.view || fixingAngle(view, axis), {
+    minimum: view.count === 1 ? 0.047 : view.count === 2 ? 0.055 : 0.052, pad: 1.22, ...opt,
+  });
+}

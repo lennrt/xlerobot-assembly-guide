@@ -176,14 +176,17 @@ class Pack:
 
 # ----------------------------------------------------------------------------- STEP via OCCT
 
-def step_solids(path, lin_mm=0.12, ang=0.4):
+def step_solids(path, lin_mm=0.035, ang=0.18):
     """Yield (index, name_path, trimesh in mm, analytic features) for each leaf solid."""
     from OCP.STEPCAFControl import STEPCAFControl_Reader
     from OCP.TDocStd import TDocStd_Document
     from OCP.TCollection import TCollection_ExtendedString
     from OCP.XCAFDoc import XCAFDoc_DocumentTool
     from OCP.TDF import TDF_Label
-    from OCP.collections import Sequence_TDF_Label
+    try:
+        from OCP.collections import Sequence_TDF_Label
+    except ImportError:  # cadquery-ocp 7.8
+        from OCP.TDF import TDF_LabelSequence as Sequence_TDF_Label
     from OCP.TDataStd import TDataStd_Name
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopAbs import TopAbs_SOLID, TopAbs_FACE, TopAbs_REVERSED
@@ -217,7 +220,7 @@ def step_solids(path, lin_mm=0.12, ang=0.4):
         tor = collections.OrderedDict()
         ex = TopExp_Explorer(solid, TopAbs_FACE)
         while ex.More():
-            face = TopoDS.Face(ex.Current())
+            face = (TopoDS.Face if hasattr(TopoDS, "Face") else TopoDS.Face_s)(ex.Current())
             loc = TopLoc_Location()
             tri = BRep_Tool.Triangulation_s(face, loc)
             pts = None
@@ -248,7 +251,7 @@ def step_solids(path, lin_mm=0.12, ang=0.4):
                     d = -d
                 t = (pts - p0) @ d
                 foot = p0 - (p0 @ d) * d  # axis point closest to the origin: canonical per axis
-                key = (round(c.Radius(), 3), tuple(np.round(foot, 2)), tuple(np.round(d, 3)))
+                key = (round(c.Radius(), 3), tuple(np.round(foot, 2)), tuple(np.round(d, 8)))
                 lo, hi = float(t.min() + p0 @ d), float(t.max() + p0 @ d)
                 if key in cyl:
                     cyl[key][0] = min(cyl[key][0], lo)
@@ -398,8 +401,8 @@ def register(mesh_src, mesh_dst):
     """ICP of one tessellation of a part onto another tessellation of the same part.
     Tries the 24 axis-aligned starting rotations; returns (matrix, rms error)."""
     from scipy.spatial import cKDTree
-    ps = mesh_src.sample(6000)
-    pd = mesh_dst.sample(20000)
+    ps, _ = trimesh.sample.sample_surface(mesh_src, 6000, seed=61)
+    pd, _ = trimesh.sample.sample_surface(mesh_dst, 20000, seed=17)
     tree = cKDTree(pd)
     cs, cd = ps.mean(0), pd.mean(0)
     best = (None, 1e9)
@@ -442,6 +445,7 @@ def main():
     ap.add_argument("--so-arm100", required=True)
     ap.add_argument("--xlerobot", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--compact", action="store_true", help="decimate the arm meshes for a lighter download")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     pack = Pack()
@@ -455,12 +459,12 @@ def main():
         m = trimesh.load(os.path.join(assets, fn), force="mesh", process=True)
         if scale != 1.0:
             m.apply_scale(scale)
-        pack.add(name, m, so_src + fn, target)
+        pack.add(name, m, so_src + fn, target if args.compact else None)
 
     print("servo")
     body, horn = split_servo(os.path.join(assets, "sts3215_03a_no_horn_v1.stl"))
-    pack.add("servo_body", body, so_src + "sts3215_03a_no_horn_v1.stl (horn cut off)", 6000)
-    pack.add("servo_horn", horn, so_src + "sts3215_03a_no_horn_v1.stl (horn disc only)", 900)
+    pack.add("servo_body", body, so_src + "sts3215_03a_no_horn_v1.stl (horn cut off)", 6000 if args.compact else None)
+    pack.add("servo_horn", horn, so_src + "sts3215_03a_no_horn_v1.stl (horn disc only)", 900 if args.compact else None)
 
     cad = {
         "units": "metres",
