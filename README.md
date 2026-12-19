@@ -1,16 +1,25 @@
-# XLeRobot assembly guide
+# XLeRobot 0.4.0 assembly guide
 
-An interactive 3D supplement to the official assembly instructions for the XLeRobot 0.4.0 dual-arm kit (dual arm + base expansion), meant to be useful at the workbench. It shows every part laid out, an exploded view, and then each part being fitted in order, one step at a time, with checklists, search and a printable manual. It is a static web page built on three.js: it needs no server-side code and does not talk to the robot.
+[![XLeRobot waves to the camera in the revised two-wheel assembly film](docs/video/hello.jpg)](docs/video/hello.jpg)
 
-This is an **unofficial** guide. It is not produced or endorsed by the kit's makers or sellers. Start with the official material and use this alongside it:
+**[Run the interactive guide](#run-it)** · [Watch the build](#watch-the-build) · [Read or print the instructions](#read-or-print-the-steps) · [Sources](#sources)
 
-- **Official 0.4.0 assembly video** by WowRobo (45 min): [YouTube](https://www.youtube.com/watch?v=4bXCFw57T60) · [Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)
-- **XLeRobot documentation**: [home](https://xlerobot.readthedocs.io/en/latest/) · [assembly](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble.html) · [dual-wheel (0.4.0) page](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble_2wheel.html) · [GitHub](https://github.com/Vector-Wangel/XLeRobot)
-- **SO-101 arm guide**: [LeRobot SO-101](https://huggingface.co/docs/lerobot/so101)
+Build the two-wheel servo version on a workbench or an IKEA RÅSKOG cart. Start with loose SO-101 parts or preassembled arms. Inspect the work from any angle, replay an operation and check your progress. The guide runs locally in your browser and sends no commands to the robot.
 
-Where this guide and the official material disagree, trust the official material, and please [report it](#found-a-wrong-step).
+> [!IMPORTANT]
+> This unofficial guide supplements the manufacturer's instructions. Compare the motor voltage, printed parts and fasteners with your kit before fitting anything. The reference drive clip and mount have different hole spacings. Stop if your parts do not match.
+
+Use the official references alongside the guide.
+
+- **WowRobo assembly video** · [YouTube](https://www.youtube.com/watch?v=4bXCFw57T60) · [Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)
+- **XLeRobot** · [Two-wheel assembly](https://xlerobot.readthedocs.io/en/latest/hardware/getting_started/assemble_2wheel.html) · [Documentation](https://xlerobot.readthedocs.io/en/latest/) · [Hardware and software](https://github.com/Vector-Wangel/XLeRobot)
+- **SO-101** · [Follower arm instructions](https://huggingface.co/docs/lerobot/so101)
+
+If the instructions conflict, follow the official material for your revision and [report the difference](#found-a-wrong-step).
 
 ## Watch the build
+
+The [new opening frame](docs/video/hello.jpg) comes from the [1440p production](tools/studio/README.md). The earlier videos below are retained until the new films have passed playback checks.
 
 Two videos of the with-cart build, every step in order. Click a picture to open the file, then play it there or download it.
 
