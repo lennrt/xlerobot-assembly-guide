@@ -33,7 +33,7 @@ The robot waves, taps its gripper twice, then comes apart and reassembles. The j
 
 Both excerpts are 1440p with English narration and selectable captions. Your browser may download the MP4 when you select a film.
 
-The new full-length films are rendering. The earlier 720p cart videos for [loose arms](docs/video/xlerobot-assembly-with-cart.mp4) and [assembled arms](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4) follow the previous step order. Use the illustrated instructions below for the revised build.
+The revised 1440p release currently includes the two excerpts above. [Render the full films locally](tools/studio/README.md). The earlier 720p cart videos for [loose arms](docs/video/xlerobot-assembly-with-cart.mp4) and [assembled arms](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4) follow the previous step order. Use the illustrated instructions below for the revised build.
 
 ## Read or print the steps
 
