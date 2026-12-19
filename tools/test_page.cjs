@@ -76,8 +76,8 @@ test('chapters', async ({ open }) => {
   const s = await state(page);
   assert.equal(await page.evaluate(() => window.__xle.tl.steps[window.__xle.index].chapterIndex), 4, 'a chapter heading jumps to its first step');
   assert.equal(await page.evaluate(() => document.getElementById('toc').hidden), true, 'the drawer closes after the jump');
-  assert.equal(await page.evaluate(() => document.querySelectorAll('.toc-ch.done').length), 4, 'earlier chapters are ticked');
-  await page.waitForSelector('.toc-print', { state: 'attached', timeout: 20000 });
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.toc-ch.done').length), 0, 'jumping ahead cannot complete a chapter');
+  await page.waitForSelector('.toc-print', { state: 'attached', timeout: WAIT });
   assert.match(await page.evaluate(() => document.querySelector('.toc-print').getAttribute('href')), /docs\/manual-cart\.html$/, 'the printable manual is linked');
   // switching build option keeps the step when both have it
   await page.click('#variant-kit');
@@ -93,12 +93,12 @@ test('find and keyboard', async ({ open }) => {
   assert.equal(await page.evaluate(() => !document.getElementById('toc').hidden && document.activeElement.id === 'toc-find'), true, '/ opens the chapter list with the search box focused');
   await page.keyboard.type('wrist camera');
   const found = await page.evaluate(() => [...document.querySelectorAll('.toc-ch:not([hidden]) .toc-steps li:not([hidden]) button')].map((b) => b.dataset.title));
-  assert.ok(found.length >= 2 && found.includes('Mount the wrist camera'), `steps that mention both words are listed (${found.length} found)`);
-  assert.ok(found.length < 12, 'and the others are not');
+  assert.ok(found.length >= 2 && found.includes('Fit the left wrist camera') && found.includes('Fit the right wrist camera'), `steps that mention both words are listed (${found.length} found)`);
+  assert.ok(found.length < (await state(page)).steps / 4, 'and the others are not');
   await page.keyboard.press('Enter');
   await page.evaluate(() => window.__xle.api.pause());
   assert.equal(await page.evaluate(() => window.__xle.tl.steps[window.__xle.index].title), found[0], 'Enter opens the first match');
-  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'the closed search box lets go of the keyboard');
+  assert.equal(await page.evaluate(() => document.activeElement.id === 'btn-toc'), true, 'the closed search box returns focus to its trigger');
   await page.keyboard.press('/');
   await page.fill('#toc-find', 'zzzz');
   assert.match(await page.evaluate(() => (document.getElementById('toc-none').hidden ? '' : document.getElementById('toc-none').textContent)), /No step mentions/);
@@ -132,7 +132,7 @@ test('picking and viewpoints', async ({ open }) => {
   await goTo(page, 'L.base');
   const at = await page.evaluate(() => { const a = window.__xle; const c = a.rig.boxOf(['L.base']).getCenter(a.viewer.camera.position.clone()); const p = a.viewer.project(c, {}); const r = a.viewer.renderer.domElement.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; });
   await page.mouse.click(at.x, at.y);
-  await page.waitForFunction('window.__xle.selected === "L.base"', null, { timeout: 20000 });
+  await page.waitForFunction('window.__xle.selected === "L.base"', null, { timeout: WAIT });
   assert.match(await page.evaluate(() => document.getElementById('pick').textContent), /Arm base/, 'tapping a part names it');
   const before = await cameraDir(page);
   await page.click('#hud-views button[data-view="top"]');
@@ -151,16 +151,16 @@ test('destination copies and chapter lists', async ({ open }) => {
   assert.deepEqual(await ghosts(page), ['ghost:L.shoulder'], 'a part on its way has a blue copy at its destination');
   await page.click('#btn-settings');
   await page.click('#opt-ghost');
-  await page.waitForFunction('[...window.__xle.rig.ghosts].every((g) => !g.visible)', null, { timeout: 20000 }); // the switch under View turns the copies off
+  await page.waitForFunction('[...window.__xle.rig.ghosts].every((g) => !g.visible)', null, { timeout: WAIT }); // the switch under View turns the copies off
   await page.click('#opt-ghost');
-  await page.waitForFunction('[...window.__xle.rig.ghosts].some((g) => g.visible)', null, { timeout: 20000 });
+  await page.waitForFunction('[...window.__xle.rig.ghosts].some((g) => g.visible)', null, { timeout: WAIT });
   await page.click('#settings-close');
   await goTo(page, 'L.j1.shoulder', 1);
   assert.deepEqual(await ghosts(page), [], 'no copy once the part is fitted');
   await goTo(page, 'L.base');
   const needs = await page.evaluate(() => [...document.querySelectorAll('#p-needs dt')].map((e) => e.textContent));
   for (const row of ['Motors', 'Horns', 'Parts', 'Screws', 'Cables', 'Tools']) assert.ok(needs.includes(row), `the chapter list has a ${row} row`);
-  await goTo(page, 'x.usb', 0.5);
+  await goTo(page, 'x.usb', 0.25);
   assert.ok(await page.evaluate(() => (window.__xle.state.get('c.usb.L.hl') || 0) > 0.5), 'the cable being connected is highlighted');
   await goTo(page, 'p.kit');
   const totals = await page.evaluate(() => { const a = window.__xle; const shown = [...document.querySelectorAll('#p-table tr')].map((r) => r.textContent); return { heading: shown.some((t) => /Screws this build uses/.test(t)), sum: Object.values(a.totals).reduce((x, y) => x + y, 0) }; });
@@ -195,12 +195,12 @@ test('read aloud', async ({ open }) => {
   await page.click('#btn-settings');
   if (await page.evaluate(() => document.getElementById('lbl-speak').hidden)) { await page.close(); return; } // this browser has no speech
   await page.click('#opt-speak');
-  assert.match((await page.evaluate(() => window.__said)).at(-1) || '', /^Everything, laid out\. Every part in the build/, 'turning it on reads the current step');
+  assert.match((await page.evaluate(() => window.__said)).at(-1) || '', /^Meet XLeRobot\. Assemble the 0\.4\.0/, 'turning it on reads the current step');
   await page.click('#settings-close');
   await goTo(page, 'L.j1.motor');
-  assert.match((await page.evaluate(() => window.__said)).at(-1), /^Drop motor 1 into the base\..*You need 4 M2 by 6\.$/, 'a step is read with its screws');
+  assert.match((await page.evaluate(() => window.__said)).at(-1), /^Seat motor 1 in the base\..*You need 4 M2 by 6\.$/, 'a step is read with its screws');
   await goTo(page, 'x.power');
-  assert.match((await page.evaluate(() => window.__said)).at(-1), /Warning\. Connect power only after/, 'and with its warnings');
+  assert.match((await page.evaluate(() => window.__said)).at(-1), /Warning\. The computer needs its own rated input/, 'and with its warnings');
   const n = (await page.evaluate(() => window.__said)).length;
   await goTo(page, 'x.power', 0.5);
   assert.equal((await page.evaluate(() => window.__said)).length, n, 'moving inside a step does not read it again');
@@ -216,17 +216,17 @@ test('assembled arms', async ({ open }) => {
   let s = await page.evaluate(() => { const a = window.__xle; return { arms: a.arms, id: a.tl.steps[a.index].id, steps: a.tl.steps.length, chapters: a.tl.chapters.map((c) => c.id), warnings: a.tl.warnings, stored: localStorage.getItem('xle.arms'), first: document.querySelector('#p-table tr.tickrow td:last-child').textContent, motors: a.layout.groups.find((g) => g.id === 'servos').title }; });
   assert.deepEqual([s.arms, s.id, s.stored], ['assembled', 'p.kit', '"assembled"'], 'the choice is kept and the step stays open');
   assert.ok(!s.chapters.includes('armL') && !s.chapters.includes('armR') && s.chapters.includes('arms'), 'the two arm chapters make way for a short one');
-  assert.equal(s.steps, before.steps - 30);
+  assert.deepEqual([before.steps, s.steps], [123, 77]);
   assert.deepEqual(s.warnings, []);
   assert.match(s.first, /SO-101 arms, assembled/, 'the kit list says the arms are assembled');
   assert.equal(s.motors, 'Motors × 4', 'only the four loose motors lie in the parts layout');
   assert.equal(await page.getAttribute('#arms-toggle', 'aria-pressed'), 'true');
   // both arms stand finished from the first step, cables and all
-  const built = await page.evaluate(() => { const a = window.__xle; const S = a.tl.stateAt(0, 0); return ['L.s3', 'R.jaw', 'L.board'].every((id) => S.get(`p.${id}.stage`) === 1 && S.get(`p.${id}.seat`) === 1) && S.get('c.L.c3.draw') === 1 && S.get('p.L.cam.stage') === 0; });
+  const built = await page.evaluate(() => { const a = window.__xle; const S = a.tl.initialState; return ['L.s3', 'R.jaw', 'L.board'].every((id) => S.get(`p.${id}.stage`) === 1 && S.get(`p.${id}.seat`) === 1) && S.get('c.L.c3.draw') === 1 && S.get('p.L.cam.stage') === 0; });
   assert.ok(built, 'the arms start assembled, without their wrist cameras');
   await goTo(page, 'p.ids');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.idchips button')].map((b) => b.textContent)), ['H7', 'H8', 'W9', 'W10'], 'IDs are only set on the loose motors');
-  assert.match(await page.textContent('#p-warn'), /Unplug the arm's own motor cable/);
+  assert.match(await page.textContent('#p-warn'), /Disconnect servo power and USB before swapping leads/);
   await goTo(page, 't.join');
   assert.match(await page.textContent('#p-needs'), /Came assembled.*left arm.*right arm/i);
   await goTo(page, 'a.camL');
@@ -257,7 +257,7 @@ test('resume', async ({ open }) => {
   await page.close();
   page = await open('?static=1&gfx=sharp');
   assert.equal(await page.evaluate(() => document.getElementById('resume').hidden), false, 'a second visit offers to continue');
-  assert.match(await page.evaluate(() => document.getElementById('resume').textContent), /Yaw link onto the horn/);
+  assert.match(await page.evaluate(() => document.getElementById('resume').textContent), /Fasten the pan link/);
   await page.click('#resume-go');
   await page.evaluate(() => window.__xle.api.pause());
   assert.equal((await state(page)).id, 'h.yaw');
@@ -270,7 +270,7 @@ test('presentation and stills', async ({ open }) => {
   assert.deepEqual(shown, ['none', 'none', 'none', 'none'], 'the controls are hidden');
   const probe = (id, f) => page.evaluate(([id, f]) => { const a = window.__xle; const st = a.tl.steps.find((s) => s.id === id); a.api.seek(st.t0 + st.duration * f); return { title: document.getElementById('cap-title').textContent, check: !document.getElementById('cap-check').hidden, camera: a.viewer.camera.position.toArray().map((n) => +n.toFixed(5)) }; }, [id, f]);
   const a = await probe('t.armL', 0.45);
-  assert.equal(a.title, 'Left arm onto its turntable');
+  assert.equal(a.title, 'Mount the left arm');
   assert.equal(a.check, true, 'a reconstructed step says so in its caption');
   const b = await probe('L.j1.motor', 0.5);
   assert.equal(b.check, false, 'a step from a written guide does not');
@@ -322,7 +322,7 @@ test('phone', async ({ open, context, base }) => {
   // the widest case: both build choices on, a long chapter title, and the web font missing
   const wide = await context.newPage();
   await wide.setViewportSize({ width: 360, height: 740 });
-  await wide.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  await wide.route(/\/vendor\/fonts\//, (route) => route.abort());
   await wide.goto(`${base}/index.html?static=1&gfx=sharp&variant=cart&arms=assembled#cart-a-check`);
   await ready(wide);
   const w = await wide.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth, toggle: document.getElementById('arms-toggle').getBoundingClientRect().right, stage: document.getElementById('stage').clientHeight }));
@@ -332,11 +332,66 @@ test('phone', async ({ open, context, base }) => {
   await wide.close();
 });
 
+test('inspection angles and labels', async ({ open }) => {
+  const page = await open('?static&gfx=fast#cart-L-j1-motor', { reducedMotion: 'reduce' });
+  await goTo(page, 'L.j1.motor', .33);
+  await page.click('#p-views button[data-shot="2"]');
+  assert.equal(await page.textContent('#detail-note'), 'Reverse side');
+  assert.ok((await cameraDir(page))[1] < -.9, 'the camera goes underneath the base');
+  assert.equal(await page.evaluate(() => __xle.detail.request.fixing), 1);
+  const u = await page.evaluate(() => {
+    const s = document.getElementById('detail-scrub');
+    s.value = '500';
+    s.dispatchEvent(new Event('input'));
+    const d = __xle.detail;
+    return [d.u, d.start, d.end];
+  });
+  assert.ok(Math.abs(u[0] - (u[1] + u[2])/2) < .001);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#detail-info'));
+  assert.equal((await state(page)).u, .33, 'inspection leaves the main clock where it was');
+  await goTo(page, 'c.fit');
+  await page.waitForSelector('#guides text');
+  assert.deepEqual(await page.locator('#guides text').allTextContents(), ['Clip · 35.6 mm', 'Mount · 33.6 mm']);
+  await goTo(page, 'p.isolate');
+  await page.click('#p-views button[data-shot="1"]');
+  await page.waitForFunction('document.querySelector("#guides").textContent.includes("Both on B")');
+  assert.equal(await page.evaluate(() => __xle.state.get('c.H.c7.draw')), 0);
+  await goTo(page, 'L.base');
+  await page.click('#p-views button[data-shot="1"]');
+  assert.equal(await page.evaluate(() => __xle.state.get('x.singleLead')), 'L.c1');
+  assert.equal(await page.evaluate(() => [...__xle.cables.items.values()].filter((c) => c.mesh.visible).length), 1);
+  await page.close();
+});
+
+test('progress and legacy links', async ({ open }) => {
+  const page = await open('?static&gfx=fast#cart-R-joint3', { reducedMotion: 'reduce' });
+  assert.equal((await state(page)).id, 'R.j3.horns');
+  assert.match(await page.textContent('.guide-credit'), /Lennart Rudolph.*@lennrt.*Apache 2.0/);
+  assert.equal(await page.isChecked('#step-done'), false);
+  await page.check('#step-done');
+  await page.click('#btn-next');
+  assert.equal(await page.isChecked('#step-done'), false);
+  await page.click('#btn-prev');
+  assert.equal(await page.isChecked('#step-done'), true, 'previous goes back one full step');
+  await page.click('#variant-kit');
+  assert.equal(await page.isChecked('#step-done'), false, 'progress belongs to the build');
+  await page.click('#variant-cart');
+  await page.reload();
+  await ready(page);
+  assert.equal(await page.isChecked('#step-done'), true, 'progress survives a reload');
+  await page.click('#btn-toc');
+  assert.equal(await page.locator('.toc-steps button.done').count(), 1);
+  await page.click('#toc-unfinished');
+  assert.equal((await state(page)).id, 'p.kit');
+  await page.close();
+});
+
 test('opened from disk', async ({ context }) => {
   // no server: the browser will not load the modules, and the page has to say what to do
   const page = await context.newPage();
   await page.goto('file://' + path.join(ROOT, 'index.html'));
-  await page.waitForFunction('document.querySelector(".load-title").textContent === "This page needs a web server"', null, { timeout: 20000 });
+  await page.waitForFunction('document.querySelector(".load-title").textContent === "This page needs a web server"', null, { timeout: WAIT });
   assert.match(await page.textContent('#load-note'), /tools\/serve\.sh/);
   await page.close();
 });
@@ -367,6 +422,7 @@ async function main() {
       if (only ? !only.has(t.name.split(' ')[0]) && !only.has(t.name) : t.opts.full && !flag('full')) continue;
       ran++;
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      context.setDefaultTimeout(WAIT);
       const problems = [];
       const open = async (query, opts = {}) => {
         const page = await context.newPage();

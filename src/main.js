@@ -175,7 +175,10 @@ function buildVariant(variant, arms = app.arms) {
   buildLabels();
   buildToc();
   buildScrubChapters();
-  for (const b of document.querySelectorAll('.variant button')) b.setAttribute('aria-checked', String(b.dataset.variant === variant));
+  for (const b of document.querySelectorAll('.variant button')) {
+    b.setAttribute('aria-checked', String(b.dataset.variant === variant));
+    b.tabIndex = b.dataset.variant === variant ? 0 : -1;
+  }
   $('set-cart-wrap').hidden = variant !== 'cart';
   $('about-text').innerHTML = `An independent guide to the ${esc(KIT.product)}. Check your revision against the <a href="https://www.youtube.com/watch?v=4bXCFw57T60" target="_blank" rel="noopener">WowRobo video</a> (<a href="https://www.bilibili.com/video/BV1JpiqBfEuf/" target="_blank" rel="noopener">Bilibili</a>) and <a href="https://xlerobot.readthedocs.io/en/latest/" target="_blank" rel="noopener">official documentation</a>. They take precedence. Steps marked “Check this step” include assumptions from CAD or photos. <a href="docs/assumptions.md" target="_blank" rel="noopener">Read the assumptions</a>.`;
   store.set('variant', variant);
@@ -468,7 +471,7 @@ function renderViews(step) {
   const host = $('p-views');
   const list = shotsFor(buildKey(app), step.id);
   host.replaceChildren();
-  if (list.length <= 1 && !list[0]?.fixing && !list[0]?.detail && !list[0]?.view) return;
+  if (list.length <= 1 && list[0]?.fixing == null && !list[0]?.detail && !list[0]?.view) return;
   const h = document.createElement('h2');
   h.textContent = 'Inspect in 3D';
   host.append(h);
@@ -1190,8 +1193,16 @@ function wireUi() {
     }
     if (!$('scrim').hidden || (e.key === ' ' && e.target.closest('button, summary'))) return;
     if (e.target.closest('input, textarea, select')) return;
-    if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
-    else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (e.target.closest('[role="radio"]')) {
+        $(app.variant === 'kit' ? 'variant-cart' : 'variant-kit').click();
+        $('variant-' + app.variant).focus();
+      } else {
+        if (e.key === 'ArrowRight') next(); else prev();
+        $('p-title').focus({ preventScroll: true });
+      }
+      e.preventDefault();
+    }
     else if (e.key === ' ') { $('btn-play').click(); e.preventDefault(); }
     else if (e.ctrlKey || e.metaKey || e.altKey) return;
     else if (e.key >= '1' && e.key <= '6') document.querySelectorAll('#hud-views button')[+e.key - 1]?.click();
