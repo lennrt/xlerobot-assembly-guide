@@ -6,7 +6,7 @@ writes the result, plus a JSON map of the supporting files (modules, meshes) to 
 beside it. Such hosts often serve only a fixed list of file types, so the binary mesh pack
 is re-encoded as base64 text; src/engine/assets.js falls back to it when meshes.bin is absent.
 
-usage: build_hosted_page.py OUT_DIR [--head-extra '<meta ...>']
+usage: build_hosted_page.py OUT_DIR [--films] [--head-extra '<meta ...>']
 """
 import base64
 import json
@@ -19,21 +19,40 @@ SUPPORT_DIRS = ["src", "tutorial", "vendor", "assets"]
 SKIP = {"app.css"}
 
 
-def main(out_dir, head_extra=""):
+def main(out_dir, head_extra="", films=False):
     html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
     head = re.search(r"<!-- page:begin -->(.*?)<!-- page:head-end -->", html, re.S).group(1)
     body = re.search(r"<!-- page:body -->(.*?)<!-- page:end -->", html, re.S).group(1)
     css = open(os.path.join(ROOT, "src", "app.css"), encoding="utf-8").read()
-    head = re.sub(r'<link rel="stylesheet" href="src/app\.css"[^>]*>', "<style>\n" + css + "</style>", head)
+    def embed(match):
+        with open(os.path.join(ROOT, "vendor", "fonts", match[1]), "rb") as f:
+            return "url(data:font/woff2;base64," + base64.b64encode(f.read()).decode("ascii") + ")"
+    css = re.sub(r'url\("\.\./vendor/fonts/([\w-]+\.woff2)"\)', embed, css)
+    head = re.sub(r'<link rel="stylesheet" href="src/app\.css"[^>]*>', lambda _: "<style>\n" + css + "</style>", head)
+    if not films:
+        body = body.replace('id="btn-film"', 'id="btn-film" hidden')
     os.makedirs(out_dir, exist_ok=True)
     page = os.path.join(out_dir, "xlerobot-assembly.html")
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(head.strip() + "\n" + (head_extra + "\n" if head_extra else "") + body.strip() + "\n")
-    files = {}
+    files = {name: os.path.join(ROOT, name) for name in ["LICENSE", "NOTICE"]}
+    for item in ["docs/assumptions.md", "licenses"]:
+        path = os.path.join(ROOT, item)
+        if os.path.isfile(path):
+            files[item] = path
+        elif os.path.isdir(path):
+            for name in sorted(os.listdir(path)):
+                if os.path.isfile(os.path.join(path, name)):
+                    files[item + "/" + name] = os.path.join(path, name)
+    if films:
+        for name in sorted(os.listdir(os.path.join(ROOT, "docs", "video"))):
+            if name.startswith("xlerobot-assembly-") and name.endswith((".mp4", ".srt", ".vtt")):
+                rel = "docs/video/" + name
+                files[rel] = os.path.join(ROOT, rel)
     for d in SUPPORT_DIRS:
         for base, _, names in os.walk(os.path.join(ROOT, d)):
             for n in sorted(names):
-                if n in SKIP or n.startswith("."):
+                if n in SKIP or n.startswith(".") or n.endswith(".woff2"):
                     continue
                 full = os.path.join(base, n)
                 rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
@@ -58,4 +77,7 @@ if __name__ == "__main__":
         i = args.index("--head-extra")
         extra = args[i + 1]
         del args[i:i + 2]
-    main(args[0] if args else "dist", extra)
+    films = "--films" in args
+    if films:
+        args.remove("--films")
+    main(args[0] if args else "dist", extra, films)

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2316202c'/%3E%3Cpath fill='%23f29a2e' transform='translate(2.4 2.4) scale(.8)' d='M10 2h4v3h3a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v2h4v4h3v2H1v-2h3v-4h4v-2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3zm-1.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10 14v2h4v-2zm-4 4v2h12v-2z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='6' fill='%23111e2f'/%3E%3Cpath fill='white' d='M1 3h14l32 42H33z'/%3E%3Cpath fill='%23ff802f' d='M33 3h14L15 45H1z'/%3E%3Ccircle fill='%23ff802f' cx='24' cy='24' r='8.5'/%3E%3Ccircle fill='%23111e2f' cx='24' cy='24' r='3.8'/%3E%3C/svg%3E">
 <!-- page:begin -->
-<title>XLeRobot Assembly</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<title>XLeRobot 0.4.0 · Unofficial assembly guide</title>
+<meta name="description" content="Build the XLeRobot two-wheel servo kit with step-by-step 3D instructions, fastener close-ups and four narrated films.">
 <link rel="stylesheet" href="src/app.css" data-inline>
 <!-- page:head-end -->
 </head>
@@ -15,10 +15,13 @@
 <div id="app" data-ready="0">
   <header class="bar" id="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <svg class="brand-mark" width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="white" d="M1 3h14l32 42H33z"/><path fill="currentColor" d="M33 3h14L15 45H1z"/>
+        <circle fill="currentColor" cx="24" cy="24" r="8.5"/><circle fill="#111e2f" cx="24" cy="24" r="3.8"/>
+      </svg>
       <div class="brand-text">
-        <strong>XLeRobot 0.4.0</strong>
-        <span>unofficial assembly guide</span>
+        <div class="brand-name"><strong>XLeRobot</strong> <span>0.4.0</span></div>
+        <span class="brand-sub">Unofficial assembly guide</span>
         <small class="guide-credit">By Lennart Rudolph · <a href="https://github.com/lennrt" target="_blank" rel="noopener noreferrer">@lennrt</a> · <a href="LICENSE" target="_blank" rel="noopener">Apache 2.0</a></small>
       </div>
     </div>
@@ -30,7 +33,8 @@
       <button type="button" class="toggle" id="arms-toggle" aria-pressed="false" title="Turn this on if your two arms came assembled: the guide then leaves out the arm chapters">Arms assembled</button>
     </div>
     <div class="bar-actions">
-      <button type="button" class="ghost" id="btn-toc" aria-expanded="false" aria-controls="toc"><span class="ico ico-list" aria-hidden="true"></span><span class="lbl">Chapters</span></button>
+      <button type="button" class="ghost" id="btn-toc" aria-expanded="false" aria-controls="toc" title="Chapters and search (/)"><span class="ico ico-list" aria-hidden="true"></span><span class="lbl">Chapters</span></button>
+      <button type="button" class="ghost film-button" id="btn-film" aria-haspopup="dialog" title="Watch the narrated film at this step"><span class="ico ico-film" aria-hidden="true"></span><span class="lbl">Watch film</span></button>
       <button type="button" class="ghost" id="btn-settings" aria-expanded="false" aria-controls="settings"><span class="ico ico-sliders" aria-hidden="true"></span><span class="lbl">View</span></button>
     </div>
   </header>
@@ -39,6 +43,7 @@
     <section id="stage" aria-label="3D view">
       <div id="labels" aria-hidden="true"></div>
       <svg id="leaders" aria-hidden="true"></svg>
+      <svg id="guides" aria-hidden="true"></svg>
       <div id="stage-hud">
         <div class="hud-chip" id="hud-step"></div>
         <div class="hud-tools">
@@ -46,15 +51,21 @@
           <button type="button" class="hud-btn" id="btn-reframe" title="Back to this step's own view"><span class="ico ico-target" aria-hidden="true"></span><span class="sr">Back to this step's own view</span></button>
         </div>
       </div>
+      <div id="cutaway" hidden></div>
+      <div id="detail-info" hidden>
+        <button type="button" id="detail-back" title="Back to the full step (Esc)"><span aria-hidden="true">←</span> Full step</button>
+        <div class="detail-name"><strong id="detail-title"></strong><span id="detail-note"></span></div>
+        <input type="range" id="detail-scrub" min="0" max="1000" value="0" step="1" aria-label="Position in this close-up">
+      </div>
+      <div id="hint">Drag to orbit · Pinch or scroll to zoom · Tap a part to identify it</div>
       <div id="pick" hidden></div>
       <div id="resume" hidden></div>
-      <div id="hint">Drag to orbit · pinch or scroll to zoom · tap a part to identify it</div>
       <div id="caption" aria-hidden="true">
         <div class="cap-kicker" id="cap-kicker"></div>
         <div class="cap-title" id="cap-title"></div>
         <div class="cap-text" id="cap-text"></div>
         <ul class="cap-hw" id="cap-hw"></ul>
-        <div class="cap-check" id="cap-check" hidden><b>Check this step</b> Not in the written manual yet: compare with the official video.</div>
+        <div class="cap-check" id="cap-check" hidden><b>Check this step</b> Confirm the fit with the official video.</div>
         <div class="cap-bar"><i id="cap-fill"></i></div>
       </div>
       <div id="titlecard" hidden aria-hidden="true">
@@ -74,18 +85,19 @@
       </div>
     </section>
 
-    <aside id="panel" aria-live="polite">
+    <aside id="panel" aria-label="Step instructions" tabindex="0">
       <div class="panel-inner">
         <div class="kicker" id="p-kicker"></div>
-        <h1 id="p-title"></h1>
-        <div class="optional" id="p-optional" hidden></div>
+        <h1 id="p-title" aria-live="polite" aria-atomic="true"></h1>
         <div class="body" id="p-text"></div>
-        <div id="p-needs"></div>
-        <div id="p-widget"></div>
-        <div id="p-table"></div>
-        <ul class="hardware" id="p-hardware"></ul>
         <ul class="notes warn" id="p-warn"></ul>
+        <ul class="hardware" id="p-hardware"></ul>
+        <div id="p-widget"></div>
+        <div id="p-views" role="group" aria-label="Inspect in 3D"></div>
+        <div id="p-table"></div>
         <ul class="notes tip" id="p-tips"></ul>
+        <div class="optional" id="p-optional" hidden></div>
+        <div id="p-needs"></div>
         <div class="parts" id="p-parts"></div>
         <div class="source" id="p-source"></div>
         <div id="p-tweak" hidden></div>
@@ -94,6 +106,11 @@
   </main>
 
   <footer class="bar" id="transport">
+    <div class="completion">
+      <button type="button" id="btn-begin">Start build <span aria-hidden="true">→</span></button>
+      <label class="chk" id="mark-step" hidden><input type="checkbox" id="step-done"><span>Step complete</span></label>
+      <span id="progress" aria-live="polite"></span>
+    </div>
     <div class="tp-buttons">
       <button type="button" class="tp" id="btn-prev" title="Previous step (left arrow)"><span class="ico ico-prev" aria-hidden="true"></span><span class="sr">Previous step</span></button>
       <button type="button" class="tp primary" id="btn-play" title="Play or pause (space)"><span class="ico ico-play" aria-hidden="true"></span><span class="sr" id="play-label">Play</span></button>
@@ -120,11 +137,12 @@
   <nav id="toc" class="drawer" hidden aria-label="Chapters">
     <div class="drawer-head"><strong>Chapters</strong><button type="button" class="ghost" id="toc-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
     <div class="toc-find"><input type="search" id="toc-find" placeholder="Find a step: wrist, M3, cable…" aria-label="Find a step" autocomplete="off"><p class="fine" id="toc-none" hidden></p></div>
+    <div class="toc-summary"><span id="toc-progress"></span><button type="button" id="toc-unfinished">First unfinished step</button></div>
     <div class="drawer-body" id="toc-body"></div>
   </nav>
 
   <div id="settings" class="drawer right" hidden aria-label="View options">
-    <div class="drawer-head"><strong>View</strong><button type="button" class="ghost" id="settings-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
+    <div class="drawer-head"><strong>View options</strong><button type="button" class="ghost" id="settings-close"><span class="ico ico-x" aria-hidden="true"></span><span class="sr">Close</span></button></div>
     <div class="drawer-body">
       <fieldset><legend>Printed parts</legend><div class="swatches" id="set-filament"></div><p class="fine">Kits come in different colours. Pick the one that matches yours.</p></fieldset>
       <fieldset id="set-cart-wrap"><legend>Cart colour</legend><div class="swatches" id="set-cart"></div></fieldset>
@@ -142,7 +160,8 @@
         <dl class="keys">
           <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous and next step</dd>
           <dt><kbd>Space</kbd></dt><dd>Play, pause or replay</dd>
-          <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Look from the front, back, left, right, top</dd>
+          <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Front, back, left, right, top, bottom</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Leave a close-up or close a panel</dd>
           <dt><kbd>0</kbd></dt><dd>Back to the step's own view</dd>
           <dt><kbd>/</kbd></dt><dd>Find a step</dd>
         </dl>
@@ -153,6 +172,19 @@
     </div>
   </div>
   <div id="scrim" hidden></div>
+  <dialog id="film" aria-labelledby="film-title">
+    <header>
+      <div><small id="film-name"></small><h2 id="film-title">Assembly film</h2></div>
+      <button class="ghost" type="button" id="film-close" aria-label="Close film" autofocus><span class="ico ico-x" aria-hidden="true"></span></button>
+    </header>
+    <video id="film-video" controls playsinline preload="none" aria-label="Narrated assembly film"></video>
+    <p hidden id="film-error" role="alert"></p>
+    <div class="film-opts">
+      <select id="film-step" aria-label="Jump to a step in the film"></select>
+      <button type="button" id="film-inspect">Continue in 3D <span aria-hidden="true">→</span></button>
+    </div>
+    <footer><a id="film-mp4" download>Download MP4</a><a id="film-srt" download>Subtitles</a><a id="film-transcript" download>Timed text</a><span id="film-status"></span></footer>
+  </dialog>
 </div>
 <script type="module" src="src/main.js"></script>
 <!-- page:end -->
@@ -164,7 +196,7 @@ if (location.protocol === 'file:') {
   document.querySelector('.load-card').classList.add('error');
   document.querySelector('.load-title').textContent = 'This page needs a web server';
   document.querySelector('.load-bar').hidden = true;
-  document.getElementById('load-note').innerHTML = 'A browser does not load the 3D view from a file on disk. In the guide\'s folder run <code>./tools/serve.sh</code> or <code>python3 -m http.server</code>, then open the address it prints. The printable manuals open without one: <a href="docs/manual-cart.html">with the IKEA cart</a>, <a href="docs/manual-kit.html">kit only</a>.';
+  document.getElementById('load-note').innerHTML = 'A browser does not load the 3D view from a file on disk. In the guide\'s folder run <code>./tools/serve.sh</code> or <code>python3 -m http.server</code>, then open the address it prints. The printable manuals open directly — <a href="docs/manual-cart.html">with the IKEA cart</a>, <a href="docs/manual-kit.html">kit only</a>.';
 }
 </script>
 </body>

@@ -5,14 +5,18 @@ import { loadAssets } from './engine/assets.js';
 import { Materials, FILAMENTS } from './engine/materials.js';
 import { buildRobot } from './engine/robot.js';
 import { Rig } from './engine/rig.js';
-import { compileTimeline, focusIds as focusOf } from './engine/timeline.js';
-import { computeLayout } from './engine/layout.js';
+import { compileTimeline } from './engine/timeline.js';
+import { arrange, layoutFasteners } from './engine/director.js';
+import { benchCamera, benchState, buildKey, followsGreeting, inspect, releaseBench } from './engine/workbench.js';
+import { guides } from './guides.js';
+import { initPlayer } from './player.js';
+import { shotsFor } from '../tutorial/media.js';
 import { Viewer, VIEWS, VIEW_BUTTONS } from './engine/viewer.js';
 import { Cables } from './engine/cables.js';
 import { buildModel, screwGeometry, cartLayout } from './models/index.js';
 import { SCREWS } from './models/dims.js';
-import { chapters as CHAPTERS } from '../tutorial/steps.js';
-import { VARIANTS, ARMS, ASSEMBLIES, PREBUILT_NAMES, KIT, MOTOR_PLAN, describe, layoutGroups, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { chapters as CHAPTERS, STEP_ALIASES } from '../tutorial/steps.js';
+import { VARIANTS, ARMS, PREBUILT_NAMES, KIT, MOTOR_PLAN, describe, LOOSE_PARTS, SPOTS, cableDefs, FASTENERS, SOURCES } from '../tutorial/kit.js';
 import { chapterNeeds, stepHardware as hardwareOf, motorLabel, partsCatalogue } from '../tutorial/summary.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +30,7 @@ const STILL = PRESENT && params.has('still'); // &still=1: one picture per step,
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CART_COLOURS = { sage: ['Grey-green', 0x8fa39a], white: ['White', 0xe7e5df], yellow: ['Yellow', 0xe2b227], black: ['Black', 0x2a2c30] };
 
+const resolveStep = (id) => Object.hasOwn(STEP_ALIASES, id) ? STEP_ALIASES[id] : id;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('xle.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('xle.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
@@ -35,11 +40,11 @@ const app = {
   variant: 'cart', assets: null, materials: null, viewer: null, rig: null, cables: null, tl: null, robot: null,
   layout: null, index: 0, u: 0, playing: false, speed: 1, stepwise: true, follow: true, showLabels: true,
   explodeOverride: null, selected: null, poseCache: new Map(), chaptersData: CHAPTERS, labelEls: [], state: null,
-  layoutScrews: [], dirty: true, ghost: true, viewOverride: null, needs: [], totals: {},
+  detail: null, layoutScrews: [], dirty: true, ghost: true, viewOverride: null, needs: [], totals: {},
 };
 window.__xle = app; // handy in the console and for automated checks
 app.api = {
-  goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v, arms) => buildVariant(v, arms), setArms: (arms) => setArms(arms), select: (id) => select(id),
+  detail: (n, auto) => showDetail(n, auto), goTo: (...a) => goTo(...a), play: () => play(), pause: () => pause(), buildVariant: (v, arms) => buildVariant(v, arms), setArms: (arms) => setArms(arms), select: (id) => select(id),
   seek: (t) => seek(t), cameraAt: (i, u) => cameraAt(i, u), still: (i) => still(i),
   // for the picture tools: one part alone, and the list of distinct parts
   partShot: (id, ids) => partShot(id, ids), catalogue: () => partsCatalogue(app.robot, app.tl),
@@ -63,7 +68,7 @@ async function boot() {
   } catch (e) { return fail(`${e.message}. If you opened index.html straight from disk, serve the folder instead: see README.md.`); }
 
   app.materials = new Materials();
-  const fil = store.get('filament', 'graphite');
+  const fil = store.get('filament', 'frost');
   app.materials.setFilament(fil);
   setCartColour(store.get('cart', 'sage'), false);
   app.speed = +store.get('speed', 1) || 1;
@@ -85,20 +90,21 @@ async function boot() {
   const fromHash = parseHash();
   const variant = params.get('variant') || fromHash?.variant || store.get('variant', 'cart');
   // how the arms arrived: ?arms=assembled|loose, else what a link to a step needs, else the last choice
-  const arms = params.get('arms') || fromHash?.arms || armsFor(params.get('step')) || store.get('arms', 'loose');
+  const arms = params.get('arms') || fromHash?.arms || armsFor(resolveStep(params.get('step'))) || store.get('arms', 'loose');
   app.arms = ARMS[arms] ? arms : 'loose';
   const saved = store.get('pos', null); // where the last visit stopped; read before it is overwritten
   presentShift(); // before any camera pose is worked out
   buildVariant(VARIANTS[variant] ? variant : 'cart');
   wireUi();
-  const startId = params.get('step') || fromHash?.step;
+  initPlayer(app, buildLabel);
+  const startId = resolveStep(params.get('step') || fromHash?.step);
   const start = startId ? app.tl.steps.findIndex((s) => s.id === startId) : -1;
-  goTo(start >= 0 ? start : 0, { u: params.has('u') ? +params.get('u') : (start >= 0 ? 1 : 0), fly: false, auto: true });
+  goTo(start >= 0 ? start : 0, { u: params.has('u') ? +params.get('u') : (start >= 0 || reducedMotion ? 1 : 0), fly: false, auto: true });
   if (!PRESENT && start < 0) offerResume(saved);
   $('app').dataset.ready = '1';
   app.viewer.onFrame(tick);
   app.viewer.afterRender = updateLabels;
-  app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if (app.follow && !app.viewer.userMoved) frameStep(false); };
+  app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if ((app.follow || app.detail) && !app.viewer.userMoved) frameStep(false); };
   app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); if (app.viewOverride) { app.viewOverride = null; syncViewButtons(); } };
   if (!reducedMotion && !startId && !params.has('static')) play();
   setTimeout(() => $('hint').classList.add('gone'), 9000);
@@ -110,11 +116,17 @@ function fail(message) {
   card.querySelector('.load-title').textContent = 'Could not start the 3D view';
   $('load-note').textContent = message;
   $('load-fill').style.width = '0%';
+  $('load-note').append(' You can still read the illustrated instructions.');
+  const links = document.createElement('p');
+  links.innerHTML = ['cart', 'kit', 'cart-assembled', 'kit-assembled'].map((key, i) =>
+    `<a href="docs/manual-${key}.html">${['With the cart', 'Kit only', 'Cart with prebuilt arms', 'Kit with prebuilt arms'][i]}</a>`).join(' · ');
+  $('load-note').append(links);
 }
 
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 function applyTheme() {
   const dark = cssVar('color-scheme').includes('dark') || getComputedStyle(document.documentElement).colorScheme.includes('dark');
+  document.documentElement.classList.toggle('night', dark);
   app.viewer.setTheme({ bg: cssVar('--scene-bg'), floor: cssVar('--scene-floor'), mat: cssVar('--scene-mat'), grid: cssVar('--scene-grid'), gridBold: cssVar('--scene-grid-bold'), dark });
   app.rig?.setAccent(cssVar('--scene-accent'));
   app.rig?.setGhost({ color: cssVar('--scene-ghost') });
@@ -127,7 +139,8 @@ const buildLabel = () => `${VARIANTS[app.variant].label}${app.arms === 'assemble
 function buildVariant(variant, arms = app.arms) {
   app.arms = ARMS[arms] ? arms : 'loose';
   const v = app.viewer;
-  if (app.rig) { v.scene.remove(app.rig.root); v.scene.remove(app.cables.group); for (const m of app.layoutScrews) v.scene.remove(m); }
+  releaseBench(app);
+  app.detail = app.state = null;
   app.layoutScrews = [];
   app.variant = variant;
   app.poseCache.clear();
@@ -141,36 +154,10 @@ function buildVariant(variant, arms = app.arms) {
   const cables = new Cables({ rig, materials: app.materials, defs: cableDefs(variant) });
   const tl = compileTimeline({ chapters: app.chaptersData, variant, have: app.arms === 'assembled' ? ['arms'] : [], rig, spots: SPOTS, dims: SCREWS });
 
-  // fastener totals -> a cell per screw size in the layout
-  // (counted from the steps shown, so the screws inside arms that came assembled are not in it)
-  const totals = {};
-  for (const st of tl.steps) for (const [k, n] of hardwareOf(st, variant)) totals[k] = (totals[k] || 0) + n;
-  const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
-  const groups = layoutGroups(robot, variant, tl.prebuilt.parts);
-  const fg = groups.find((g) => g.id === 'fasteners');
-  if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: Math.max(0.03, SCREWS[k][1] + 0.022) }));
-  for (const g of groups) g.parts = g.parts.filter((id) => tl.helpers.partActive.has(id));
-  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
-  rig.slots = layout.slots;
-
-  // static rows of screws in the fastener cells
-  const lying = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
-  for (const k of kinds) {
-    const cell = layout.extras.get('screws:' + k);
-    if (!cell) continue;
-    const n = Math.min(7, totals[k]);
-    const mesh = new THREE.InstancedMesh(screwGeometry(k), app.materials.get(k.startsWith('M2') ? 'steel' : 'steelDark'), n);
-    const m = new THREE.Matrix4();
-    const headR = SCREWS[k][2] / 2;
-    for (let i = 0; i < n; i++) {
-      m.compose(new THREE.Vector3(cell.x + (i - (n - 1) / 2) * 0.014, headR + 0.0004, cell.z + SCREWS[k][1] / 2), lying, new THREE.Vector3(1, 1, 1));
-      mesh.setMatrixAt(i, m);
-    }
-    mesh.castShadow = true;
-    app.layoutScrews.push(mesh);
-    v.scene.add(mesh);
-  }
-  app.totals = totals;
+  const { layout, totals, kinds } = arrange({ rig, robot, tl, variant });
+  Object.assign(app, { robot, rig, cables, tl, layout, totals, kinds });
+  app.layoutScrews = layoutFasteners(app);
+  for (const m of app.layoutScrews) v.scene.add(m);
   app.needs = chapterNeeds(tl, robot, variant).map(needsRows);
 
   // the mat covers the layout and the work area in front of it
@@ -181,15 +168,16 @@ function buildVariant(variant, arms = app.arms) {
 
   v.scene.add(rig.root);
   v.scene.add(cables.group);
-  Object.assign(app, { robot, rig, cables, tl, layout });
   if (tl.warnings.length) console.warn('[xlerobot] timeline warnings:\n' + [...new Set(tl.warnings)].join('\n'));
 
+  const done = store.get('done.' + buildKey(app), []);
+  app.completed = new Set(Array.isArray(done) ? done : []);
   buildLabels();
   buildToc();
   buildScrubChapters();
   for (const b of document.querySelectorAll('.variant button')) b.setAttribute('aria-checked', String(b.dataset.variant === variant));
   $('set-cart-wrap').hidden = variant !== 'cart';
-  $('about-text').innerHTML = `An unofficial, interactive supplement to the official instructions for the ${esc(KIT.product)}, meant for use at the workbench; it is not produced or endorsed by its makers or sellers. Use it alongside the <a href="https://www.youtube.com/watch?v=4bXCFw57T60" target="_blank" rel="noopener">official 0.4.0 assembly video</a> (<a href="https://www.bilibili.com/video/BV1JpiqBfEuf/" target="_blank" rel="noopener">Bilibili</a>) and the <a href="https://xlerobot.readthedocs.io/en/latest/" target="_blank" rel="noopener">XLeRobot documentation</a>, and trust them where they differ. The 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). Steps marked <em>Check this step</em> are not in the written manual yet: compare them with the official video.`;
+  $('about-text').innerHTML = `An independent guide to the ${esc(KIT.product)}. Check your revision against the <a href="https://www.youtube.com/watch?v=4bXCFw57T60" target="_blank" rel="noopener">WowRobo video</a> (<a href="https://www.bilibili.com/video/BV1JpiqBfEuf/" target="_blank" rel="noopener">Bilibili</a>) and <a href="https://xlerobot.readthedocs.io/en/latest/" target="_blank" rel="noopener">official documentation</a>. They take precedence. Steps marked “Check this step” include assumptions from CAD or photos. <a href="docs/assumptions.md" target="_blank" rel="noopener">Read the assumptions</a>.`;
   store.set('variant', variant);
   store.set('arms', app.arms);
   $('arms-toggle').setAttribute('aria-pressed', String(app.arms === 'assembled'));
@@ -198,11 +186,15 @@ function buildVariant(variant, arms = app.arms) {
 // --------------------------------------------------------------------------------- playback
 function currentStep() { return app.tl.steps[app.index]; }
 
-// `auto` marks a move the page made by itself (start-up, playback running on into the next step).
-function goTo(index, { u = 0, fly = true, autoplay = false, auto = false } = {}) {
+// Navigation changes the build clock. Looking at an individual fastener
+// only changes the inspection clock, so returning to the step is lossless.
+function goTo(index, { u = 0, fly = false, autoplay = false, auto = false } = {}) {
   const n = app.tl.steps.length;
+  app.playing = false;
+  app.detail = null;
   app.index = Math.max(0, Math.min(n - 1, index));
-  app.u = Math.max(0, Math.min(1, u));
+  app.u = Number.isFinite(u) ? Math.max(0, Math.min(1, u)) : 0;
+  if (reducedMotion && autoplay && !auto) { app.u = 1; autoplay = false; }
   app.explodeOverride = null;
   app.selected = null;
   app.viewOverride = null;
@@ -212,64 +204,97 @@ function goTo(index, { u = 0, fly = true, autoplay = false, auto = false } = {})
   app.viewer.userMoved = false;
   renderPanel();
   applyState();
-  if (app.follow) frameStep(fly);
+  if (app.follow || !app.viewer.frames) frameStep(fly);
   if (autoplay) play(); else updateTransport();
   updateHash();
 }
 
+function showDetail(number, autoplay = !reducedMotion) {
+  const d = inspect(app, app.index, number);
+  const closing = !d;
+  app.detail = d;
+  app.playing = !!(d && d.end > d.start && autoplay);
+  if (d && !app.playing) d.u = d.end;
+  app.selected = app.viewOverride = null;
+  $('pick').hidden = $('resume').hidden = true;
+  for (const button of document.querySelectorAll('#p-parts button')) button.setAttribute('aria-pressed', 'false');
+  app.viewer.userMoved = false;
+  syncViewButtons();
+  syncDetail();
+  applyState();
+  frameStep(false);
+  updateTransport();
+  if (closing && $('detail-back').matches(':focus')) $('btn-reframe').focus();
+}
+
 function play() {
-  if (app.u >= 1) {
-    if (app.index >= app.tl.steps.length - 1) { app.index = 0; app.u = 0; renderPanel(); if (app.follow) frameStep(true); }
-    else { goTo(app.index + 1, { autoplay: true }); return; }
+  if (app.detail) {
+    const d = app.detail;
+    if (d.end === d.start) { showDetail(null); app.u = 0; }
+    else if (d.u >= d.end) d.u = d.start;
+  }
+  if (!app.detail && app.u >= 1) {
+    if (app.stepwise) {
+      app.u = 0;
+      app.explodeOverride = null;
+    } else {
+      goTo((app.index + 1) % app.tl.steps.length, { autoplay: true, auto: true });
+      return;
+    }
   }
   app.playing = true;
+  applyState();
   updateTransport();
 }
 function pause() { app.playing = false; updateTransport(); }
 
 function next() {
-  if (app.u < 1 && !app.playing && app.u > 0) { app.u = 1; applyState(); updateTransport(); return; }
   if (app.index < app.tl.steps.length - 1) goTo(app.index + 1, { autoplay: true });
-  else { app.u = 1; pause(); applyState(); }
+  else goTo(app.index, { u: 1 });
 }
-function prev() {
-  if (app.u > 0.25 || app.index === 0) goTo(app.index, { autoplay: !reducedMotion });
-  else goTo(app.index - 1, { autoplay: !reducedMotion });
-}
+function prev() { goTo(Math.max(0, app.index - 1), { autoplay: true }); }
 
 function tick(dt) {
   if (app.playing) {
-    const st = currentStep();
-    app.u += (dt * app.speed) / Math.max(0.05, st.duration);
-    if (app.u >= 1) {
-      app.u = 1;
-      if (app.stepwise || app.index >= app.tl.steps.length - 1) { app.playing = false; }
-      else { goTo(app.index + 1, { autoplay: true, auto: true }); return; }
+    const d = app.detail;
+    if (d) {
+      d.u = Math.min(d.end, d.u + dt * app.speed * (d.end - d.start) / d.seconds);
+      if (d.u >= d.end) app.playing = false;
+    } else {
+      app.u += (dt * app.speed) / Math.max(0.05, currentStep().duration);
+      if (app.u >= 1) {
+        app.u = 1;
+        if (app.stepwise || app.index >= app.tl.steps.length - 1) app.playing = false;
+        else { goTo(app.index + 1, { autoplay: true, auto: true }); return; }
+      }
     }
     applyState();
     updateTransport();
-    if (app.follow && !app.viewer.userMoved && cameraPhase() !== app.camPhase) frameStep(true);
-  } else if (app.dirty) {
-    applyState();
-  }
+  } else if (app.dirty) applyState();
 }
 
 function applyState() {
-  if (app.bare) { app.bare = false; for (const m of app.layoutScrews) m.visible = true; } // leaving a single-part picture
-  const S = app.tl.stateAt(app.index, app.u);
-  if (app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
+  app.bare = false;
+  const S = benchState(app);
+  if (!app.detail && app.explodeOverride !== null) S.set('x.explode', app.explodeOverride);
   if (app.selected) S.set(`p.${app.selected}.hl`, 1);
-  if (currentStep().overview) S.set('x.ghost', 0); // the overview flies everything at once: no destinations to point out
-  // how much of the build is lying in the parts layout right now (its captions need parts under them)
-  let lying = 0;
-  const active = app.tl.helpers.partActive;
-  for (const id of active) if ((S.get(`p.${id}.stage`) ?? 1) < 0.02) lying++;
-  const loose = active.size - app.tl.prebuilt.parts.size; // what came assembled never lies in the layout
-  app.layoutShare = loose > 0 ? lying / loose : 0;
+  const step = app.detail?.step ?? currentStep();
+  app.showLayout = step.focus === 'layout' && !app.detail?.request.isolate;
+  for (const mesh of app.layoutScrews) mesh.visible = app.showLayout;
+  app.viewer.mat.visible = app.showLayout;
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
   if (PRESENT && !app.viewer.userMoved) app.viewer.setPose(cameraAt(app.index, app.u));
+  else if ((app.follow || app.detail) && !app.viewer.userMoved && followsGreeting(app)) frameStep(false);
+  if ($('explode-range')) {
+    const pct = Math.round((S.get('x.explode') ?? 0) * 100);
+    $('explode-range').value = pct;
+    $('explode-val').textContent = pct + '%';
+  }
+  const cut = S.get('x.cutaway');
+  $('cutaway').hidden = !cut;
+  $('cutaway').textContent = cut || '';
   app.viewer.dirty = true;
   app.dirty = false;
 }
@@ -279,92 +304,23 @@ function applyState() {
 function seek(t) {
   app.playing = false;
   const { index, u } = app.tl.locate(t);
-  const changed = index !== app.index;
-  app.index = index; app.u = u; app.explodeOverride = null;
-  if (changed) { app.viewOverride = null; renderPanel(); updateHash(); }
-  applyState();
-  if (!PRESENT && app.follow && changed) frameStep(false);
-  updateTransport();
+  const changed = index !== app.index || app.detail || app.selected;
+  if (changed) goTo(index, { u, fly: false });
+  else {
+    app.u = u;
+    app.explodeOverride = null;
+    applyState();
+    updateTransport();
+  }
   app.viewer.renderNow();
   return { index, u, id: currentStep().id, total: app.tl.total };
 }
 
 // ----------------------------------------------------------------------------------- camera
-const focusIds = (step, S) => focusOf(step, S, app.robot, app.tl.helpers);
-
-// A step that ends by carrying its sub-assembly to a parking spot has two framings: the work
-// itself, then (phase 'after') where the sub-assembly ends up.
-function poseForStep(i, phase = 'main', view = null) {
-  const key = `${i}:${phase}:${view || ''}:${app.viewer.size.join('x')}`;
-  if (app.poseCache.has(key)) return app.poseCache.get(key);
-  const step = app.tl.steps[i];
-  let box;
-  if (step.focus === 'layout') {
-    box = app.layout.bounds.clone();
-    if (app.tl.prebuilt.parts.size) {
-      // what came assembled waits in front of the layout: it belongs in the picture of "everything"
-      app.rig.evaluate(app.tl.initialState);
-      box.union(app.rig.boxOf([...app.tl.prebuilt.parts]));
-      app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
-    }
-    box.max.y = 0.1;
-  } else {
-    // 'still' frames the finished step alone, without the room the moving parts needed
-    const fu = phase === 'after' ? 1 : phase === 'still' ? step.stillU : (step.focusU ?? 1);
-    const S = app.tl.stateAt(i, fu);
-    app.rig.evaluate(S);
-    const ids = focusIds(step, S);
-    box = app.rig.boxOf(ids);
-    // a part that is left hovering has its destination (the blue copy) in the picture too
-    if (!step.overview) {
-      const dest = new THREE.Box3();
-      for (const id of ids) {
-        if (!step.touched.includes(id) || !S.get(`p.${id}.off`)) continue;
-        if ((S.get(`p.${id}.stage`) ?? 1) >= 1 && (S.get(`p.${id}.seat`) ?? 1) < 1) box.union(app.rig.seatedBox(id, dest));
-      }
-    }
-    // include where this step's parts hover before they are pushed home
-    if (!step.overview && phase === 'main') {
-      const S2 = app.tl.stateAt(i, fu * 0.5);
-      app.rig.evaluate(S2);
-      const staged = ids.filter((id) => step.touched.includes(id) && (S2.get(`p.${id}.stage`) ?? 1) >= 0.999);
-      if (staged.length) box.union(app.rig.boxOf(staged));
-    }
-    // context: already-fitted parts right next to the action, so the step is not shown in a void
-    if (!step.focus && !box.isEmpty() && phase !== 'after') {
-      app.rig.evaluate(S);
-      const near = box.clone().expandByScalar(0.035);
-      const ctx = new THREE.Box3();
-      const size = new THREE.Vector3();
-      for (const [id, item] of app.rig.items) {
-        if (ids.includes(id) || !item.object.visible || app.robot.parts[id].loose) continue;
-        if ((S.get(`p.${id}.stage`) ?? 1) < 1) continue;
-        app.rig.boxOf([id], ctx);
-        if (ctx.isEmpty() || !ctx.intersectsBox(near)) continue;
-        if (ctx.getSize(size).length() > 0.36) continue;
-        box.union(ctx);
-      }
-    }
-    if (box.isEmpty()) {
-      console.warn(`[xlerobot] step ${step.id}: nothing to frame, showing the work area`);
-      box.setFromCenterAndSize(new THREE.Vector3(0, 0.2, 0.4), new THREE.Vector3(0.5, 0.4, 0.5));
-    }
-    app.rig.evaluate(app.state || app.tl.stateAt(app.index, app.u));
-  }
-  const pose = app.viewer.poseFor(box, view || step.view || 'frontRight', { pad: (step.pad ?? (step.focus === 'layout' ? 1.06 : step.focus === 'robot' ? 1.14 : 1.3)) * (STILL && step.focus === 'layout' ? 1.25 : 1), minRadius: 0.07 });
-  app.poseCache.set(key, pose);
-  return pose;
-}
-
-function cameraPhase() {
-  const st = currentStep();
-  return (st.focusU ?? 1) < 1 && app.u > st.focusU ? 'after' : 'main';
-}
 function frameStep(fly = true) {
-  app.camPhase = cameraPhase();
-  if (PRESENT) { app.viewer.setPose(cameraAt(app.index, app.u)); return; }
-  const pose = poseForStep(app.index, app.camPhase, app.viewOverride);
-  if (fly && !reducedMotion) app.viewer.flyTo(pose, 1.0); else app.viewer.setPose(pose);
+  const pose = benchCamera(app, app.index, app.u, { detail: app.detail, view: app.viewOverride });
+  if (fly && !PRESENT && !reducedMotion) app.viewer.flyTo(pose, .46);
+  else app.viewer.setPose(pose);
 }
 
 // Draw the one picture that sums a step up (see stillU in timeline.js), from the step's own
@@ -372,11 +328,12 @@ function frameStep(fly = true) {
 function still(i) {
   const st = app.tl.steps[i];
   app.playing = false;
-  const changed = i !== app.index;
+  const changed = i !== app.index || app.detail;
+  app.detail = null;
   app.index = i; app.u = st.stillU; app.explodeOverride = null;
   if (changed) { app.viewOverride = null; renderPanel(); updateHash(); }
   applyState();
-  app.viewer.setPose(poseForStep(i, 'still'));
+  app.viewer.setPose(benchCamera(app, i, st.stillU, { still: true }));
   updateTransport();
   app.viewer.renderNow();
   return { index: i, id: st.id, title: st.title };
@@ -399,6 +356,7 @@ function partShot(id, ids = [id]) {
   app.rig.evaluate(S);
   app.cables.evaluate(S);
   for (const m of app.layoutScrews) m.visible = false;
+  app.viewer.mat.visible = true;
   app.bare = true; // no labels
   const box = app.rig.boxOf(ids);
   app.viewer.setPose(app.viewer.poseFor(box, [0.5, 0.66, 0.56], { pad: 1.18, minRadius: 0.02 }));
@@ -406,21 +364,9 @@ function partShot(id, ids = [id]) {
   return { id, size: box.getSize(new THREE.Vector3()).toArray().map((n) => Math.round(n * 1000)) };
 }
 
-// The camera as a function of the build clock alone: ease in from where the previous step
-// ended, hold this step's framing, and follow the sub-assembly if the step ends by parking it.
-function cameraAt(i, u) {
-  const steps = app.tl.steps;
-  const st = steps[i];
-  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-  const mix = (a, b, t) => ({ position: a.position.clone().lerp(b.position, t), target: a.target.clone().lerp(b.target, t) });
-  const endOf = (k) => poseForStep(k, (steps[k].focusU ?? 1) < 1 ? 'after' : 'main');
-  const main = poseForStep(i, 'main');
-  const lead = Math.min(1.2, st.duration * 0.4) / st.duration;
-  let pose = i > 0 && u < lead ? mix(endOf(i - 1), main, ease(u / lead)) : main;
-  const fu = st.focusU ?? 1;
-  if (fu < 1 && u > fu) pose = mix(main, poseForStep(i, 'after'), ease((u - fu) / Math.min(1 - fu, 1.2 / st.duration)));
-  return pose;
-}
+// Cut between workstations. Flying from a demonstration 2 m away to the
+// back of a 6 mm screw can put the camera inside a wall of the model.
+function cameraAt(i, u) { return benchCamera(app, i, u); }
 
 // How much of the picture the camera may fill. The page keeps clear of the buttons along the
 // top and the hint along the bottom. In presentation mode the caption covers part of the
@@ -428,7 +374,11 @@ function cameraAt(i, u) {
 // upright one. Without a caption (stills) only a margin for the part names is kept.
 function presentShift() {
   const [w, h] = app.viewer.size;
-  if (!PRESENT) app.viewer.setViewShift(0, 0, [0.96, 0.82]);
+  if (!PRESENT) {
+    const top = Math.min(h * .18, w <= 600 ? 42 : 68);
+    const bottom = Math.min(h * .15, w <= 600 ? 34 : 48);
+    app.viewer.setViewShift(0, (bottom - top) / (2 * h), [.965, 1 - (top + bottom) / h]);
+  }
   else if (!CAPTION) app.viewer.setViewShift(0, 0, [1.2, 1.1]); // a part fills well under its bounding box, and nothing moves in a still
   else if (w >= h) app.viewer.setViewShift(0.19, 0, [0.58, 0.94]);
   else app.viewer.setViewShift(0, 0.13, [0.94, 0.68]);
@@ -468,7 +418,7 @@ function setArms(arms) {
   const same = i >= 0;
   // from a step the other build does not have: the first step that replaces it
   if (!same) i = app.tl.steps.findIndex((s) => s.id === (arms === 'assembled' ? 'a.check' : 'L.base'));
-  goTo(Math.max(0, i), { u: same ? Math.max(wasAt, 1) : 0, fly: false });
+  goTo(Math.max(0, i), { u: same ? wasAt : reducedMotion ? 1 : 0, fly: false });
   if (!same && !reducedMotion) play();
 }
 
@@ -487,6 +437,39 @@ function needsRows(needs) {
   if (needs.cables.length) rows.push(['Cables', count(needs.cables)]);
   if (needs.tools.length) rows.push(['Tools', esc(needs.tools.join(', '))]);
   return rows;
+}
+
+function renderViews(step) {
+  const host = $('p-views');
+  const list = shotsFor(buildKey(app), step.id);
+  host.replaceChildren();
+  if (list.length <= 1 && !list[0]?.fixing && !list[0]?.detail && !list[0]?.view) return;
+  const h = document.createElement('h2');
+  h.textContent = 'Inspect in 3D';
+  host.append(h);
+  list.forEach(({ title, note, range, fixing }, index) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.shot = index;
+    b.title = range ? 'Play this action in isolation' : 'Study this angle';
+    // Give repeated fitting operations distinct faces even on narrow screens.
+    const head = fixing != null && note ? note : title;
+    const sub = fixing != null && note ? title : note;
+    b.innerHTML = `<span class="view-number">${String(index + 1).padStart(2, '0')}</span><span><b>${esc(head)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="ico ${range ? 'ico-play' : 'ico-orbit'}" aria-hidden="true"></span>`;
+    b.addEventListener('click', () => showDetail(app.detail?.number === index ? null : index));
+    host.append(b);
+  });
+}
+
+function syncDetail() {
+  const d = app.detail;
+  for (const b of $('p-views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.shot === d?.number));
+  $('detail-info').hidden = !d;
+  $('stage').classList.toggle('inspecting', !!d);
+  if (!d) return;
+  $('detail-title').textContent = d.request.title;
+  $('detail-note').textContent = d.request.note || '';
+  $('detail-scrub').hidden = d.end === d.start;
 }
 
 function renderPanel() {
@@ -515,7 +498,7 @@ function renderPanel() {
 
   const needs = step.indexInChapter === 0 ? app.needs[step.chapterIndex] : null;
   $('p-needs').innerHTML = needs
-    ? `<details class="needs"${store.get('needsOpen', true) ? ' open' : ''}><summary>Gather for this chapter</summary><dl>${needs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`
+    ? `<details class="needs"${store.get('needsOpen', false) ? ' open' : ''}><summary>Gather for this chapter</summary><dl>${needs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`
     : '';
   $('p-needs').querySelector('details')?.addEventListener('toggle', (e) => store.set('needsOpen', e.target.open));
 
@@ -560,11 +543,13 @@ function renderPanel() {
     w.innerHTML = `<div class="widget"><label for="explode-range"><span>Exploded view</span><span id="explode-val"></span></label><input type="range" id="explode-range" min="0" max="100" value="100"></div>`;
     const r = $('explode-range');
     const sync = () => { $('explode-val').textContent = `${r.value}%`; };
-    r.addEventListener('input', () => { pause(); app.u = 1; app.explodeOverride = r.value / 100; sync(); applyState(); updateTransport(); });
+    r.addEventListener('input', () => { const want = +r.value; if (app.detail) showDetail(null); pause(); app.u = 1; app.explodeOverride = want / 100; sync(); applyState(); updateTransport(); });
     sync();
   } else if (step.widget === 'ids') w.innerHTML = idsWidget();
   else if (step.widget === 'arms') w.innerHTML = armsWidget();
   $('hud-step').textContent = `${VARIANTS[app.variant].short}${app.arms === 'assembled' ? ' · arms assembled' : ''} · ${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}`;
+  renderViews(step);
+  syncDetail();
   $('panel').scrollTop = 0;
   highlightToc();
   if (app.spoken !== `${app.variant}:${step.id}`) { app.spoken = `${app.variant}:${step.id}`; speakStep(); }
@@ -598,12 +583,13 @@ function kitTable() {
   const t = ticks.all();
   let rows = 0;
   let done = 0;
-  const row = (key, cells) => { rows++; if (t[key]) done++; return `<tr class="tickrow${t[key] ? ' on' : ''}"><td class="tk"><input type="checkbox" data-tick="${esc(key)}"${t[key] ? ' checked' : ''} aria-label="Got it"></td>${cells}</tr>`; };
+  const row = (key, cells) => { rows++; if (t[key]) done++; return `<tr class="tickrow${t[key] ? ' on' : ''}"><td class="tk"><input type="checkbox" data-tick="${esc(key)}"${t[key] ? ' checked' : ''} aria-label="Checked ${esc(plainText(cells))}"></td>${cells}</tr>`; };
   let html = '<tr><th colspan="3">In the kit</th></tr>';
   const inTheKit = app.arms === 'assembled' ? [KIT.armsAssembled, ...KIT.inTheKit.slice(1)] : KIT.inTheKit;
   for (const [n, what] of inTheKit) html += row(`kit:${what}`, `<td>${esc(n)} ×</td><td>${esc(what)}</td>`);
   html += '<tr><th colspan="3">You supply</th></tr>';
-  for (const [what, note] of KIT.youSupply) html += row(`you:${what}`, `<td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td>`);
+  const supply = KIT.youSupply.filter(([part]) => app.variant === 'cart' || !part.includes('RÅSKOG'));
+  for (const [what, note] of supply) html += row(`you:${what}`, `<td colspan="2"><b>${esc(what)}</b><br><span class="sub">${esc(note)}</span></td>`);
   // counted from the steps of this build option, so it stays right when the steps change
   const kinds = Object.keys(app.totals).sort((a, b) => (FASTENERS[a] ? 0 : 1) - (FASTENERS[b] ? 0 : 1));
   if (kinds.length) {
@@ -646,10 +632,20 @@ function updateTransport() {
   $('tp-chapter').textContent = ch.title;
   $('tp-count').textContent = `${app.index + 1} / ${app.tl.steps.length}`;
   const ico = $('btn-play').querySelector('.ico');
-  const atEnd = app.u >= 1;
-  ico.className = 'ico ' + (app.playing ? 'ico-pause' : atEnd && app.stepwise ? 'ico-replay' : 'ico-play');
-  $('play-label').textContent = app.playing ? 'Pause' : atEnd ? 'Replay this step' : 'Play';
-  $('btn-prev').disabled = app.index === 0 && app.u === 0;
+  const d = app.detail;
+  const atEnd = d ? d.u >= d.end : app.u >= 1;
+  const replay = atEnd && (d || app.stepwise);
+  ico.className = 'ico ' + (app.playing ? 'ico-pause' : replay ? 'ico-replay' : 'ico-play');
+  $('play-label').textContent = app.playing ? 'Pause' : replay ? (d && d.end > d.start ? 'Replay close-up' : 'Replay this step') : 'Play';
+  $('btn-play').title = $('play-label').textContent + ' (space)';
+  $('btn-prev').disabled = app.index === 0;
+  $('btn-next').disabled = app.index === app.tl.steps.length - 1 && app.u === 1 && !d;
+  $('scrub').setAttribute('aria-valuetext', `Step ${app.index + 1} of ${app.tl.steps.length}. ${st.title}`);
+  if (d && d.end > d.start) {
+    const progress = (d.u - d.start) / (d.end - d.start);
+    $('detail-scrub').value = Math.round(1000 * progress);
+    $('detail-scrub').setAttribute('aria-valuetext', Math.round(progress * 100) + '%');
+  }
 }
 
 function buildScrubChapters() {
@@ -698,9 +694,9 @@ function buildToc() {
     body.append(wrap);
   });
   // the same steps laid out for paper, if this copy of the guide was published with its docs/ folder
-  const build = `${app.variant}${app.arms === 'assembled' ? '-assembled' : ''}`;
+  const build = buildKey(app);
   const manual = new URL(`../docs/manual-${build}.html`, import.meta.url).href;
-  const current = () => `${app.variant}${app.arms === 'assembled' ? '-assembled' : ''}`;
+  const current = () => buildKey(app);
   fetch(manual, { method: 'HEAD' }).then((r) => {
     if (!r.ok || build !== current() || body.querySelector('.toc-print')) return;
     const a = document.createElement('a');
@@ -712,18 +708,30 @@ function buildToc() {
     body.append(a);
   }).catch(() => { /* no docs folder here: no link */ });
 }
+// Only deliberate checkmarks count. A builder may review a later chapter
+// or watch the whole animation without having touched a single screw.
+function isDone(step) { return !step.overview && app.completed.has(step.id); }
+function pendingStep() { return app.tl.steps.find((s) => !s.overview && !isDone(s)); }
 function highlightToc() {
   const st = currentStep();
+  const steps = app.tl.steps.filter((s) => !s.overview);
+  const count = steps.filter(isDone).length;
+  $('btn-begin').hidden = !st.overview;
+  $('mark-step').hidden = !!st.overview;
+  $('step-done').checked = isDone(st);
+  $('progress').textContent = st.overview && !count ? `${steps.length} build steps` : `${count} / ${steps.length} done`;
+  $('toc-progress').textContent = `${count} of ${steps.length} complete`;
+  $('toc-unfinished').hidden = count === steps.length;
   for (const el of document.querySelectorAll('.toc-ch')) {
     const ci = +el.dataset.ch;
     const cur = ci === st.chapterIndex;
+    const { first, count } = app.tl.chapters[ci];
     el.classList.toggle('current', cur);
-    el.classList.toggle('done', ci < st.chapterIndex); // everything before the current step is behind you
-    el.querySelector('.toc-steps').hidden = !cur;
+    el.classList.toggle('done', app.tl.steps.slice(first, first + count).every(isDone));
   }
   for (const b of document.querySelectorAll('.toc-steps button')) {
     if (+b.dataset.step === st.index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-    b.classList.toggle('done', +b.dataset.step < st.index);
+    b.classList.toggle('done', isDone(app.tl.steps[+b.dataset.step]));
   }
   filterToc();
 }
@@ -795,10 +803,12 @@ const _box = new THREE.Box3();
 function updateLabels() {
   const v = app.viewer;
   if (!app.labelEls.length || !app.state) return;
+  const drawing = guides(app);
+  if ($('guides').innerHTML || drawing) $('guides').innerHTML = drawing;
   if (app.bare) { for (const L of app.labelEls) L.el.style.display = 'none'; $('leaders').innerHTML = ''; return; }
   const camDist = v.camera.position.distanceTo(v.controls.target);
   const step = currentStep();
-  const layoutView = step.focus === 'layout' || step.chapter === 'prep';
+  const layoutView = app.showLayout && !app.detail;
   const groupsOk = camDist < 12;
   const out = {};
   // which parts get a callout: the selection first, then what this step is fitting right now
@@ -810,7 +820,7 @@ function updateLabels() {
       if (callouts.length >= 4) break;
       if (app.robot.parts[id].kind !== 'horn' && !callouts.some((c) => describe(c).name === describe(id).name)) callouts.push(id);
     }
-  } else if (app.showLabels && app.u < 0.98) {
+  } else if (app.showLabels && !app.detail && app.u < 0.98) {
     for (const id of step.touched) {
       if (callouts.length >= 3) break;
       if (id.includes(':') || callouts.includes(id)) continue;
@@ -837,7 +847,7 @@ function updateLabels() {
     let x = 0;
     let y = 0;
     if (L.kind === 'group' || L.kind === 'qty') {
-      show = app.showLabels && layoutView && groupsOk && app.layoutShare > 0.85;
+      show = app.showLabels && layoutView && groupsOk;
       if (show) { const p = v.project(L.pos, out); if (!p) show = false; else { x = p.x; y = p.y + (L.kind === 'qty' ? 0 : 4); } }
       if (show && L.kind === 'qty' && camDist > 3.4) show = false;
       if (show) {
@@ -883,6 +893,8 @@ function updateLabels() {
 
 // ------------------------------------------------------------------------------------ picking
 function select(id) {
+  if (id && app.detail && !app.rig.items.get(id)?.object.visible) showDetail(null);
+  if (id) $('resume').hidden = true;
   app.selected = id;
   const card = $('pick');
   if (!id) { card.hidden = true; }
@@ -900,6 +912,7 @@ function select(id) {
 }
 
 function wirePicking() {
+  $('pick').addEventListener('click', () => select(null));
   const canvas = app.viewer.renderer.domElement;
   let down = null;
   // event timestamps, not handler time: a slow frame between the two events must not turn a tap into a drag
@@ -919,7 +932,9 @@ function wirePicking() {
 function closeDrawers() {
   // a field inside a drawer must not keep the keyboard once the drawer is gone: the arrow keys
   // and the other shortcuts are ignored while a field has the focus
-  if (document.activeElement?.closest('.drawer')) document.activeElement.blur();
+  const active = document.activeElement?.closest('.drawer');
+  for (const el of document.querySelectorAll('#app > header, #app > main, #app > footer')) el.inert = false;
+  if (active) $('btn-' + active.id).focus({ preventScroll: true });
   for (const id of ['toc', 'settings']) $(id).hidden = true;
   $('scrim').hidden = true;
   $('btn-toc').setAttribute('aria-expanded', 'false');
@@ -930,7 +945,12 @@ function openDrawer(id, btn) {
   $(id).hidden = false;
   $('scrim').hidden = false;
   $(btn).setAttribute('aria-expanded', 'true');
-  if (id === 'toc') document.querySelector('.toc-ch.current')?.scrollIntoView({ block: 'nearest' });
+  for (const el of document.querySelectorAll('#app > header, #app > main, #app > footer')) el.inert = true;
+  if (id === 'toc') {
+    filterToc();
+    document.querySelector('.toc-steps button[aria-current]')?.scrollIntoView({ block: 'center' });
+  }
+  $(id + '-close').focus({ preventScroll: true });
 }
 
 // ---- at the bench: hands are busy, so the page can read the step out and keep the screen awake
@@ -1000,18 +1020,36 @@ function wireUi() {
     b.addEventListener('click', () => {
       if (b.dataset.variant === app.variant) return;
       const id = currentStep().id;
+      const savedU = app.u;
       pause();
       buildVariant(b.dataset.variant);
       const same = app.tl.steps.findIndex((s) => s.id === id);
-      goTo(same >= 0 ? same : 0, { u: same >= 0 ? 1 : 0, fly: false });
+      goTo(same >= 0 ? same : 0, { u: same >= 0 ? savedU : reducedMotion ? 1 : 0, fly: false });
       if (same < 0 && !reducedMotion) play();
     });
   }
   $('arms-toggle').addEventListener('click', () => setArms(app.arms === 'assembled' ? 'loose' : 'assembled'));
-  $('btn-play').addEventListener('click', () => {
-    if (app.playing) pause();
-    else if (app.u >= 1 && app.stepwise) { app.u = 0; app.explodeOverride = null; app.playing = true; if (app.follow) frameStep(true); updateTransport(); }
-    else play();
+  $('btn-play').addEventListener('click', () => app.playing ? pause() : play());
+  $('btn-begin').addEventListener('click', () => goTo(app.tl.steps.findIndex((st) => !st.overview), { autoplay: true }));
+  $('step-done').addEventListener('change', (e) => {
+    const id = currentStep().id;
+    if (e.target.checked) app.completed.add(id); else app.completed.delete(id);
+    store.set('done.' + buildKey(app), [...app.completed]);
+    highlightToc();
+  });
+  $('toc-unfinished').addEventListener('click', () => {
+    const step = pendingStep();
+    closeDrawers();
+    if (step) goTo(step.index, { autoplay: true });
+  });
+  $('detail-back').addEventListener('click', () => showDetail(null));
+  $('detail-scrub').addEventListener('input', (e) => {
+    const d = app.detail;
+    if (!d) return;
+    app.playing = false;
+    d.u = d.start + (d.end - d.start) * +e.target.value / 1000;
+    applyState();
+    updateTransport();
   });
   $('btn-next').addEventListener('click', next);
   $('btn-prev').addEventListener('click', prev);
@@ -1026,16 +1064,7 @@ function wireUi() {
     b.addEventListener('click', () => { app.viewOverride = key; syncViewButtons(); app.viewer.userMoved = false; frameStep(true); });
     $('hud-views').append(b);
   }
-  $('scrub').addEventListener('input', (e) => {
-    const wanted = +e.target.value; // read before pause() refreshes the slider from the current position
-    pause();
-    const { index, u } = app.tl.locate((wanted / 1000) * app.tl.total);
-    const changed = index !== app.index;
-    app.index = index; app.u = u; app.explodeOverride = null;
-    if (changed) { app.viewOverride = null; syncViewButtons(); $('resume').hidden = true; renderPanel(); if (app.follow) frameStep(true); updateHash(); }
-    applyState();
-    updateTransport();
-  });
+  $('scrub').addEventListener('input', (e) => seek(+e.target.value / 1000 * app.tl.total));
   $('opt-speed').addEventListener('change', (e) => { app.speed = +e.target.value; store.set('speed', app.speed); });
   $('opt-stepwise').addEventListener('change', (e) => { app.stepwise = e.target.checked; store.set('stepwise', app.stepwise); updateTransport(); });
   $('opt-follow').addEventListener('change', (e) => { app.follow = e.target.checked; store.set('follow', app.follow); if (app.follow) frameStep(true); });
@@ -1127,22 +1156,30 @@ function wireUi() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeDrawers(); e.target.blur?.(); return; }
+    if ($('film').open || e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      if (!$('scrim').hidden) closeDrawers();
+      else if (app.selected) select(null);
+      else if (app.detail) showDetail(null);
+      return;
+    }
+    if (!$('scrim').hidden || (e.key === ' ' && e.target.closest('button, summary'))) return;
     if (e.target.closest('input, textarea, select')) return;
     if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
     else if (e.key === ' ') { $('btn-play').click(); e.preventDefault(); }
     else if (e.ctrlKey || e.metaKey || e.altKey) return;
-    else if (e.key >= '1' && e.key <= '5') document.querySelectorAll('#hud-views button')[+e.key - 1]?.click();
+    else if (e.key >= '1' && e.key <= '6') document.querySelectorAll('#hud-views button')[+e.key - 1]?.click();
     else if (e.key === '0') $('btn-reframe').click();
     else if (e.key === '/') { openDrawer('toc', 'btn-toc'); $('toc-find').focus(); $('toc-find').select(); e.preventDefault(); }
   });
   window.addEventListener('hashchange', () => {
     const h = parseHash();
-    if (!h) return;
-    if ((h.variant !== app.variant && VARIANTS[h.variant]) || (h.arms && h.arms !== app.arms)) { pause(); buildVariant(VARIANTS[h.variant] ? h.variant : app.variant, h.arms || app.arms); }
+    if (!h?.step) return;
+    const changed = h.variant !== app.variant || h.arms && h.arms !== app.arms;
+    if (changed) { pause(); buildVariant(VARIANTS[h.variant] ? h.variant : app.variant, h.arms || app.arms); }
     const i = app.tl.steps.findIndex((s) => s.id === h.step);
-    if (i >= 0 && i !== app.index) goTo(i, { u: 1 });
+    if (i >= 0 && (changed || i !== app.index)) goTo(i, { u: 1 });
   });
   wirePicking();
 }
@@ -1153,8 +1190,8 @@ function parseHash() {
   if (!m) return null;
   const want = m[2];
   const all = CHAPTERS.flatMap((c) => c.steps || []);
-  const st = all.find((s) => s.id.replace(/[^A-Za-z0-9]+/g, '-') === want);
-  return { variant: m[1], step: st?.id, arms: armsFor(st?.id) };
+  const id = [...all.map((s) => s.id), ...Object.keys(STEP_ALIASES)].find((id) => id.replace(/[^A-Za-z0-9]+/g, '-') === want);
+  return { variant: m[1], step: resolveStep(id), arms: armsFor(resolveStep(id)) };
 }
 // A step that only one of the two arm cases has decides the case: a link to "Fit the left
 // wrist camera" is a link into the build with assembled arms.
@@ -1170,13 +1207,13 @@ function updateHash() {
   const h = `#${app.variant}-${st.id.replace(/[^A-Za-z0-9]+/g, '-')}`;
   if (location.hash !== h) { try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }
   // remember how far the build has got (the overview is not part of the build)
-  if (!st.overview && !PRESENT) store.set('pos', { variant: app.variant, step: st.id });
+  if (!st.overview && !PRESENT) store.set('pos', { variant: app.variant, step: st.id, arms: app.arms });
 }
 
 // A visit that starts at the top offers to go back to where the last one stopped.
 function offerResume(saved) {
-  if (!saved || saved.variant !== app.variant) return;
-  const i = app.tl.steps.findIndex((s) => s.id === saved.step);
+  if (!saved || saved.variant !== app.variant || saved.arms && saved.arms !== app.arms) return;
+  const i = app.tl.steps.findIndex((s) => s.id === resolveStep(saved.step));
   const firstBuild = app.tl.steps.findIndex((s) => !s.overview);
   if (i <= firstBuild) return;
   const st = app.tl.steps[i];

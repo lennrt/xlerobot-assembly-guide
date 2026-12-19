@@ -412,6 +412,9 @@ export class Rig {
   _evaluateScrews(S) {
     const up = new THREE.Vector3(0, 1, 0);
     const tint = new THREE.Color();
+    // Keep stable instance indices for picking and the exporter. Skip the
+    // unused tail of each buffer, including whole batches still in storage.
+    for (const mesh of this.screwMeshes.values()) mesh.count = 0;
     for (const set of this.screwSets.values()) {
       const mesh = this.screwMeshes.get(set.kind);
       if (!mesh) continue;
@@ -421,6 +424,7 @@ export class Rig {
       const dims = mesh.userData.dims;
       const len = dims[1];
       const n = set.anchors.length;
+      if (vis > .001) mesh.count = Math.max(mesh.count, set.base + n);
       const rideId = S.get(`s.${set.id}.ride`);
       const rideD = rideId ? this._rideOffset(S, rideId, S.get('x.explode') || 0, 0) : null;
       const exScrew = (S.get('x.explode') || 0) * 0.03;
@@ -447,8 +451,13 @@ export class Rig {
         _m.compose(pos, _q, _s2);
         mesh.setMatrixAt(idx, _m);
       }
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+    }
+    for (const mesh of this.screwMeshes.values()) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
   }
 
