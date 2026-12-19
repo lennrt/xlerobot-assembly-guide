@@ -1,6 +1,11 @@
 # XLeRobot 0.4.0 assembly guide
 
-[![XLeRobot waves to the camera in the revised two-wheel assembly film](docs/video/hello.jpg)](docs/video/hello.jpg)
+<a href="https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/video/hello.jpg">
+    <img src="docs/video/hello.webp" alt="XLeRobot waves to the camera, taps its gripper twice and lowers its arm as the camera pulls back. Play the narrated opening." width="100%">
+  </picture>
+</a>
 
 **[Run the interactive guide](#run-it)** · [Watch the build](#watch-the-build) · [Read or print the instructions](#read-or-print-the-steps) · [Sources](#sources)
 
@@ -19,9 +24,11 @@ If the instructions conflict, follow the official material for your revision and
 
 ## Watch the build
 
+**[Play the 1440p opening with sound](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4)** · 19.5 s · [Subtitles](docs/video/hello.srt) · [Still image](docs/video/hello.jpg)
+
 **[Watch the first joint in 1440p](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4)** · 1 min 3 s · 8 MB · [Subtitles](docs/video/first-joint.srt)
 
-See how to route the first lead, tell the drive horn from the idler and secure the shoulder from both sides. The [new opening frame](docs/video/hello.jpg) and this narrated sequence come from the [1440p production](tools/studio/README.md). The earlier videos below are retained until the new films have passed playback checks.
+See how to route the first lead, tell the drive horn from the idler and secure the shoulder from both sides. The greeting and this narrated sequence come from the [1440p production](tools/studio/README.md). The earlier videos below are retained until the new films have passed playback checks.
 
 Two videos of the with-cart build, every step in order. Click a picture to open the file, then play it there or download it.
 

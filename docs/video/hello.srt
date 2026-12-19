@@ -1,0 +1,23 @@
+1
+00:00:00,500 --> 00:00:06,400
+This is the XLeRobot two-wheel
+assembly guide, version 0.4.0.
+
+2
+00:00:06,433 --> 00:00:09,067
+Start with the loose parts for both arms.
+
+3
+00:00:09,100 --> 00:00:11,833
+Build the mobile version
+on a RÅSKOG cart.
+
+4
+00:00:11,867 --> 00:00:15,567
+Use this unofficial guide
+alongside the official video.
+
+5
+00:00:15,600 --> 00:00:18,867
+Verify every flagged fit
+against your own hardware.
