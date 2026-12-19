@@ -43,11 +43,26 @@ python tools/studio/frames.py --check
 python tools/studio/film.py --tracks-only --out build/review
 ```
 
-The four builds share identical poses. Budget several hours and at least 15 GB of free storage for a complete render. The cache stores atomic 4:4:4 JPEGs at quality 98. Each pose key includes the build, step, time, camera, resolution and sample setting. If the mesh, rig or shader changes, bump `EDITION` in `frames.py` or move `build/frames` aside before rendering. The script can resume after a normal interruption.
+The four builds share identical poses. Budget several hours and at least 20 GB of free storage for a complete render. The cache stores atomic 4:4:4 JPEGs at quality 98. Each pose key includes the build, step, time, camera, resolution and sample setting. If the mesh, rig or shader changes, bump `EDITION` in `frames.py` or move `build/frames` aside before rendering. The script can resume after a normal interruption.
+
+## Encode and verify a release
+
+Use a scratch directory until the video and its subtitle files have passed review. The four keys are `cart`, `kit`, `cart-assembled` and `kit-assembled`. Pass `--key cart` to either command to work on just the complete cart build.
+
+```sh
+python tools/studio/film.py --target-mib 96 --out build/distribution
+python tools/studio/verify_release.py --root build/distribution --proofs build/review
+```
+
+For a size target the encoder first makes a lossless Rec. 709 intermediate. It stores one image per pose with the exact duration of each hold. FFmpeg expands the holds at 30 fps and uses two H.264 passes to allocate more space to difficult shots. The target includes audio and a container allowance. Actual size can vary. Use `--keep-reference` on a short interval to retain its intermediate for quality measurements.
 
 `film.py` lays out the type at twice the output resolution. It measures the narration and makes a second loudness pass targeting −17 LUFS and −1.8 dBTP. The muxer checks frame count, resolution, duration, chapter markers, colour matrix and the selectable English track. Use `--master --out build/masters` for local high-bitrate copies. A normal encode refuses to replace a video with a file larger than GitHub’s 100 MiB limit.
 
-The opening wave is a visual greeting. It uses the same joint hierarchy as the later assembly tests and returns all joints to neutral before the exploded view. It is not a motion file for a physical robot.
+The independent verifier rebuilds the step list, reads the player's frame index and decodes every frame. It checks timestamps, keyframes at step boundaries, visible panel and model content, chapter limits, loudness and audible speech during every caption. It compares the text and timing of the embedded track with SRT and WebVTT, then compares each step with the narration script. The optional proof sheets include a frame from each camera cut. Review small fasteners, placement and wiring at full resolution as well.
+
+To verify the checked-in videos, run `python tools/studio/verify_release.py`. To check a short interval, use the same key and step range used to render it. For example, `python tools/studio/verify_release.py --key cart --first 11 --last 16 --file docs/video/first-joint.mp4`.
+
+The opening wave is a visual greeting. It uses the same joint hierarchy as the later assembly tests and returns all joints to neutral before the exploded view. Never send these illustrative poses to a physical robot.
 
 ## Inspection views and print figures
 

@@ -93,28 +93,66 @@ def encode(film, sections, prefix, total, scratch, args):
     stem(sections, source)
     master(source, audio, count)
     output = scratch / "film.mp4"
-    force = ",".join(f"{(s.start - sections[0].start) / FPS:.6f}" for s in sections)
-    filters = ("scale=flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=limited,"
-               f"format=yuv420p,setsar=1,fps=fps={FPS}:round=near")
-    command = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "warning", "-y", "-filter_threads", "2",
-               "-f", "nut", "-i", "pipe:0", "-i", str(audio), "-i", str(prefix.with_suffix(".srt")),
-               "-f", "ffmetadata", "-i", str(meta), "-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0",
-               "-map_metadata", "3", "-map_chapters", "3", "-vf", filters,
-               "-c:v", "libx264", "-profile:v", "high", "-level:v", "5.0", "-threads:v", str(args.threads),
-               "-preset", args.preset, "-crf", str(args.crf), "-force_key_frames", force, "-g", str(FPS*30),
-               "-x264-params", "aq-mode=3:deblock=-1,-1:ref=4",
-               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-               "-c:a", "aac", "-b:a", "72k", "-ar", "48000", "-metadata:s:a:0", "language=eng",
-               "-c:s", "mov_text", "-metadata:s:s:0", "language=eng", "-disposition:s:0", "0",
-               "-movflags", "+faststart", str(output)]
-    with sp.Popen(command, stdin=sp.PIPE) as encoder:
-        try:
-            picture(encoder.stdin, film, sections, total)
-        finally:
-            encoder.stdin.close()
-        if encoder.wait():
-            raise RuntimeError("FFmpeg failed")
+    # FFmpeg forces the first frame *at or after* each timestamp. Rounding
+    # 2/30 up to 0.066667 would put the keyframe one frame into the step.
+    starts = [(s.start - sections[0].start) * 1000 // FPS for s in sections]
+    force = ",".join(f"{t // 1000}.{t % 1000:03d}" for t in starts)
+    convert = ("scale=flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=limited,"
+               "format=yuv420p,setsar=1")
+    cadence = f"fps=fps={FPS}:round=near"
+    ffmpeg = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "warning", "-y", "-filter_threads", "2"]
+    raw = ["-f", "nut", "-i", "pipe:0"]
+    timing = ["-i", str(audio), "-i", str(prefix.with_suffix(".srt")), "-f", "ffmetadata", "-i", str(meta),
+              "-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0", "-map_metadata", "3", "-map_chapters", "3"]
+    colour = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+    threads = ["-threads:v", str(args.threads)]
+    x264 = ["-c:v", "libx264", "-profile:v", "high", "-level:v", "5.0", *threads,
+            "-preset", args.preset, "-force_key_frames", force, "-g", str(FPS*30),
+            "-x264-params", "aq-mode=3:deblock=-1,-1:ref=4", *colour]
+    mux = ["-c:a", "aac", "-b:a", "72k", "-ar", "48000", "-metadata:s:a:0", "language=eng",
+           "-c:s", "mov_text", "-metadata:s:s:0", "language=eng", "-disposition:s:0", "0",
+           "-movflags", "+faststart", str(output)]
+
+    def feed(command):
+        with sp.Popen(command, stdin=sp.PIPE) as encoder:
+            try:
+                picture(encoder.stdin, film, sections, total)
+            finally:
+                encoder.stdin.close()
+            if encoder.wait():
+                raise RuntimeError("FFmpeg failed")
+
+    if args.target_mib:
+        # Store one lossless 4:2:0 picture per distinct pose. The time base
+        # divides the 30 Hz clock exactly, including the last held frame.
+        cache = scratch / "lossless.mp4"
+        feed([*ffmpeg, *raw, "-an", "-vf", convert, "-fps_mode", "passthrough",
+              "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", *threads,
+              "-g", str(FPS*6), "-video_track_timescale", "30000", *colour, str(cache)])
+        # Allow 72 kb/s for mono AAC and 6 kb/s for sample tables, chapters
+        # and timed text. A few MiB of headroom absorb encoder variance.
+        rate = int(args.target_mib * 2**23 * FPS / count / 1000 - 78)
+        if rate < 128:
+            raise ValueError("Requested file is too small for this duration")
+        rc = ["-b:v", f"{rate}k", "-qcomp", "0.74", "-passlogfile", str(scratch / "stats")]
+        source_args = [*ffmpeg, "-i", str(cache)]
+        v = ["-vf", cadence, *x264, *rc]
+        print(f"Analysis pass, {rate} kb/s at {FPS} fps", flush=True)
+        sp.run([*source_args, "-map", "0:v:0", *v, "-pass", "1", "-an", "-f", "null", "-"], check=True)
+        print("Distribution encode", flush=True)
+        sp.run([*source_args, *timing, *v, "-pass", "2", *mux], check=True)
+        if args.keep_reference:
+            cache.replace(prefix.with_suffix(".reference.mp4"))
+    else:
+        feed([*ffmpeg, *raw, *timing, "-vf", convert + "," + cadence,
+              *x264, "-crf", str(args.crf if args.crf is not None else 19), *mux])
     verify(output, count, chapters)
+    keys = sp.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
+                            "-show_entries", "frame=pts_time", "-of", "json", str(output)])
+    found = {round(float(f["pts_time"]) * FPS) for f in json.loads(keys)["frames"]}
+    missing = [s.step["id"] for s in sections if s.start - sections[0].start not in found]
+    if missing:
+        raise ValueError(f"Missing step keyframes {missing}")
     final = prefix.with_suffix(".mp4")
     size = output.stat().st_size / 2**20
     print(f"{final}  {size:.2f} MiB  {count/FPS:.3f} s", flush=True)
@@ -140,14 +178,21 @@ def main():
     parser.add_argument("--first", type=int, default=0, help="zero-based first step")
     parser.add_argument("--last", type=int, help="exclusive last step")
     parser.add_argument("--out", type=Path, default=Path("docs/video"))
-    parser.add_argument("--crf", type=float, default=19)
+    rate = parser.add_mutually_exclusive_group()
+    rate.add_argument("--crf", type=float, help="constant quality H.264 (default 19)")
+    rate.add_argument("--target-mib", type=float, help="two-pass encode to this total size in MiB")
+    parser.add_argument("--keep-reference", action="store_true", help="retain lossless review source for quality measurements")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--preset", default="slow")
     parser.add_argument("--master", action="store_true", help="allow local files over 100 MiB")
     parser.add_argument("--poster-only", action="store_true")
     parser.add_argument("--tracks-only", action="store_true")
     args = parser.parse_args()
-    if (args.first or args.last or args.master) and args.out.resolve() == Path("docs/video").resolve():
+    if args.target_mib is not None and args.target_mib <= 0:
+        parser.error("Use a positive file size")
+    if args.keep_reference and not args.target_mib:
+        parser.error("--keep-reference requires --target-mib")
+    if (args.first or args.last or args.master or args.keep_reference) and args.out.resolve() == Path("docs/video").resolve():
         parser.error("Use --out for review copies and masters")
     args.out.mkdir(exist_ok=True, parents=True)
     found = False
