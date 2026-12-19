@@ -156,18 +156,18 @@ for (const build of BUILDS) {
   }
   for (const k of kinds) if (!layout.extras.has('screws:' + k)) fail(name, `screw size ${k} has no cell in the parts layout`);
 
-  // ---- the parts catalogue and the pictures (made by tools/render_steps.cjs; a note, not a failure)
+  // ---- the parts catalogue and print figures (tools/studio/stills.py)
   const files = new Map();
   for (const sec of partsCatalogue(robot, tl)) for (const it of sec.items) {
     if (files.has(it.file)) fail(name, `parts "${it.name}" and "${files.get(it.file)}" would share the picture ${it.file}`);
     files.set(it.file, it.name);
     if (!it.note) notes.push(`${name}: part "${it.name}" has no description in tutorial/kit.js`);
-    if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run node tools/render_steps.cjs --parts-only`);
+    if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run python3 tools/studio/stills.py --parts-only`);
   }
   // a build with assembled arms uses its own picture of a step where it has one, else the loose-arms one
   const pictured = (id) => [name, variant].some((dir) => fs.existsSync(path.join(ROOT, 'docs/steps', dir, `${slug(id)}.jpg`)));
   const unpictured = tl.steps.filter((st) => !pictured(st.id)).map((st) => st.id);
-  if (unpictured.length) notes.push(`${name}: no picture of step ${unpictured.join(', ')}: run node tools/render_steps.cjs --variant ${variant}${arms === 'assembled' ? ' --arms assembled' : ''} --only ${unpictured.join(',')}`);
+  if (unpictured.length) notes.push(`${name}: no picture of step ${unpictured.join(', ')}: run python3 tools/studio/stills.py`);
 
   const bySource = {};
   for (const st of tl.steps) { const k = st.overview ? 'overview' : SOURCES[st.source]?.check ? `check (${st.source})` : st.source; bySource[k] = (bySource[k] || 0) + 1; }

@@ -9,6 +9,7 @@
     "check": "node tools/check.mjs && node tools/export_steps.mjs --check",
     "check:views": "node tools/verify_views.mjs",
     "test": "npm run check && node tools/test_page.cjs",
+    "test:manuals": "node tools/test_manual.cjs",
     "steps": "node tools/export_steps.mjs",
     "pictures": "python3 tools/studio/stills.py",
     "pictures:browser": "node tools/render_steps.cjs",

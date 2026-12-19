@@ -1,314 +1,172 @@
 #!/usr/bin/env node
-// Writes every step of the guide as text, for each build (cart, kit, and each of those with
-// arms that came assembled: cart-assembled, kit-assembled):
-//
-//   docs/steps-<build>.md      a listing for reading, searching and for reviewing a change
-//                              to the steps as a text diff
-//   docs/manual-<build>.html   the same content laid out for printing (or "Save as PDF")
-//
-// Both show the picture of each step if tools/render_steps.cjs has made one (docs/steps/).
-// They are generated from tutorial/steps.js and tutorial/kit.js:
-//
-//   node tools/export_steps.mjs            write the files
-//   node tools/export_steps.mjs --check    exit with status 1 if the files are out of date
+// Rebuild the searchable listings and the printable manuals from one model.
+// Run with --check to verify every export without writing to the checkout.
 import fs from 'node:fs';
 import path from 'node:path';
-import { VARIANTS, KIT, MOTOR_PLAN, FASTENERS, SOURCES } from '../tutorial/kit.js';
-import { stepHardware, chapterNeeds, fastenerName, partsCatalogue } from '../tutorial/summary.js';
+import { ARMS, KIT, MOTOR_PLAN, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { stepHardware, chapterNeeds, fastenerName, partsCatalogue, motorChecklist } from '../tutorial/summary.js';
+import { FILM_FPS, FILMS } from '../tutorial/media.js';
 import { ROOT, BUILDS, loadAssets, compile } from './lib/build.mjs';
+import { manual } from './lib/manual.mjs';
 
-// A build with assembled arms has its own picture of a step where the step looks different
-// there (the first chapters); for every other step the loose-arms picture is the same.
-// the picture of a step, relative to docs/, if it has been rendered
-const picture = (build, id) => {
-  for (const dir of [build.key, build.variant]) if (fs.existsSync(path.join(ROOT, 'docs/steps', dir, `${slug(id)}.jpg`))) return `steps/${dir}/${slug(id)}.jpg`;
-  return null;
-};
-const buildName = (build) => `${build.variant === 'cart' ? 'with the IKEA RÅSKOG cart' : 'kit only'}${build.arms === 'assembled' ? ', arms assembled' : ''}`;
-const kitList = (build) => (build.arms === 'assembled' ? [KIT.armsAssembled, ...KIT.inTheKit.slice(1)] : KIT.inTheKit);
-const ARMS_NOTE = 'This is the build for a kit whose two SO-101 arms came assembled: it starts with both arms finished and leaves out the chapters that build them.';
-// the picture of a part, relative to docs/, if it has been rendered
-const partPicture = (item) => (fs.existsSync(path.join(ROOT, 'docs/parts', item.file)) ? `parts/${item.file}` : null);
-const GRID_NOTE = 'Each part lies on a grid of 1 cm squares; the heavier lines are 10 cm apart.';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const stepNo = (ci, st) => `${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')}`;
-// the anchor GitHub gives a heading: lower case, punctuation dropped, each space a hyphen
-const anchor = (heading) => heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
-// step text is HTML with nothing but <code>; turn it into Markdown
-const md = (html) => String(html || '').replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const pad = (n) => String(n).padStart(2, '0');
 const counted = (list) => list.map(([name, n]) => `${n} × ${name}`).join(', ');
-const capital = (s) => s.replace(/^./, (c) => c.toUpperCase());
+const md = (html) => String(html || '').replace(/<code>(.*?)<\/code>/g, '`$1`').replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const grid = 'The grid represents 10 mm squares in perspective. Measure the real parts.';
+const official = 'https://www.youtube.com/watch?v=4bXCFw57T60';
 
-function render(build, { robot, tl }) {
-  const { variant } = build;
-  const out = [];
+function clock(frame) {
+  const seconds = Math.floor(frame / FILM_FPS);
+  return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+}
+
+function gatherRows(n) {
+  if (!n) return [];
+  return [
+    ['As supplied', n.assembled.join(', ')], ['Built earlier', n.built.join(', ')],
+    ['Motors', n.motors.join(', ')], ['Horns', n.horns ? `${n.horns} from the motor boxes` : ''],
+    ['Parts', n.parts.map(([name, k]) => k > 1 ? `${k} × ${name}` : name).join(', ')],
+    ['Hardware', counted(n.screws)], ['Cables', counted(n.cables)], ['Tools', n.tools.join(', ')],
+  ].filter(([, value]) => value);
+}
+
+// Only the assembled-arm shots which differ from the loose-arm shots get a
+// distinct file. Require every picture so a missing file can't vanish silently.
+function image(...paths) {
+  const found = paths.find((file) => fs.existsSync(path.join(ROOT, 'docs', file)));
+  if (!found) throw new Error(`Missing illustration ${paths.join(' or ')}. Run tools/studio/stills.py.`);
+  return found;
+}
+
+function model({ variant, arms, key }, { robot, tl }) {
+  const film = FILMS[key];
+  const cart = variant === 'cart', assembled = arms === 'assembled';
+  const version = `${cart ? 'IKEA RÅSKOG cart' : 'Kit only'} · ${ARMS[arms].short}`;
+  const other = assembled ? variant : variant + '-assembled';
+  const otherTitle = assembled ? 'Arms as loose parts' : 'Arms came assembled';
+  const kit = assembled ? [KIT.armsAssembled, ...KIT.inTheKit.slice(1)] : KIT.inTheKit;
+  const supply = KIT.youSupply.filter(([name]) => cart || !name.includes('RÅSKOG'));
   const totals = new Map();
-  for (const st of tl.steps) for (const [k, n] of stepHardware(st, variant)) totals.set(fastenerName(k), (totals.get(fastenerName(k)) || 0) + n);
+  const steps = tl.steps.map((s) => {
+    const { id, title, text, group, warn = [], tips = [], table, chapterIndex: ci } = s;
+    const num = `${ci + 1}.${pad(s.indexInChapter + 1)}`;
+    const reference = SOURCES[s.source];
+    const check = reference?.check ? (s.source === 'photo' ? 'Photo' : 'CAD') : '';
+    const ref = reference && {
+      name: check ? `Check this step · ${check}` : reference.label, text: reference.title,
+      href: reference.href?.replace(/^docs\//, '') || 'assumptions.md',
+    };
+    const hardware = stepHardware(s, variant).map(([kind, n]) => {
+      totals.set(kind, (totals.get(kind) || 0) + n);
+      return `${n} × ${fastenerName(kind)}`;
+    });
+    const file = slug(id);
+    const pic = image(`steps/${key}/${file}.jpg`, `steps/${variant}/${file}.jpg`);
+    const hash = `#${variant}-${file}`;
+    const frame = film.steps[id][0];
+    return { id, file, num, title, text, group, warn, tips, table, check, ref, hardware, pic, hash, ci,
+      time: clock(frame), film: `video/${film.file}.mp4#t=${(frame / FILM_FPS).toFixed(3)}`,
+      link: `../index.html?arms=${arms}${hash}` };
+  });
   const needs = chapterNeeds(tl, robot, variant);
-  const checks = tl.steps.filter((s) => SOURCES[s.source]?.check).length;
+  const chapters = tl.chapters.map(({ title, first, count, summary, optional }, i) => ({
+    num: pad(i + 1), title, summary, optional, items: steps.slice(first, first + count), time: steps[first].time,
+    gather: gatherRows(needs[i]),
+  }));
+  const flags = steps.filter((s) => s.check);
+  const catalogue = partsCatalogue(robot, tl).map((section) => ({
+    ...section, items: section.items.map((it) => ({ ...it, pic: image('parts/' + it.file) })),
+  }));
+  const fasteners = [...totals].map(([kind, qty]) => ({
+    qty, name: fastenerName(kind), note: FASTENERS[kind]?.note || '', tool: FASTENERS[kind]?.tool || '',
+  }));
+  return { key, version, cart, assembled, other, otherTitle, steps, chapters, flags, supply, kit, grid,
+    official, catalogue, fasteners, motors: MOTOR_PLAN, ids: motorChecklist(robot, tl), time: clock(film.length), esc, pad,
+    operations: tl.steps.filter((s) => !s.overview).length };
+}
 
-  out.push(`# ${KIT.product}: assembly steps, ${buildName(build)}`, '');
-  out.push(`${VARIANTS[variant].blurb}`, '');
-  if (build.arms === 'assembled') out.push(`${ARMS_NOTE} If your arms are loose parts, use [the full listing](steps-${variant}.md).`, '');
-  else out.push(`If your two arms came assembled, use [the shorter listing](steps-${variant}-assembled.md): it leaves out the two arm chapters.`, '');
-  out.push(`This is the text of the interactive guide, step by step. It is generated from \`tutorial/steps.js\` by \`tools/export_steps.mjs\`: change the steps there and run the tool again, do not edit this file. The address under each step title opens that step in the guide when added to the page address.`, '');
-  out.push(`${tl.steps.length} steps in ${tl.chapters.length} chapters. ${checks} steps are marked **Check this step**: they are not in a written manual yet, so compare them with the official assembly video.`, '');
-  out.push(`Screws used by the whole build: ${counted([...totals])}.`, '');
-  const catalogue = partsCatalogue(robot, tl);
-  out.push(`To identify what is in the bags, see the [parts](#parts) at the end: a picture, the name and the count of each of the ${catalogue.reduce((n, sec) => n + sec.items.length, 0)} different parts.`, '');
-  out.push('## Chapters', '');
-  tl.chapters.forEach((ch, i) => out.push(`${i + 1}. ${ch.title}: ${ch.count} ${ch.count === 1 ? 'step' : 'steps'}. ${ch.summary || ''}`.trim()));
-  out.push('');
-  const flagged = tl.steps.filter((st) => SOURCES[st.source]?.check);
-  if (flagged.length) {
-    out.push('## Steps to check', '');
-    out.push('These steps are not in a written manual yet. If you have the kit in front of you or the official assembly video open, they are the ones to compare, and to [report](../CONTRIBUTING.md) if they are wrong.', '');
-    out.push('| Step | | Worked out from |', '| --- | --- | --- |');
-    for (const st of flagged) out.push(`| ${stepNo(st.chapterIndex, st)} | [${st.title}](#${anchor(`${stepNo(st.chapterIndex, st)} ${st.title}`)}) | ${st.source === 'photo' ? 'photos of finished robots' : 'how the CAD parts fit together'} |`);
-    out.push('');
-  }
-
-  tl.chapters.forEach((ch, ci) => {
-    out.push(`## ${ci + 1}. ${ch.title}`, '');
-    if (ch.summary) out.push(ch.summary + (ch.optional ? ` ${ch.optional}` : ''), '');
-    const n = needs[ci];
-    if (n) {
-      out.push('Gather for this chapter:', '');
-      if (n.assembled.length) out.push(`- Came assembled: ${capital(n.assembled.join(', '))}`);
-      if (n.built.length) out.push(`- Built earlier: ${capital(n.built.join(', '))}`);
-      if (n.motors.length) out.push(`- Motors: ${n.motors.join(', ')}`);
-      if (n.horns) out.push(`- Horns: ${n.horns}, from the motor boxes`);
-      if (n.parts.length) out.push(`- Parts: ${n.parts.map(([name, k]) => (k > 1 ? `${k} × ${name}` : name)).join(', ')}`);
-      if (n.screws.length) out.push(`- Screws: ${counted(n.screws)}`);
-      if (n.cables.length) out.push(`- Cables: ${counted(n.cables)}`);
-      if (n.tools.length) out.push(`- Tools: ${n.tools.join(', ')}`);
+function listing(b) {
+  const out = [
+    '<!-- Generated by tools/export_steps.mjs from tutorial/. Edit the sources, then run npm run steps. -->',
+    '# XLeRobot 0.4.0 assembly guide', '',
+    `**${b.version}** · ${b.operations} build steps plus the overview · ${b.time} of film`, '',
+    `[Printable manual](manual-${b.key}.html) · [${b.otherTitle}](steps-${b.other}.md) · [Parts](#parts) · [Hardware](#hardware) · [Steps to check](#steps-to-check)`, '',
+    b.assembled ? 'Start with two wired SO-101 arms. Keep their existing IDs. Fit any missing wrist cameras using the instructions for your mount.' :
+      'This sequence includes both SO-101 arm builds. If they arrived assembled, use the shorter guide linked above.', '',
+    '> [!IMPORTANT]',
+    `> Use this independent guide alongside the [manufacturer’s video](${b.official}). Read the [assumptions and fit checks](assumptions.md) before you begin. The illustrations have not been physically validated.`,
+    ...(b.cart ? ['> The reference clip and wheel mount differ by 2 mm between hole centres. Stop if the parts do not match.'] : []),
+    '',
+    'Film times refer to this build. To open a step in 3D, [start the local guide](../README.md#run-it) and replace its address fragment with the code under that step. Choose the same arm option.', '',
+    '## Chapters', '', '| Chapter | Steps | Film |', '| --- | ---: | ---: |',
+  ];
+  for (const c of b.chapters) out.push(`| [${c.num} · ${c.title}](#chapter-${c.num}) | ${c.items.length} | ${c.time} |`);
+  out.push('', '## Hardware', '', 'Count the hardware shown for this build. Check lengths and retention against the kit before using a named fixing. Reused screws stay with their parts.', '',
+    '| Qty | Fixing | Tool | Check |', '| ---: | --- | --- | --- |');
+  for (const f of b.fasteners) out.push(`| ${f.qty} | ${f.name} | ${f.tool} | ${f.note} |`);
+  out.push('', '## Steps to check', '', `Compare these ${b.flags.length} steps with your hardware. The source column identifies the evidence for the illustration. [Report a discrepancy](../CONTRIBUTING.md).`, '',
+    '| Step | Operation | Source |', '| --- | --- | --- |');
+  for (const s of b.flags) out.push(`| ${s.num} | [${s.title}](#step-${s.file}) | ${s.check} |`);
+  for (const c of b.chapters) {
+    out.push('', `<a id="chapter-${c.num}"></a>`, '', `## ${c.num} · ${c.title}`, '', [c.summary, c.optional].filter(Boolean).join(' '), '');
+    if (c.gather.length) {
+      out.push('**Gather for this chapter**', '');
+      for (const [name, value] of c.gather) out.push(`- **${name}** · ${value}`);
       out.push('');
     }
-    for (const st of tl.steps.slice(ch.first, ch.first + ch.count)) {
-      out.push(`### ${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')} ${st.title}`, '');
-      out.push(`\`#${variant}-${slug(st.id)}\`${st.kicker ? ` · ${st.kicker}` : ''}`, '');
-      const pic = picture(build, st.id);
-      if (pic) out.push(`![${ci + 1}.${String(st.indexInChapter + 1).padStart(2, '0')} ${st.title}](${pic})`, '');
-      out.push(md(st.text), '');
-      if (st.table === 'motors') {
+    for (const s of c.items) {
+      out.push(`<a id="step-${s.file}"></a>`, '', `### ${s.num} ${s.title}`, '',
+        `\`${s.hash}\` · ${s.time}${s.group ? ' · ' + s.group : ''}`, '', `![${s.num} ${s.title}](${s.pic})`, '', md(s.text), '');
+      for (const w of s.warn) out.push('> [!WARNING]', `> ${md(w)}`, '');
+      if (s.hardware.length) out.push(`**Hardware** · ${s.hardware.join(' · ')}`, '');
+      if (s.table === 'motors') {
         out.push('| Board | ID | Motor |', '| --- | --- | --- |');
-        for (const b of MOTOR_PLAN) for (const [id, what] of b.rows) out.push(`| ${b.title} | ${id} | ${what} |`);
+        for (const motor of b.motors) for (const [id, name] of motor.rows) out.push(`| ${motor.title} | ${id} | ${name} |`);
+        out.push('');
+      } else if (s.table === 'kit') {
+        out.push('**In the kit**', '');
+        for (const [n, name] of b.kit) out.push(`- ${n} × ${name}`);
+        out.push('', '**You supply**', '');
+        for (const [name, tip] of b.supply) out.push(`- **${name}** · ${tip}`);
         out.push('');
       }
-      if (st.table === 'kit') {
-        out.push('In the kit:', '');
-        for (const [k, what] of kitList(build)) out.push(`- ${k} × ${what}`);
-        out.push('', 'You supply:', '');
-        for (const [what, note] of KIT.youSupply) out.push(`- ${what}: ${note}`);
-        out.push('');
-      }
-      const notes = [];
-      const hw = stepHardware(st, variant);
-      if (hw.length) notes.push(`- **Screws:** ${hw.map(([k, c]) => `${c} × ${fastenerName(k)}${FASTENERS[k]?.tool ? ` (${FASTENERS[k].tool})` : ''}`).join(', ')}`);
-      for (const w of st.warn || []) notes.push(`- **Warning:** ${md(w)}`);
-      for (const t of st.tips || []) notes.push(`- **Tip:** ${md(t)}`);
-      const src = SOURCES[st.source];
-      if (src) notes.push(src.check ? `- **Check this step:** ${src.title}` : `- **Source:** ${src.title}`);
-      if (notes.length) out.push(...notes, '');
+      for (const tip of s.tips) out.push(`- **Tip** · ${md(tip)}`);
+      if (s.ref) out.push(`- [${s.ref.name}](${s.ref.href}) · ${s.ref.text}`);
+      out.push('');
     }
-  });
-  out.push('## Parts', '');
-  out.push(`Every different part of this build. ${GRID_NOTE} Printed parts are shown in dark grey; yours may be another colour.`, '');
-  for (const sec of catalogue) {
-    out.push(`### ${sec.title}${sec.supplied ? ' (you supply)' : ''}`, '');
+  }
+  out.push('## Parts', '', `${b.grid} Printed colours may vary. The catalogue covers the parts visible in this build. Check the chapter lists for cables and hardware.`, '');
+  for (const sec of b.catalogue) {
+    out.push(`### ${sec.title}${sec.supplied ? ' · You supply' : ''}`, '');
     if (sec.note) out.push(sec.note, '');
-    out.push('| | Part | Count | |', '| --- | --- | --- | --- |');
-    for (const it of sec.items) {
-      const pic = partPicture(it);
-      out.push(`| ${pic ? `<img src="${pic}" width="170" alt="${esc(it.name)}">` : ''} | **${it.name}** | ${it.qty} | ${md(it.note)} |`);
-    }
+    out.push('| View | Part | Qty | Description |', '| --- | --- | ---: | --- |');
+    for (const i of sec.items) out.push(`| <img src="${i.pic}" width="170" alt="${esc(i.name)}"> | **${i.name}** | ${i.qty} | ${md(i.note)} |`);
     out.push('');
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 
-// ------------------------------------------------------------------------ printable manual
-const CSS = `
-:root { --ink: #16202c; --ink-2: #485667; --ink-3: #6f7c8b; --line: #d2dae3; --accent: #b85f06; --accent-soft: #fbe9d2; --warn-bg: #fff1cf; --warn-ink: #6a4700; --warn-line: #e9c46a; --blue: #2a78e4; }
-* { box-sizing: border-box; }
-html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; color: var(--ink); background: #fff; font: 400 10.5pt/1.45 "Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif; }
-main { max-width: 190mm; margin: 0 auto; padding: 10mm 0 16mm; }
-h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 4mm; letter-spacing: -0.01em; }
-h2 { font-size: 18pt; line-height: 1.15; margin: 0 0 2mm; padding-top: 2mm; border-top: 1.2mm solid var(--ink); }
-h3 { font-size: 12.5pt; line-height: 1.2; margin: 0 0 1.5mm; }
-p { margin: 0 0 2mm; }
-code { font: 0.92em ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #f1f4f7; border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1mm; overflow-wrap: anywhere; }
-.lede { font-size: 12pt; color: var(--ink-2); max-width: 150mm; }
-.notice { border: 0.3mm solid var(--line); border-left: 1.2mm solid var(--accent); border-radius: 1.5mm; padding: 3mm 4mm; margin: 5mm 0; max-width: 160mm; }
-.legend { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin: 4mm 0; color: var(--ink-2); }
-.legend i { display: inline-block; width: 4mm; height: 4mm; border-radius: 1mm; vertical-align: -0.8mm; margin-right: 1.5mm; }
-.cover-pic { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 2mm; margin: 4mm 0; }
-.block { break-inside: avoid; margin-top: 6mm; }
-.front h3 { font-size: 13pt; margin-bottom: 2mm; }
-h3 { break-after: avoid; }
-.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 4mm 0; }
-.gallery figure, .step figure { margin: 0; }
-.gallery img, .step img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.5mm; background: #eef1f4; }
-figcaption { font-size: 9pt; color: var(--ink-3); margin-top: 1mm; }
-table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 2mm 0; }
-th { text-align: left; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 1.5mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--line); }
-td { padding: 1mm 2mm 1mm 0; border-bottom: 0.2mm solid var(--line); vertical-align: top; }
-td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
-td.box { width: 6mm; }
-td.box::before { content: ""; display: block; width: 3.3mm; height: 3.3mm; margin-top: 0.4mm; border: 0.3mm solid var(--ink-2); border-radius: 0.6mm; }
-.small { font-size: 9.5pt; color: var(--ink-2); margin-bottom: 1.5mm; max-width: 165mm; }
-.checks { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; font-size: 9.5pt; }
-.checks li { break-inside: avoid; padding: 0.9mm 0; border-bottom: 0.2mm solid var(--line); }
-.checks .n { display: inline-block; width: 9mm; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
-.checks em { font-style: normal; font-size: 8pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border: 0.2mm solid var(--line); border-radius: 1mm; padding: 0 1.2mm; margin-left: 1mm; }
-.small em { font-style: normal; font-weight: 600; }
-.toc { columns: 2; column-gap: 10mm; padding-left: 5mm; margin: 2mm 0 0; }
-.toc li { break-inside: avoid; margin-bottom: 1mm; }
-.toc span { color: var(--ink-3); }
-.chapter { break-before: page; padding-top: 2mm; }
-.pgroup { break-after: avoid; margin-top: 5mm; }
-.pgroup h3 { font-size: 12pt; margin-bottom: 1mm; }
-.pgroup .you { font-size: 7.5pt; letter-spacing: 0.08em; text-transform: uppercase; background: var(--ink-2); color: #fff; border-radius: 1mm; padding: 0.3mm 1.6mm; vertical-align: 0.5mm; margin-left: 1.5mm; }
-.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 3.5mm; margin-top: 2mm; }
-.pcard { margin: 0; break-inside: avoid; }
-.pcard img { display: block; width: 100%; height: auto; border: 0.3mm solid var(--line); border-radius: 1.2mm; background: #eef1f4; }
-.pcard figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; margin-top: 1mm; font-size: 8.5pt; line-height: 1.3; color: var(--ink-3); }
-.pcard b { font-size: 9.5pt; color: var(--ink); }
-.pcard .qty { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-.pcard .pn { grid-column: 1 / -1; }
-.chapter > .sum { color: var(--ink-2); font-size: 11.5pt; }
-.gather { border: 0.3mm solid var(--line); border-radius: 1.5mm; padding: 2.5mm 4mm; margin: 3mm 0 5mm; break-inside: avoid; }
-.gather strong { display: block; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 1.5mm; }
-.gather dl { display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; margin: 0; }
-.gather dt { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding-top: 0.5mm; }
-.gather dd { margin: 0; }
-.step { display: grid; grid-template-columns: 54fr 46fr; gap: 5mm; padding: 4mm 0; border-top: 0.3mm solid var(--line); break-inside: avoid; }
-.step.nopic { grid-template-columns: 1fr; }
-.step .no { display: inline-block; font: 600 9pt ui-monospace, Menlo, Consolas, monospace; color: var(--accent); background: var(--accent-soft); border-radius: 1mm; padding: 0.3mm 1.6mm; margin-bottom: 1.2mm; }
-.step .kick { font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-left: 2mm; }
-.step ul { list-style: none; margin: 2mm 0 0; padding: 0; display: grid; gap: 1.2mm; font-size: 9.5pt; }
-.step li { padding: 1.2mm 2.5mm; border-radius: 1.2mm; border: 0.2mm solid var(--line); }
-.step li b { font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 1.5mm; }
-.step li.hw { border: 0; padding: 0; font-weight: 600; }
-.step li.hw span { display: inline-block; border: 0.3mm solid var(--ink-3); border-radius: 1.2mm; padding: 0.6mm 2mm; margin: 0 1.5mm 1mm 0; }
-.step li.hw small { font-weight: 400; color: var(--ink-3); }
-.step li.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
-.step li.warn b { color: var(--warn-ink); }
-.step li.check { border-style: dashed; border-color: var(--warn-line); color: var(--warn-ink); }
-.step .src { font-size: 8.5pt; color: var(--ink-3); margin-top: 1.5mm; }
-footer { margin-top: 8mm; padding-top: 3mm; border-top: 0.3mm solid var(--line); font-size: 8.5pt; color: var(--ink-3); }
-@page { size: A4; margin: 12mm 10mm 13mm; }
-@media print { main { max-width: none; padding: 0; } a { color: inherit; text-decoration: none; } }
-@media screen { body { background: #e6ebf0; } main { background: #fff; padding: 12mm 12mm 18mm; margin: 6mm auto; max-width: 214mm; box-shadow: 0 2mm 8mm rgba(22, 32, 44, 0.15); } }
-@media screen and (max-width: 700px) { main { padding: 16px; margin: 0; } .step, .gallery { grid-template-columns: 1fr; } .toc, .checks { columns: 1; } .pgrid { grid-template-columns: repeat(2, 1fr); } }
-`;
-
-function renderHtml(build, { robot, tl }) {
-  const { variant } = build;
-  const totals = new Map();
-  for (const st of tl.steps) for (const [k, n] of stepHardware(st, variant)) totals.set(k, (totals.get(k) || 0) + n);
-  const needs = chapterNeeds(tl, robot, variant);
-  const checks = tl.steps.filter((s) => SOURCES[s.source]?.check).length;
-  const name = buildName(build);
-  const img = (st, alt) => { const p = picture(build, st.id); return p ? `<img src="${p}" alt="${esc(alt)}" width="880" height="550" loading="lazy">` : ''; };
-  const h = [];
-  h.push(`<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(KIT.product)}: assembly manual, ${esc(name)}</title>\n<style>${CSS}</style>\n</head>\n<body>\n<main>`);
-  h.push(`<header>\n<h1>XLeRobot 0.4.0 assembly manual</h1>\n<p class="lede">${esc(KIT.product)}, ${esc(name)}. ${esc(VARIANTS[variant].blurb)}${build.arms === 'assembled' ? ` ${esc(ARMS_NOTE)}` : ''}</p>`);
-  const done = tl.steps.find((s) => s.overview && /^o\.done/.test(s.id));
-  if (done && picture(build, done.id)) h.push(`<img class="cover-pic" src="${picture(build, done.id)}" alt="The finished build" width="880" height="550">`);
-  h.push(`<div class="notice"><p><strong>Unofficial.</strong> This manual is not produced or endorsed by the kit's makers or sellers. It is the printable form of an interactive 3D guide and is generated from the same step data.</p><p>${checks} of its ${tl.steps.filter((s) => !s.overview).length} steps are marked <strong>Check this step</strong>: they are not in a written manual yet and were worked out from the CAD and from photos. Compare those with the official assembly video. Kit contents change between batches: trust your packing list over this one.</p></div>`);
-  h.push(`<div class="legend"><span><i style="background:#e0902f"></i>Orange: what the step adds</span><span><i style="background:var(--blue);opacity:0.55"></i>Blue: where a part still in the hand will go</span><span>Left and right are the robot's own, seen from behind it</span></div>`);
-  h.push('</header>');
-  // chapters keep the numbers they have in the interactive guide, so "step 3.02" means the same in both
-  h.push('<section class="chapter front">\n<h3>Chapters</h3>\n<ol class="toc">');
-  tl.chapters.forEach((ch, ci) => h.push(`<li value="${ci + 1}">${esc(ch.title)} <span>· ${ch.overview ? 'the parts and the finished build' : `${ch.count} ${ch.count === 1 ? 'step' : 'steps'}`}${ch.optional ? ' · optional' : ''}</span></li>`));
-  h.push('</ol>');
-  h.push('<div class="block"><h3>Screws for the whole build</h3>\n<table><tr><th>Count</th><th>Size</th><th>Notes</th><th>Tool</th></tr>');
-  for (const [k, n] of totals) h.push(`<tr><td class="n">${n} ×</td><td class="n">${esc(fastenerName(k))}</td><td>${esc(FASTENERS[k]?.note || '')}</td><td>${esc(FASTENERS[k]?.tool || '')}</td></tr>`);
-  h.push('</table></div>');
-  const flagged = tl.steps.filter((st) => SOURCES[st.source]?.check);
-  if (flagged.length) {
-    h.push('<div class="block"><h3>Steps to check</h3>\n<p class="small">Not in a written manual yet: worked out from how the CAD parts fit together, or (marked <em>photo</em>) from photos of finished robots. Compare these with the official assembly video or with the kit in front of you.</p>\n<ul class="checks">');
-    for (const st of flagged) h.push(`<li><span class="n">${stepNo(st.chapterIndex, st)}</span> ${esc(st.title)}${st.source === 'photo' ? ' <em>photo</em>' : ''}</li>`);
-    h.push('</ul></div>');
-  }
-  // the overview chapter is animation in the guide; in print it is a small gallery
-  const oi = tl.chapters.findIndex((c) => c.overview);
-  const gallery = tl.steps.filter((s) => s.overview && !/reset|done/i.test(s.id) && picture(build, s.id));
-  if (oi >= 0 && gallery.length) h.push(`<div class="block"><h3>${oi + 1}. ${esc(tl.chapters[oi].title)}</h3><div class="gallery">${gallery.map((s) => `<figure>${img(s, s.title)}<figcaption>${esc(s.title)}</figcaption></figure>`).join('')}</div></div>`);
-  h.push('</section>');
-
-  // the parts, to identify what is in the bags before starting
-  h.push(`<section class="chapter">\n<h2>Parts</h2>\n<p class="sum">Every different part of this build. ${GRID_NOTE} Printed parts are shown in dark grey; yours may be another colour.</p>`);
-  for (const sec of partsCatalogue(robot, tl)) {
-    h.push(`<div class="pgroup"><h3>${esc(sec.title)}${sec.supplied ? ' <span class="you">you supply</span>' : ''}</h3>${sec.note ? `<p class="small">${esc(sec.note)}</p>` : ''}</div>\n<div class="pgrid">`);
-    for (const it of sec.items) {
-      const pic = partPicture(it);
-      h.push(`<figure class="pcard">${pic ? `<img src="${pic}" alt="" width="520" height="390" loading="lazy">` : ''}<figcaption><b>${esc(it.name)}</b><span class="qty">× ${it.qty}</span><span class="pn">${it.note || ''}</span></figcaption></figure>`);
-    }
-    h.push('</div>');
-  }
-  h.push('</section>');
-
-  tl.chapters.forEach((ch, ci) => {
-    if (ch.overview) return;
-    const number = ci + 1;
-    h.push(`<section class="chapter">\n<h2>${number}. ${esc(ch.title)}</h2>`);
-    if (ch.summary || ch.optional) h.push(`<p class="sum">${esc(ch.summary || '')}${ch.optional ? ` ${esc(ch.optional)}` : ''}</p>`);
-    const n = needs[ci];
-    if (n) {
-      const rows = [];
-      if (n.assembled.length) rows.push(['Came assembled', esc(capital(n.assembled.join(', ')))]);
-      if (n.built.length) rows.push(['Built earlier', esc(capital(n.built.join(', ')))]);
-      if (n.motors.length) rows.push(['Motors', esc(n.motors.join(', '))]);
-      if (n.horns) rows.push(['Horns', `${n.horns}, from the motor boxes`]);
-      if (n.parts.length) rows.push(['Parts', esc(n.parts.map(([p, k]) => (k > 1 ? `${k} × ${p}` : p)).join(', '))]);
-      if (n.screws.length) rows.push(['Screws', esc(counted(n.screws))]);
-      if (n.cables.length) rows.push(['Cables', esc(counted(n.cables))]);
-      if (n.tools.length) rows.push(['Tools', esc(n.tools.join(', '))]);
-      h.push(`<div class="gather"><strong>Gather for this chapter</strong><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`);
-    }
-    for (const st of tl.steps.slice(ch.first, ch.first + ch.count)) {
-      const pic = img(st, `${number}.${st.indexInChapter + 1} ${st.title}`);
-      const no = `${number}.${String(st.indexInChapter + 1).padStart(2, '0')}`;
-      const li = [];
-      const hw = stepHardware(st, variant);
-      if (hw.length) li.push(`<li class="hw">${hw.map(([k, c]) => `<span>${c} × ${esc(fastenerName(k))}${FASTENERS[k]?.tool ? ` <small>${esc(FASTENERS[k].tool)}</small>` : ''}</span>`).join('')}</li>`);
-      for (const w of st.warn || []) li.push(`<li class="warn"><b>Warning</b>${w}</li>`);
-      for (const t of st.tips || []) li.push(`<li><b>Tip</b>${t}</li>`);
-      const src = SOURCES[st.source];
-      if (src?.check) li.push(`<li class="check"><b>Check this step</b>${esc(src.title)}</li>`);
-      let table = '';
-      // boxes to tick with a pen: one per row of the kit list and of the motor table
-      if (st.table === 'motors') table = `<table><tr><th></th><th>Board</th><th>ID</th><th>Motor</th></tr>${MOTOR_PLAN.flatMap((b) => b.rows.map(([id, what]) => `<tr><td class="box"></td><td>${esc(b.title)}</td><td class="n">${esc(id)}</td><td>${esc(what)}</td></tr>`)).join('')}</table>`;
-      if (st.table === 'kit') table = `<table><tr><th colspan="3">In the kit</th></tr>${kitList(build).map(([k, what]) => `<tr><td class="box"></td><td class="n">${esc(k)} ×</td><td>${esc(what)}</td></tr>`).join('')}<tr><th colspan="3">You supply</th></tr>${KIT.youSupply.map(([what, note]) => `<tr><td class="box"></td><td colspan="2"><strong>${esc(what)}</strong>: ${esc(note)}</td></tr>`).join('')}</table>`;
-      h.push(`<article class="step${pic ? '' : ' nopic'}">${pic ? `<figure>${pic}</figure>` : ''}<div><span class="no">${no}</span>${st.kicker ? `<span class="kick">${esc(st.kicker)}</span>` : ''}<h3>${esc(st.title)}</h3><p>${st.text || ''}</p>${table}${li.length ? `<ul>${li.join('')}</ul>` : ''}${src && !src.check ? `<p class="src">${esc(src.title)}</p>` : ''}</div></article>`);
-    }
-    h.push('</section>');
-  });
-  h.push(`<footer>Unofficial assembly manual for the ${esc(KIT.product)}. Generated from tutorial/steps.js by tools/export_steps.mjs; the 3D parts come from the open-hardware XLeRobot and SO-ARM100 projects (Apache-2.0). IKEA and RÅSKOG are trademarks of their owner.</footer>`);
-  h.push('</main>\n</body>\n</html>');
-  return h.join('\n') + '\n';
-}
-
 const check = process.argv.includes('--check');
 const assets = loadAssets();
-let stale = 0;
-const emit = (rel, text) => {
-  const file = path.join(ROOT, rel);
+function emit(name, content) {
+  const file = path.join(ROOT, 'docs', name);
   if (check) {
-    const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (current !== text) { stale++; console.error(`${rel} is out of date: run node tools/export_steps.mjs`); }
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content) {
+      console.error(`docs/${name} is out of date. Run npm run steps.`);
+      process.exitCode = 1;
+    }
   } else {
-    fs.writeFileSync(file, text);
-    console.log(`wrote ${rel} (${text.split('\n').length} lines)`);
+    fs.writeFileSync(file, content);
+    console.log(`Wrote docs/${name}`);
   }
-};
-for (const build of BUILDS) {
-  const built = compile(assets, build.variant, build.arms);
-  emit(`docs/steps-${build.key}.md`, render(build, built));
-  emit(`docs/manual-${build.key}.html`, renderHtml(build, built));
 }
-if (check) { if (stale) process.exit(1); console.log('The step listings and manuals in docs/ are up to date.'); }
+
+for (const build of BUILDS) {
+  const book = model(build, compile(assets, build.variant, build.arms));
+  emit(`steps-${build.key}.md`, listing(book));
+  emit(`manual-${build.key}.html`, manual(book));
+}
+if (check && !process.exitCode) console.log('The listings and manuals in docs/ match all four builds.');
