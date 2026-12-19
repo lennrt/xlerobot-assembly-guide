@@ -24,13 +24,14 @@ If the instructions conflict, follow the official material for your revision and
 
 ## Watch the build
 
-**[Meet the robot](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4)** · 19.5 s · [Subtitles](docs/video/hello.srt) · [Still](docs/video/hello.jpg)
+| The wave and exploded view · 46 s | The first joint · 1 min 3 s |
+| --- | --- |
+| [![The robot separated into its main assemblies](docs/video/exploded.jpg)](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4) | [![Four M3 screws entering the drive side of the left shoulder](docs/video/shoulder.jpg)](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4) |
+| [Watch the opening](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4) · [Subtitles](docs/video/hello.srt) | [Watch the joint](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4) · [Subtitles](docs/video/first-joint.srt) |
 
-**[Build the first joint](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4)** · 1 min 3 s · [Subtitles](docs/video/first-joint.srt)
+The robot waves, taps its gripper twice, then comes apart and reassembles. The joint clip follows the first motor lead, drive horn, idler and shoulder screws from both sides.
 
-Route the first lead, distinguish the drive horn from the idler and turn the joint over to check the underside. Both clips have 1440p pictures, English narration and selectable captions. Depending on your browser, selecting a film may download the MP4.
-
-[![The left shoulder from both sides. Play the first joint.](docs/steps/cart/L-j1-shoulder.jpg)](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4)
+Both excerpts are 1440p with English narration and selectable captions. Your browser may download the MP4 when you select a film.
 
 The new full-length films are rendering. The earlier 720p cart videos for [loose arms](docs/video/xlerobot-assembly-with-cart.mp4) and [assembled arms](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4) follow the previous step order. Use the illustrated instructions below for the revised build.
 

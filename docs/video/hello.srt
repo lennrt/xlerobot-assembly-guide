@@ -21,3 +21,36 @@ alongside the official video.
 00:00:15,600 --> 00:00:18,867
 Verify every flagged fit
 against your own hardware.
+
+6
+00:00:19,767 --> 00:00:23,433
+Trace the main assemblies
+from the drive wheels to the head.
+
+7
+00:00:23,467 --> 00:00:25,767
+The spread view shows where parts belong.
+
+8
+00:00:25,800 --> 00:00:28,467
+Follow the build steps
+for the installation order.
+
+9
+00:00:29,367 --> 00:00:32,233
+The front is the side
+with the drive wheels.
+
+10
+00:00:32,267 --> 00:00:36,600
+Left and right are the robot’s own sides,
+as you see them from behind.
+
+11
+00:00:38,367 --> 00:00:42,667
+Sort the kit into motors, printed
+parts, hardware and electronics.
+
+12
+00:00:42,700 --> 00:00:45,233
+Set aside anything you supply separately.
