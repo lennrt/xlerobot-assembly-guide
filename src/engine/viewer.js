@@ -96,9 +96,11 @@ export class Viewer {
 
     this.dirty = true;
     this.frameCallbacks = [];
-    // graphics level: 0 sharp, 1 lighter, 2 fast. In auto mode it only ever steps down, when
-    // frames stay slow while the picture is moving (see _loop).
+    // 0 sharp, 1 lighter, 2 fast. Auto remembers the level needed for
+    // motion separately so a builder can pause on a full-detail drawing.
     this.quality = 0;
+    this.motionQuality = 0;
+    this._lastDraw = 0;
     this.autoQuality = false;
     this._slowFrames = 0;
     this._frameMs = 16;
@@ -268,7 +270,8 @@ export class Viewer {
   onFrame(cb) { this.frameCallbacks.push(cb); }
 
   _loop(now) {
-    const dt = Math.min(0.1, (now - this._last) / 1000);
+    const elapsed = Math.max(0, now - this._last);
+    const dt = Math.min(this.quality === 2 ? .20 : .10, elapsed / 1000);
     this._last = now;
     for (const cb of this.frameCallbacks) cb(dt, now);
     if (this._camAnim) {
@@ -289,21 +292,37 @@ export class Viewer {
     }
     if (this.controls.update()) this.dirty = true;
     const draw = this.dirty;
-    if (draw) this.renderNow();
-    // Only frames that follow a drawn frame say anything about speed: an idle page draws nothing.
-    if (this.autoQuality && draw && this._moving && this.quality < 2) {
-      this._frameMs = this._frameMs * 0.9 + dt * 100;
-      this._slowFrames = this._frameMs > 45 ? this._slowFrames + 1 : 0;
-      if (this._slowFrames >= 40) { this.setQuality(this.quality + 1); this.onQuality?.(this.quality); }
+    if (draw) {
+      // Only consecutive draws measure playback speed. Ignore idle time,
+      // shader compilation on the first draw and returns from hidden tabs.
+      if (this.autoQuality && this._moving && this.quality < 2 && !document.hidden) {
+        this._frameMs = .8 * this._frameMs + .2 * Math.min(elapsed, 500);
+        this._slowFrames = this._frameMs > 45 ? this._slowFrames + 1 : 0;
+        const limit = this._frameMs > 110 ? 3 : 16;
+        if (this._slowFrames >= limit) {
+          this.motionQuality = this.quality + 1;
+          this.onQuality?.(this.motionQuality);
+        }
+      }
+      if (this.autoQuality && this.quality !== this.motionQuality) this._applyQuality(this.motionQuality);
+      this.renderNow();
+      this._lastDraw = performance.now();
+    } else if (this.autoQuality && this.quality > 0 && now - this._lastDraw > 550) {
+      this._applyQuality(0);
+      this.renderNow();
     }
     this._moving = draw;
     requestAnimationFrame(this._loop);
   }
 
-  // 0: full pixel density and soft shadows. 1: fewer pixels, smaller shadow map. 2: one pixel
-  // per CSS pixel and no shadows. Costs one hitch while the shaders are rebuilt.
   setQuality(level) {
-    this.quality = Math.max(0, Math.min(2, level));
+    this.motionQuality = Math.max(0, Math.min(2, level));
+    this._applyQuality(this.motionQuality);
+    this.dirty = true;
+  }
+
+  _applyQuality(level) {
+    this.quality = level;
     this._slowFrames = 0;
     this._frameMs = 16;
     const dpr = window.devicePixelRatio || 1;
@@ -315,7 +334,9 @@ export class Viewer {
       this.key.shadow.map = null;
     }
     this.key.castShadow = this.quality < 2;
-    this._resize();
+    if (this.quality > 0 && this.motion && !this.motion.loading) {
+      this.motion.prepare().then(() => { if (this.quality > 0) this.dirty = true; });
+    }
   }
 
   // Draw the scene right now. The loop calls this when something changed; frame-by-frame
@@ -329,7 +350,9 @@ export class Viewer {
       this.contact.render(this.renderer, this.scene, this.camera, this.camera.position.distanceTo(this.controls.target), this.showGhosts);
     } else {
       this.camera.layers.enable(1);
-      this.renderer.render(this.scene, this.camera);
+      const draw = () => this.renderer.render(this.scene, this.camera);
+      if (this.quality > 0 && this.motion) this.motion.draw(this, draw);
+      else draw();
     }
     this.frames = (this.frames || 0) + 1;
     this.dirty = false;

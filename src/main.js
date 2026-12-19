@@ -2,6 +2,7 @@
 // timeline and wires the 3D view to the step sheet and the transport.
 import * as THREE from '../vendor/three/three.module.min.js';
 import { loadAssets } from './engine/assets.js';
+import { MotionDetail } from './engine/motion.js';
 import { Materials, FILAMENTS } from './engine/materials.js';
 import { buildRobot } from './engine/robot.js';
 import { Rig } from './engine/rig.js';
@@ -67,6 +68,7 @@ async function boot() {
     app.assets = await loadAssets(new URL('../assets/', import.meta.url).href, (p, note) => { $('load-fill').style.width = `${Math.round(p * 100)}%`; $('load-note').textContent = note; });
   } catch (e) { return fail(`${e.message}. Check the files under assets/ and reload.`); }
 
+  app.viewer.motion = new MotionDetail(app.assets);
   app.materials = new Materials();
   const fil = store.get('filament', 'frost');
   app.materials.setFilament(fil);
@@ -1013,7 +1015,7 @@ async function setAwake(on, persist = true) {
   } catch { /* refused (battery saver, or not allowed in this frame): the page works without it */ }
 }
 
-const GFX = { auto: ['Auto', 'Sharp at first; drops to a lighter picture if this device cannot keep up.'], sharp: ['Sharp', 'Full detail and soft shadows.'], fast: ['Fast', 'Fewer pixels and no shadows, for slow phones and old laptops.'] };
+const GFX = { auto: ['Auto', 'Adjusts to your device during motion. Pause for full detail.'], sharp: ['Sharp', 'Full detail and soft shadows.'], fast: ['Fast', 'Simpler distant parts, fewer pixels and no shadows. Zoom in for detail.'] };
 function setGraphics(mode, persist = true) {
   app.gfx = GFX[mode] ? mode : 'auto';
   app.viewer.autoQuality = app.gfx === 'auto';
@@ -1025,7 +1027,7 @@ function setGraphics(mode, persist = true) {
 function showGraphics() {
   for (const b of document.querySelectorAll('#set-gfx button')) b.setAttribute('aria-pressed', String(b.dataset.key === app.gfx));
   const note = $('gfx-note');
-  if (note) note.textContent = app.gfx === 'auto' && app.viewer.quality > 0 ? 'Auto has switched to a lighter picture because this device was drawing slowly. Choose Sharp to force full detail.' : GFX[app.gfx][1];
+  if (note) note.textContent = app.gfx === 'auto' && app.viewer.motionQuality > 0 ? 'Auto uses a lighter picture during motion. Pause for full detail, or choose Sharp to keep it throughout.' : GFX[app.gfx][1];
 }
 
 function setCartColour(key, persist = true) {

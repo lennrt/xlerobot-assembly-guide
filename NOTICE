@@ -6,7 +6,8 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 Third-party notices
 -------------------
 
-The mesh pack in assets/ (meshes.bin, meshes.json) and the kinematic data in assets/cad.json
+The mesh pack in assets/ (meshes.bin, meshes.json), its reduced triangle lists for motion
+(motion.bin, motion.json) and the kinematic data in assets/cad.json
 are derived works of the following open-hardware projects, both licensed under the Apache
 License, Version 2.0. Copies of the licences are in licenses/.
 

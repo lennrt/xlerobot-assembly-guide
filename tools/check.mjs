@@ -7,6 +7,8 @@
 //
 // It exits with status 1 if anything is wrong. It does not draw anything, so it cannot tell
 // whether a step looks right: for that, open the page.
+import { createHash } from 'node:crypto';
+import { distantMeshes } from '../src/engine/motion.js';
 import { computeLayout } from '../src/engine/layout.js';
 import { VIEWS } from '../src/engine/viewer.js';
 import { SCREWS } from '../src/models/dims.js';
@@ -31,6 +33,33 @@ for (const [name, m] of Object.entries(manifest.meshes)) {
   if (!m.source) fail('assets', `mesh ${name} does not record its source file`);
 }
 const assets = loadAssets(pack);
+
+// Lighter views must reference this exact pack. Their outer dimensions
+// are identical on all three axes, even for a small loose part.
+const motion = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/motion.json')));
+if (motion.source !== createHash('sha256').update(bin).digest('hex') || motion.originalBytes !== bin.length) {
+  fail('assets', 'motion data is stale. Run tools/build_motion.mjs after rebuilding the CAD pack.');
+}
+const motionData = fs.readFileSync(path.join(ROOT, 'assets/motion.bin'));
+const distant = distantMeshes(assets, motion, motionData.buffer.slice(motionData.byteOffset, motionData.byteOffset + motionData.length));
+for (const [name, mesh] of assets.meshes) {
+  const lite = distant.get(mesh.geometry);
+  if (!lite) continue;
+  const original = mesh.geometry.attributes.position;
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (const i of lite.index.array) {
+    for (let d = 0; d < 3; d++) {
+      low[d] = Math.min(low[d], original.array[3*i + d]);
+      high[d] = Math.max(high[d], original.array[3*i + d]);
+    }
+  }
+  const extent = mesh.half.toArray();
+  for (let d = 0; d < 3; d++) {
+    if (Math.max(Math.abs(low[d] + extent[d]), Math.abs(high[d] - extent[d])) > mesh.half.length() / 32767 + 1e-7) {
+      fail('motion', `${name} axis ${d} exceeds CAD quantisation tolerance`);
+    }
+  }
+}
 
 // ------------------------------------------------------------------------------ static data
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');

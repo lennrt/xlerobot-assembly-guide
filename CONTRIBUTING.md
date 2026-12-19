@@ -1,46 +1,41 @@
 # Contributing
 
-Corrections are the most useful contribution. Fourteen steps are marked "Check this step" because they were worked out from the CAD and from photos, not from a written manual. If you have built the kit, or have the [official 0.4.0 assembly video](https://www.youtube.com/watch?v=4bXCFw57T60) ([Bilibili](https://www.bilibili.com/video/BV1JpiqBfEuf/)) open, you can confirm or fix them. They are listed at the top of [docs/steps-cart.md](docs/steps-cart.md#steps-to-check).
+A correction is most useful when another builder can repeat the check. The [list of steps to check](docs/steps-cart.md#steps-to-check) covers the illustrated cart build. The [hardware notes](docs/assumptions.md) distinguish measurements, kit-specific choices and outstanding questions.
 
-## Reporting a wrong step
+## Report a discrepancy
 
-Open an issue with the "A step is wrong or unclear" form. It asks for:
+Open an issue with the step link or code (for example `#cart-c-wheelL`), the build and arm options, and the hardware revision. Describe what the guide shows and how your part differs. Include a measurement, photograph, manual page or timestamp in the [manufacturer’s video](https://www.youtube.com/watch?v=4bXCFw57T60) when available. If the issue involves kit contents, the supplier and approximate purchase date help identify the batch.
 
-- the step, as the end of the page address (for example `#cart-c-wheelL`);
-- what the guide shows and what is right;
-- how you know: the kit in your hands, the official video with the time in the video, or a page of the manual.
+## Change a step
 
-Differences in kit contents (parts, screw sizes, cable lengths) are welcome too. Say where and roughly when you bought the kit, because kits change between batches.
+1. Edit [tutorial/steps.js](tutorial/steps.js). Its header describes the actions and fields. Names, kit contents, sources and wiring are in [tutorial/kit.js](tutorial/kit.js). Fitted part transforms and fastening positions live in [src/engine/robot.js](src/engine/robot.js).
+2. Run `node tools/check.mjs`. Inspect the change with `./tools/serve.sh` and add `?tweak=1` to the local address for the live editor. Check the left and right assemblies, including the reverse faces of joints.
+3. If the text, camera, animation or timing changes, follow the [film and illustration workflow](tools/studio/README.md). Update the edit, narration, film index, affected pictures and recordings together. Review the appropriate step and the transitions on each side of it. The generated index and the film share a 30 fps clock.
+4. Run `npm run steps` to rebuild the Markdown listings and print manuals. Run `npm run check` and `npm run check:views`. These verify the four combinations of platform and arm configuration. Check the generated changes before committing them.
+5. For browser work, install Playwright and Chromium locally. Run `node tools/test_page.cjs`, or `node tools/test_page.cjs --full` to render all steps partway and at completion. Run `npm run test:manuals` after a print change. Include relevant tests and the evidence for any mechanical correction in the pull request.
 
-## Changing a step yourself
+### Writing instructions
 
-1. Edit [`tutorial/steps.js`](tutorial/steps.js). The header of the file explains every field and action. Names, descriptions and the kit list are in [`tutorial/kit.js`](tutorial/kit.js).
-2. Run `node tools/check.mjs`. It must end with "No problems found."
-3. Run `node tools/export_steps.mjs` to regenerate the listings and manuals in `docs/`, and commit them with your change. Their diff shows a reviewer exactly what changed in the sequence. If the step now looks different, redo its picture with `node tools/render_steps.cjs --only <step id>` (needs Playwright) and run the export again.
-4. Look at the step: `./tools/serve.sh`, then open the page with `?tweak=1` to get the part ids, the anchor names and a live editor.
-5. In the pull request, say what you compared the step with.
+- Use short sentences. State the part, orientation, action, hardware and check. Use a warning when proceeding with the wrong part could cause damage or injury.
+- Use metric units. Left and right are the robot's own sides as seen from behind.
+- Use `source: 'cad'` or `source: 'photo'` for an inferred step. Give measurements and their provenance in the [hardware notes](docs/assumptions.md). Avoid inferring screw lengths or tightening torques from drawings.
+- Use `variants: ['cart']` or `variants: ['kit']` to restrict a platform. Use `ifPrebuilt: 'arms'` or `unlessPrebuilt: 'arms'` to select the arm configuration.
+- Keep step IDs stable. When an ID changes, add a redirect to `STEP_ALIASES` and test a saved link.
 
-Keep one topic to a pull request.
+## Rebuild geometry
 
-The guide has four builds: with or without the cart, and with the arms as loose parts or assembled. `tools/check.mjs` and `tools/export_steps.mjs` cover all four, so a change that only makes sense in one of them shows up in the others' listings too. To limit a chapter, step or action to one case, use `variants: ['cart']` or `['kit']`, and `ifPrebuilt: 'arms'` or `unlessPrebuilt: 'arms'`.
+The guide runs as plain ES modules on a static server. Three.js and the fonts are vendored. The optional build tools stay separate from the page.
 
-### Writing step text
+Regenerate the full pack using [the mesh instructions](README.md#regenerating-the-meshes). Record the source commits in the manifest and [NOTICE](NOTICE). Build the lighter triangle lists from that exact pack.
 
-- Short sentences, one instruction each, plain words.
-- Say what to do and how many screws of which size. Put the reason in a tip.
-- Left and right are the robot's own left and right, seen from behind it.
-- Metric units.
-- If a step is not in a written manual, set its `source` to `cad` or `photo` so that it is marked "Check this step".
+```sh
+npm install --prefix build/meshopt13 --no-save --ignore-scripts meshoptimizer@1.3.0
+node tools/build_motion.mjs
+npm run check
+```
 
-### Code
-
-- If you change the page, run `node tools/test_page.cjs` (needs Playwright). It must end with "All … tests passed." Add a test there for new behaviour.
-
-- Plain ES modules and no build step. The page must keep working from any static file server.
-- No new runtime dependencies. three.js is vendored in `vendor/three/`.
-- Where a part sits when fitted comes from the upstream CAD and lives in `src/engine/robot.js`. Steps only describe how a part gets there.
-- Do not edit the files in `assets/` by hand. Regenerate them with `tools/build_meshes.py` and record the upstream commits in the README and in `NOTICE`.
+The motion data reuses the source positions and normals. The simplifier preserves the six extremes of each part. Auto can use the lighter geometry on distant parts during motion. Sharp, the film renderer and the printed figures always use the full meshes. A changed mesh or material also needs a fresh render cache.
 
 ## Licence
 
-By contributing you agree that your contribution is licensed under the Apache License 2.0, like the rest of the guide's own code and text.
+Contributions to the guide are licensed under the [Apache License 2.0](LICENSE). Preserve attribution and applicable licences for all third-party material.

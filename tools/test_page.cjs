@@ -294,19 +294,44 @@ test('presentation and stills', async ({ open }) => {
 
 test('graphics', async ({ open }) => {
   const level = (page) => page.evaluate(() => { const v = window.__xle.viewer; return { mode: window.__xle.gfx, quality: v.quality, shadows: v.key.castShadow, ratio: v.renderer.getPixelRatio() }; });
-  let page = await open('?static=1&variant=kit', { deviceScaleFactor: 2 });
+  let page = await open('?static=1&variant=kit&step=L.j1.horns', { deviceScaleFactor: 2 });
   assert.deepEqual(await level(page), { mode: 'auto', quality: 0, shadows: true, ratio: 2 }, 'Auto starts sharp');
-  // forty slow frames in a row while the picture moves: Auto steps down
-  await page.evaluate(() => new Promise((resolve) => { const v = window.__xle.viewer; v._frameMs = 200; v._slowFrames = 39; v._moving = true; v.dirty = true; requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-  let l = await level(page);
-  assert.ok(l.quality === 1 && l.ratio < 2, 'Auto steps down when frames stay slow');
+  // Simulate a run of slow frames. Auto adapts, then restores the paused view.
+  let l = await page.evaluate(() => new Promise((resolve) => {
+    const v = window.__xle.viewer;
+    v._frameMs = 200;
+    v._slowFrames = 16;
+    v._moving = v.dirty = true;
+    // Capture inside the first frame, before a slow readback can restore full detail.
+    requestAnimationFrame(() => resolve({ quality: v.quality, ratio: v.renderer.getPixelRatio() }));
+  }));
+  assert.deepEqual(l, { quality: 1, ratio: 1.25 }, 'Auto steps down when frames stay slow');
+  await page.waitForFunction('window.__xle.viewer.quality === 0 && window.__xle.viewer.motion.ready');
+  assert.deepEqual(await level(page), { mode: 'auto', quality: 0, shadows: true, ratio: 2 });
+  const motion = await page.evaluate(() => {
+    const v = window.__xle.viewer;
+    window.__xle.api.goTo(0, { u: .45, fly: false });
+    const before = new Map();
+    v.scene.traverseVisible((o) => { if (o.isMesh) before.set(o, o.geometry); });
+    let swapped;
+    try {
+      v.motion.draw(v, () => {
+        swapped = [...before].filter(([o, g]) => o.geometry !== g).length;
+        throw new Error('cancelled');
+      });
+    } catch (e) { if (e.message !== 'cancelled') throw e; }
+    const restored = [...before].every(([o, g]) => o.geometry === g);
+    window.__xle.api.goTo(window.__xle.tl.steps.findIndex((s) => s.id === 'L.j1.horns'), { u: 1, fly: false });
+    return { swapped, restored };
+  });
+  assert.ok(motion.swapped > 0 && motion.restored, 'temporary meshes never affect part picking or camera fit');
   await page.click('#btn-settings');
   assert.match(await page.evaluate(() => document.getElementById('gfx-note').textContent), /lighter picture/);
   await page.click('#set-gfx button[data-key="fast"]');
   l = await level(page);
   assert.deepEqual([l.mode, l.quality, l.shadows, l.ratio], ['fast', 2, false, 1]);
   await page.close();
-  page = await open('?static=1&gfx=sharp&variant=kit', { deviceScaleFactor: 2 });
+  page = await open('?static=1&gfx=sharp&variant=kit&step=L.j1.horns', { deviceScaleFactor: 2 });
   l = await level(page);
   assert.deepEqual([l.mode, l.quality], ['sharp', 0], '?gfx= overrides the stored choice');
   await page.close();
