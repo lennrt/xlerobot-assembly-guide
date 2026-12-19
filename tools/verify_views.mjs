@@ -8,6 +8,7 @@ import { arrange, shotState } from '../src/engine/director.js';
 import { fixingViews, fixingPoints, fixingCamera, clampPitches } from '../src/engine/inspection.js';
 import { inspect, benchCamera, benchState } from '../src/engine/workbench.js';
 import { FILMS, shotsFor } from '../tutorial/media.js';
+import { SCREWS } from '../src/models/dims.js';
 import { motorChecklist } from '../tutorial/summary.js';
 
 function visibleHeads(ctx, index, k, view, request) {
@@ -27,18 +28,25 @@ function visibleHeads(ctx, index, k, view, request) {
       models.push(o);
     });
   }
-  // The centre of a nut is hollow. Look for intervening part geometry,
-  // leaving the fastening hardware itself out of the obstruction test.
+  // The centre of a nut is hollow. Check part geometry with a ray, and
+  // keep the angular outlines of the moving fasteners clear of each other.
   const ray = new Raycaster();
   // A long approach may start behind a flange even with all seated
   // heads in view. Test the entry, staggered travel and final seating.
   for (const fraction of [.16, .35, .49, .6, .72, .8, .88, view.remove ? 0 : 1]) {
     rig.evaluate(shotState(ctx, index, view.start + fraction * (view.end - view.start)));
     rig.root.updateMatrixWorld(true);
+    const projected = [];
     for (const [j] of heads.entries()) {
       screw.getMatrixAt(set.base + j, m);
       const head = new Vector3(0, screw.geometry.boundingBox.max.y, 0).applyMatrix4(m);
       const direction = pose.position.clone().sub(head).normalize();
+      const radius = SCREWS[set.kind][2] / (2 * pose.position.distanceTo(head));
+      for (const other of projected) {
+        assert(direction.distanceTo(other.direction) > radius + other.radius,
+          `${view.setId} heads ${j} and ${other.j} overlap at ${fraction}`);
+      }
+      projected.push({ direction, radius, j });
       ray.set(head.clone().addScaledVector(direction, .00012), direction);
       ray.far = ray.ray.origin.distanceTo(pose.position);
       const [blocker] = ray.intersectObjects(models, false);

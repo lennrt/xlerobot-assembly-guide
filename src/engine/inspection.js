@@ -29,7 +29,7 @@ export function fixingViews(ctx, i) {
     const action = remove ? 'Remove' : refit ? 'Refit' : nut ? 'Seat' : 'Fit';
     const count = set.anchors.length;
     const label = fastenerName(set.kind);
-    result.push({ setId, face, action, count, label, nut, remove, refit, anchor: a,
+    result.push({ stepId: st.id, setId, face, action, count, label, nut, remove, refit, anchor: a,
       start: start / st.duration, end: end / st.duration, seated: (remove ? start : end) / st.duration });
   }
   return result;
@@ -74,8 +74,15 @@ const angles = {
   'L.s4:caseTop0': [-1, -0.15, 0],
   'L.s4:caseBottom0': [1, 0, 0.18],
   'H.s8:caseBottom0': [-1, -0.21, 0],
-  'H.bracket:drive0': [1, 0, -0.23],
-  'H.bracket:idler0': [-1, 0, -0.23],
+  'H.bracket:drive0': [1, 0, -0.15],
+  'H.bracket:idler0': [-1, 0, -0.15],
+  'L.camMount:nut0': [-0.905, 0.124, 0.407],
+  'L.camMount:bolt0': [0.847, 0.324, 0.423],
+  // Assembled arms are already turned out on their stands.
+  'a.nutsL': [-0.979, 0.144, 0.147],
+  'a.nutsR': [-0.757, 0.032, 0.653],
+  'a.mountL': [0.705, 0.281, 0.651],
+  'a.mountR': [0.938, 0.331, 0.103],
   'H.cam:screw0': [0, -0.29, 1],
   'top:centre0': [-0.33, 1, 0.1],
   'top:centre3': [0.33, 1, 0.1],
@@ -88,12 +95,14 @@ const angles = {
   'tableL:lock0': [-0.275, -1, -0.50],
   'tableR:lock0': [0.275, -1, -0.50],
   'L:foot0': [0, 1, -0.42],
+  'WL:hub0': [1, 0.255, 0.05],
+  'WR:hub0': [-1, 0.255, 0.05],
   'WL:cap0': [1, 0.23, 0],
   'WR:cap0': [-1, 0.23, 0],
 };
 export function fixingAngle(view, axis) {
   const key = view.anchor.replace(/^R[.:]/, (m) => 'L' + m[1]);
-  const custom = angles[key];
+  const custom = (key.startsWith('L.camMount:') && angles[view.stepId]) || angles[key];
   if (custom) return custom;
   if (key.includes('.s6:case')) return axis.clone().addScaledVector(up, Math.sign(axis.x) * 0.21).toArray();
   if (/\.(s2|s3|s4):.*Ring/.test(key)) return axis.clone().add(V(0, 0.07, 0.19)).toArray();

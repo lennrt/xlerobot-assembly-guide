@@ -29,6 +29,11 @@ def path_for(req):
     # New views into the frame and gimbal recesses.
     if "fixing" in req and req["id"] in ("t.centre", "t.neck", "t.head", "t.lockL", "t.lockR"):
         version += "-recess"
+    if "fixing" in req and re.fullmatch(
+        r"[LR]\.(g\.nuts|camMount)|a\.(nuts|mount)[LR]|h\.bracket|w\.(right\.)?hub", req["id"]
+    ):
+        if not req["id"].startswith("a.nuts") or req["fixing"] == 0:
+            version += "-spacing"
     key = hashlib.sha256((version + json.dumps(req, sort_keys=True)).encode()).hexdigest()
     return CACHE / key[:2] / (key[2:28] + ".jpg")
 

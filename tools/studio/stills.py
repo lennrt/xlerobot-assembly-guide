@@ -15,8 +15,8 @@ from frames import path_for, render
 from story import ROOT, films
 
 
-# All the fixing views survive the edit. Avoid repeated neutral poses and
-# include the final route beside representative links of a daisy chain.
+# Retain every fixing and cable operation. Each completed arm has a
+# separate inspection page, so its chain page can show all six links.
 def select(section):
     name = section.step["id"]
     views = section.shots
@@ -27,9 +27,7 @@ def select(section):
     if name == "p.label":
         return [views[-1]]
     if name.endswith(".chain"):
-        return [views[j] for j in (0, 3, 5, 6)]
-    if name.startswith("f.test"):
-        return [views[j] for j in (0, 1, 3, 4)]
+        return views[:6]
     if len(views) >= 3 and views[-1].title == "Check the fit":
         return views[:-1]
     return views
@@ -55,12 +53,18 @@ def moment(shot):
     req = shot.request
     if req.get("greeting"):
         return 46
+    if shot.kind == "cable" and req["id"].startswith("a.release"):
+        return round((shot.motion-1)*.18)  # still visible before removal
+    if shot.kind == "inspect" and req["id"] == "h.link":
+        return round((shot.motion-1)*.28)
     if shot.kind in ("cable", "label", "overview"):
         return max(0, shot.motion-1)
     if shot.kind == "hardware":
-        return round((shot.motion-1)*.49)
+        fraction = .72 if req["id"].endswith((".hub", ".j2.motor")) else .49
+        return round((shot.motion-1)*fraction)
     if req.get("range") and shot.kind == "part":
-        return round((shot.motion-1)*.53)
+        fraction = .68 if req["id"].endswith((".j2.upper", ".j3.forearm", ".j5.wrist")) else .53
+        return round((shot.motion-1)*fraction)
     return max(0, round((shot.motion-1)*.5))
 
 
@@ -82,6 +86,14 @@ def figure(section):
         _, _, w, h = pos
         r = v.at(moment(v), w=w, h=h, quality=4)
         r["frame"] = [.96, .94]
+        # Show the fork of the link and its mating horn just before they
+        # meet. The video keeps the larger approach in frame throughout.
+        m = re.fullmatch(r"([LR])\.j[235]\.(upper|forearm|wrist)", r["id"])
+        if m and v.kind == "part":
+            side, link = m.groups()
+            motor = {"upper": "s2", "forearm": "s3", "wrist": "s4"}[link]
+            r.update(still=True, range=[r["u"], r["u"]], view=[.7, .66, .9],
+                     detail=[side+"."+link, side+"."+motor, side+"."+motor+".hd"])
         if v.kind == "overview" and v.title != "Exploded view":
             # Frame only the seated pose after the parts come together.
             r.pop("range", None)
@@ -102,6 +114,14 @@ def plan(args):
                 req["view"] = [.88, .41, 1]
             if item["file"] in ("head-camera.jpg", "wrist-camera.jpg"):
                 req["view"] = [.37, 1, .58]
+            if item["file"] == "wrist-camera-mount.jpg":
+                req["view"] = [-.45, .95, -.87]
+            if item["file"] in ("drive-horn.jpg", "idler-horn.jpg"):
+                # The loose mesh alone cannot show which disc takes a screw.
+                drive = item["file"] == "drive-horn.jpg"
+                req = dict(key="cart", id="L.j1.horns", detail=["L.s1.hd" if drive else "L.s1.hi"],
+                           view=[.55, 1 if drive else -1, .45], u=1, still=True, plain=True,
+                           zoom=1.64, frame=[.95, .84], w=900, h=660, q=4)
             jobs[path_for(req)] = req
             result[Path("parts") / item["file"]] = req
     if args.parts_only:
