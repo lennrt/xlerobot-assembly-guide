@@ -1,6 +1,6 @@
 // Plain-data summaries of a compiled build, shared by the page (src/main.js) and the
 // command-line tools: what a step or a chapter consumes. No drawing, no DOM.
-import { describe, FASTENERS, ASSEMBLIES, cableKind } from './kit.js';
+import { describe, FASTENERS, ASSEMBLIES, cableKind, JOINT_NAMES, MOTOR_PLAN } from './kit.js';
 
 // [[screw size or other hardware, count], ...] for one step of one build option
 export function stepHardware(step, variant) {
@@ -97,4 +97,19 @@ export function partsCatalogue(robot, tl) {
     if (list.length) out.push({ title: sec.title, note: sec.note, supplied: !!sec.supplied, items: list });
   }
   return out;
+}
+
+// Read the ID list from the model so a wheel on the opposite side of its
+// controller stays on the correct checklist.
+export function motorChecklist(robot, tl) {
+  return MOTOR_PLAN.map(({ title }, i) => ({
+    title,
+    motors: Object.values(robot.parts)
+      .filter((p) => p.kind === 'servo' && p.bus === i + 1 && tl.helpers.partActive.has(p.id))
+      .sort((a, b) => a.servoNum - b.servoNum)
+      .map((p) => ({
+        label: motorLabel(p), id: p.servoNum, joint: JOINT_NAMES[p.servoNum],
+        installed: tl.prebuilt?.parts.has(p.id) || false,
+      })),
+  }));
 }

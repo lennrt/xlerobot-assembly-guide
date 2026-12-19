@@ -67,7 +67,7 @@ const ARM_NAMES = {
   camMount: ['Wrist camera mount', 'Printed. Two M3 screws into nuts in the gripper body.'],
   cam: ['Wrist camera', 'USB module with a 32 × 32 mm board. Check the hole spacing.'],
 };
-const JOINT_NAMES = { 1: 'shoulder pan', 2: 'shoulder lift', 3: 'elbow', 4: 'wrist flex', 5: 'wrist roll', 6: 'gripper', 7: 'turning the head', 8: 'tilting the head', 9: 'left wheel', 10: 'right wheel' };
+export const JOINT_NAMES = { 1: 'shoulder pan', 2: 'shoulder lift', 3: 'elbow', 4: 'wrist flex', 5: 'wrist roll', 6: 'gripper', 7: 'turning the head', 8: 'tilting the head', 9: 'left wheel', 10: 'right wheel' };
 const FIXED = {
   'T.baseL': ['Arm base (left half)', 'Printed. Carries the left turntable.'],
   'T.baseR': ['Arm base (right half)', 'Printed. Carries the right turntable.'],

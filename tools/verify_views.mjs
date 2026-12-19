@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// Check the shot list, task clock and cameras without a GPU. Visibility is
+// measured from the face of a seated fixing towards its actual film camera.
+import assert from 'node:assert/strict';
+import { Raycaster, DoubleSide } from '../vendor/three/three.module.min.js';
+import { loadAssets, BUILDS, compile } from './lib/build.mjs';
+import { arrange } from '../src/engine/director.js';
+import { fixingViews, fixingPoints, fixingCamera, clampPitches } from '../src/engine/inspection.js';
+import { inspect, benchCamera, benchState } from '../src/engine/workbench.js';
+import { FILMS, shotsFor } from '../tutorial/media.js';
+import { motorChecklist } from '../tutorial/summary.js';
+
+function visibleHeads(ctx, index, k, view, request) {
+  const { rig } = ctx;
+  const pose = fixingCamera(ctx, index, k, { aspect: 1664 / 1440, view: request.view, frame: [.94, .82] });
+  const { heads } = fixingPoints(ctx, index, view);
+  const models = [];
+  rig.root.updateMatrixWorld(true);
+  for (const [id, item] of rig.items) {
+    item.object.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      o.userData.modelId = id;
+      o.material.side = DoubleSide;
+      models.push(o);
+    });
+  }
+  // The centre of a nut is hollow. Look for intervening part geometry,
+  // leaving the fastening hardware itself out of the obstruction test.
+  const ray = new Raycaster();
+  for (const [j, { head }] of heads.entries()) {
+    const direction = pose.position.clone().sub(head).normalize();
+    ray.set(head.clone().addScaledVector(direction, .00012), direction);
+    ray.far = ray.ray.origin.distanceTo(pose.position);
+    const [blocker] = ray.intersectObjects(models, false);
+    assert(!blocker, `${view.setId} head ${j} hidden by ${blocker?.object.userData.modelId}`);
+  }
+  return heads.length;
+}
+
+function sample(ctx, st, position) {
+  const detail = position < 0 ? null : inspect(ctx, st.index, position);
+  assert(position < 0 || detail, `Missing cut ${position}`);
+  if (detail) assert(detail.start >= 0 && detail.start <= detail.end && detail.end <= 1, 'Invalid inspection clock');
+  Object.assign(ctx, { index: st.index, detail });
+  for (const fraction of [0, .08, .35, .75, 1]) {
+    if (detail) detail.u = detail.start + fraction * (detail.end - detail.start);
+    ctx.u = fraction;
+    ctx.state = benchState(ctx);
+    ctx.rig.evaluate(ctx.state);
+    ctx.cables.evaluate(ctx.state);
+    const pose = benchCamera(ctx, st.index, fraction, { detail });
+    const distance = pose.position.distanceTo(pose.target);
+    assert(Number.isFinite(distance) && distance > .01, 'Invalid camera position');
+    assert([...ctx.rig.items.values()].some(({ object }) => object.visible), `No visible parts at ${fraction}`);
+    if (st.id === 'c.fit' && !detail) {
+      assert.deepEqual(clampPitches(ctx).map(({ label }) => label), ['Clip · 35.6 mm', 'Mount · 33.6 mm']);
+    }
+  }
+}
+
+const assets = loadAssets();
+for (const { key, variant, arms } of BUILDS) {
+  const viewer = { camera: { aspect: 1.28, fov: 26 }, frame: [.94, .86] };
+  const ctx = { ...compile(assets, variant, arms), viewer, variant, arms, poseCache: new Map() };
+  Object.assign(ctx, arrange(ctx));
+  ctx.rig.ghostOn = false;
+  const film = FILMS[key];
+  assert.deepEqual(Object.keys(film.steps), ctx.tl.steps.map((s) => s.id), `${key} differs from the film`);
+  const ids = motorChecklist(ctx.robot, ctx.tl);
+  assert.deepEqual(ids.map((b) => b.motors.map((m) => m.label)), [
+    ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'H7', 'H8'], ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'W9', 'W10'],
+  ]);
+  assert.equal(ids.flatMap((b) => b.motors.filter((m) => !m.installed)).length, arms === 'assembled' ? 4 : 16);
+  let frame = 0, angles = 0, operations = 0, heads = 0;
+  for (const st of ctx.tl.steps) {
+    try {
+      const times = film.steps[st.id], cuts = shotsFor(key, st.id);
+      assert.equal(times.length, cuts.length + 1);
+      assert.equal(times[0], frame, 'Gap or overlap between steps');
+      for (const n of times.slice(1)) {
+        assert(Number.isInteger(n) && n > frame, 'Invalid cut time');
+        frame = n;
+      }
+      const views = fixingViews(ctx, st.index);
+      const shots = cuts.filter((s) => s.fixing != null);
+      assert.deepEqual(shots.map((s) => s.fixing), views.map((_, k) => k), 'Missing or repeated hardware shot');
+      for (const [k, view] of views.entries()) {
+        heads += visibleHeads(ctx, st.index, k, view, shots[k]);
+        operations++;
+      }
+      for (let k = -1; k < cuts.length; k++) {
+        sample(ctx, st, k);
+        angles++;
+      }
+    } catch (err) {
+      throw new Error(`${key} / ${st.id} · ${err.message}`, { cause: err });
+    }
+  }
+  assert.equal(frame, film.length);
+  console.log(`${key} · ${frame} frames · ${angles} views at five poses · ${operations} fixing views · ${heads} visible positions`);
+}
