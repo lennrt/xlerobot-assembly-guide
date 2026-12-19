@@ -10,10 +10,10 @@
 import { createHash } from 'node:crypto';
 import { Matrix4, Vector3 } from '../vendor/three/three.module.min.js';
 import { distantMeshes } from '../src/engine/motion.js';
-import { computeLayout } from '../src/engine/layout.js';
+import { arrange } from '../src/engine/director.js';
 import { VIEWS } from '../src/engine/viewer.js';
 import { SCREWS } from '../src/models/dims.js';
-import { VARIANTS, ASSEMBLIES, describe, layoutGroups, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, ASSEMBLIES, describe, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stepHardware, partsCatalogue } from '../tutorial/summary.js';
@@ -174,13 +174,9 @@ for (const build of BUILDS) {
   }
 
   // ---- names and the parts layout
-  const groups = layoutGroups(robot, variant, tl.prebuilt.parts);
-  for (const g of groups) g.parts = g.parts.filter((id) => active.has(id));
-  const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
-  const fg = groups.find((g) => g.id === 'fasteners');
-  if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: 0.03 }));
-  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
-  rig.slots = layout.slots;
+  const { layout, kinds } = arrange({ rig, robot, tl, variant });
+  const supplied = layout.groups.filter((g) => g.supplied);
+  if (new Set(supplied.map((g) => g.box.z1)).size !== 1) fail(name, 'separately supplied parts should share a row');
   for (const id of ['o.layout', 'p.kit']) {
     const step = tl.steps.find((st) => st.id === id);
     rig.evaluate(tl.stateAt(step.index, 1));

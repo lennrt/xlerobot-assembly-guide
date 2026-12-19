@@ -24,7 +24,8 @@ export function arrange({ rig, robot, tl, variant }) {
   const fasteners = groups.find((g) => g.id === 'fasteners');
   if (fasteners) fasteners.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: Math.max(0.03, SCREWS[k][1] + 0.022) }));
   for (const g of groups) g.parts = g.parts.filter((id) => tl.helpers.partActive.has(id));
-  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
+  // Leave the back row for the tools, optional cart and computer the builder supplies.
+  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 3 : 2.3, frontZ: -0.5 });
   rig.slots = layout.slots;
   return { layout, totals, kinds };
 }

@@ -24,8 +24,8 @@ CACHE = Path("build/frames")
 
 def path_for(req):
     version = EDITION
-    if req.get("id") in ("o.layout", "p.kit") or req.get("part") in ("H.s7.hd", "H.s8.hi", "L.jaw"):
-        version += "-tray"
+    if req.get("id") in ("o.layout", "p.kit", "p.tools", "p.rating") or req.get("part") in ("H.s7.hd", "H.s8.hi", "L.jaw"):
+        version += "-rows"
     if "fixing" in req and req["id"] in ("L.j1.shoulder", "w.wheel", "w.right.wheel"):
         version += "-cross"
     # New views into the frame and gimbal recesses.

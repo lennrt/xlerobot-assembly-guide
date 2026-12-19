@@ -152,15 +152,14 @@ export function layoutGroups(robot, variant, skip = new Set()) {
   const horns = ids.filter((id) => robot.parts[id].kind === 'horn');
   const groups = [
     { id: 'armL', title: 'Left arm prints', parts: ARM_PRINTS.map((n) => 'L.' + n).filter(has), width: 0.44 },
-    { id: 'servos', title: `Motors × ${servos.length}`, note: 'Match voltage', parts: servos, width: 0.4, keepOrder: true, rest: { '*': [0, 180, 0] } },
+    { id: 'servos', title: `Motors × ${servos.length}`, note: 'Match voltage', parts: servos, width: 0.26, keepOrder: true, rest: { '*': [0, 180, 0] } },
     { id: 'armR', title: 'Right arm prints', parts: ARM_PRINTS.map((n) => 'R.' + n).filter(has), width: 0.44 },
     { id: 'horns', title: 'Horns', parts: horns, width: 0.2 },
     { id: 'base', title: 'Base, neck & head', parts: ['T.baseL', 'T.baseR', 'T.center', 'T.tableL', 'T.tableR', 'H.neck', 'H.gimbalBase', 'H.gimbalYaw', 'H.bracket'].filter(has), width: 0.62, newRow: true },
     { id: 'wheels', title: 'Drive wheels', parts: ['WL.wheel', 'WR.wheel', 'WL.mount', 'WR.mount', 'WL.hub', 'WR.hub', 'WL.cap', 'WR.cap', 'WL.bearing', 'WR.bearing', 'WL.clip', 'WR.clip'].filter(has), width: 0.42 },
     { id: 'electronics', title: 'Electronics', parts: ['L.board', 'R.board', 'L.cam', 'R.cam', 'H.cam', 'P.psu1', 'P.psu2'].filter(has), width: 0.3 },
     { id: 'fasteners', title: 'Fasteners', parts: [], width: 0.26, extras: [] },
-    { id: 'tools', title: 'Tools', supplied: true, parts: ['X.screwdriver', 'X.hexKey', 'X.cutter', 'X.marker'].filter(has), width: 0.2 },
-    { id: 'compute', title: 'Computer', supplied: true, parts: ['E.pi', 'E.hub'].filter(has), width: 0.2 },
+    { id: 'tools', title: 'Tools', supplied: true, newRow: true, parts: ['X.screwdriver', 'X.hexKey', 'X.cutter', 'X.marker'].filter(has), width: 0.2 },
   ];
   if (skip.size) {
     // arms that came assembled: what is left of the two "arm prints" groups is one small group
@@ -170,9 +169,10 @@ export function layoutGroups(robot, variant, skip = new Set()) {
     groups.splice(groups.findIndex((g) => g.id === 'armR'), 1);
   }
   if (variant === 'cart') {
-    groups.push({ id: 'cart', title: 'IKEA RÅSKOG cart', supplied: true, newRow: true, width: 1.9,
+    groups.push({ id: 'cart', title: 'IKEA RÅSKOG cart', supplied: true, width: 1.9,
       parts: ids.filter((id) => id.startsWith('C.')), rest: { 'C.posts*': [0, 0, 90] } });
   }
+  groups.push({ id: 'compute', title: 'Computer', supplied: true, parts: ['E.pi', 'E.hub'].filter(has), width: 0.2 });
   return groups.filter((g) => g.parts.length || g.extras);
 }
 
