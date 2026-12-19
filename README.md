@@ -19,7 +19,9 @@ If the instructions conflict, follow the official material for your revision and
 
 ## Watch the build
 
-The [new opening frame](docs/video/hello.jpg) comes from the [1440p production](tools/studio/README.md). The earlier videos below are retained until the new films have passed playback checks.
+**[Watch the first joint in 1440p](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4)** · 1 min 3 s · 8 MB · [Subtitles](docs/video/first-joint.srt)
+
+See how to route the first lead, tell the drive horn from the idler and secure the shoulder from both sides. The [new opening frame](docs/video/hello.jpg) and this narrated sequence come from the [1440p production](tools/studio/README.md). The earlier videos below are retained until the new films have passed playback checks.
 
 Two videos of the with-cart build, every step in order. Click a picture to open the file, then play it there or download it.
 
