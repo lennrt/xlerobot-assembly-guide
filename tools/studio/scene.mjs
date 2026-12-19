@@ -87,6 +87,12 @@ function render(req) {
   const { rig, cables, layoutScrews } = ctx;
   const { S, camera, layout } = req.part ? partShot(ctx, req)
     : req.lead ? leadStudy(ctx, req.lead, { ...req, aspect: w/h }) : stepShot(ctx, req);
+  // A cut-in to loose parts on the mat excludes neighbouring inventory.
+  if (req.isolate && req.detail) {
+    for (const id of rig.items.keys()) if (!req.detail.includes(id)) S.set('p.' + id + '.vis', 0);
+    for (const id of rig.screwSets.keys()) S.set('s.' + id + '.vis', 0);
+    for (const id of cables.items.keys()) S.set('c.' + id + '.draw', 0);
+  }
   rig.evaluate(S);
   cables.evaluate(S);
   rig.root.updateMatrixWorld(true);
@@ -116,7 +122,7 @@ function render(req) {
   }
   const m = new T.Matrix4();
   rig.supports.traverseVisible((o) => { if (o.isMesh) add(o.geometry, o.matrixWorld, o.material); });
-  for (const o of layout ? layoutScrews : rig.screwMeshes.values()) {
+  for (const o of layout ? (req.isolate ? [] : layoutScrews) : rig.screwMeshes.values()) {
     for (let i = 0; i < o.count; i++) {
       o.getMatrixAt(i, m);
       if (m.elements[0] ** 2 + m.elements[1] ** 2 + m.elements[2] ** 2 < 0.00001) continue;

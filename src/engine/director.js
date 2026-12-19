@@ -88,7 +88,8 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
   if (sheet) {
     const ids = new Set(tl.helpers.expand(st.focus));
     // The motor cards in this chapter show only the units being set up.
-    if (st.id === 'p.bus' && tl.prebuilt.parts.size) for (const id of tl.prebuilt.parts) ids.delete(id);
+    // The bus diagram represents IDs, including motors already in the arms.
+    // Actual programming still uses only the four loose units in that build.
     for (const id of tl.helpers.partActive) if (!ids.has(id)) S.set(`p.${id}.vis`, 0);
     for (const set of rig.screwSets.keys()) S.set(`s.${set}.vis`, 0);
     for (const id of cables.items.keys()) S.set(`c.${id}.draw`, 0);
@@ -103,11 +104,14 @@ export function shotState({ rig, robot, tl, cables, variant }, i, u) {
       S.set('x.isolate', 1);
       S.set('p.L.board.display', new THREE.Matrix4().makeTranslation(-0.048, 0.006, -0.012));
       S.set('p.H.s7.display', new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0.045, 0.0124, -0.014));
-      S.set('c.H.c7.draw', 1);
+      const trace = clamp01((u - .22) / .46);
+      S.set('c.H.c7.draw', smooth(trace));
+      S.set('c.H.c7.hl', smooth(clamp01((.77 - u) * 10)));
     } else if (['p.label', 'p.ids', 'p.bus'].includes(st.id)) {
-      const loose = tl.prebuilt.parts.size > 0;
+      const loose = tl.prebuilt.parts.size > 0 && st.id !== 'p.bus';
       for (const id of ids) {
         const { servoNum: n, bus } = robot.parts[id];
+        if (st.id === 'p.bus') S.set('p.' + id + '.tag', 1);
         const order = n > 6 ? (n - 1) % 2 + (loose ? 0 : 6) : n - 1;
         const x = (bus === 1 ? -1 : 1) * 0.071 + (order % 2 - 0.5) * 0.054;
         const z = (Math.floor(order / 2) - (loose ? 0 : 1.5)) * 0.053;

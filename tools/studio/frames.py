@@ -118,4 +118,3 @@ if __name__ == "__main__":
         print(f"{len(jobs):,} poses, {missing:,} missing")
         sys.exit(1 if missing else 0)
     render(jobs)
-

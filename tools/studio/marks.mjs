@@ -27,4 +27,3 @@ for (const [key, req] of Object.entries(JSON.parse(fs.readFileSync(0, 'utf8'))))
   if (key === 'jumpers') out[key] = project(jumperPoint(ctx));
 }
 console.log(JSON.stringify(out));
-

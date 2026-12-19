@@ -161,7 +161,8 @@ def intro(step, film, total, poster=False):
     p = Paper(PANEL, HEIGHT)
     logo(p, EDGE, 67, 69)
     p.text(EDGE + 94, 92, "UNOFFICIAL ASSEMBLY GUIDE", mono(30), TEXT)
-    p.box(EDGE, 182, SPACE, 2, RULE)
+    p.text(EDGE+94, 144, "By Lennart Rudolph · @lennrt · Apache 2.0", font(27, 480), MUTED)
+    p.box(EDGE, 213, SPACE, 2, RULE)
     p.text(EDGE, 323, "TWO-WHEEL SERVO KIT", mono(33), ORANGE)
     p.text(EDGE-6, 416, "XLeRobot", display(150))
     p.text(EDGE, 573, "0.4.0", display(104), MUTED)
@@ -386,4 +387,3 @@ def compose(sidebar, image, layers=None):
         layers.paint(image)
     result.paste(image, (PANEL, 0))
     return result
-

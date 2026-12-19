@@ -40,6 +40,8 @@ def scene_key(st):
         return "cart-assembled"
     if name.startswith(("b.", "f.", "x.")) or name == "o.intro":
         return key.split("-")[0]
+    if name == "p.bus":
+        return "cart"
     if name.startswith("p.") and name != "p.kit":
         return "cart-assembled" if "assembled" in key else "cart"
     return key
@@ -148,23 +150,24 @@ def shots(st):
         if not built:
             motors += " " + " ".join(f"{s}.s{i}" for s in "LR" for i in range(1, 7))
         detail("Servo inventory", motors, "top", "4 loose motors" if built else "16 motors")
-        detail("Three cameras", "L.cam R.cam H.cam", [.18, 1, .39], "Check board size and brackets")
+        detail("Three cameras", "L.cam R.cam H.cam", [.18, 1, .39], "Check board size and brackets", isolate=True)
         if built:
-            detail("Two assembled arms", "L.base R.base L.jaw R.jaw L.board R.board", [.41, .73, 1],
-                   "Check the installed hardware")
+            still("Two assembled arms", "Check the installed hardware", view=[.41, .73, 1], id="a.check")
         else:
             detail("Left arm prints", "L.base L.baseHolder L.shoulder L.plate L.upper L.forearm L.wrist L.gripper L.jaw L.camMount",
                    "top", "Check the right set as well")
     elif name == "p.tools":
         still("Hand tools", "Match the fastener heads")
-        detail("Select a driver", "X.screwdriver X.hexKey", [.01, 1, .44], "Phillips and 2.5 mm hex")
+        detail("Select a driver", "X.screwdriver X.hexKey", [.01, 1, .44], "Phillips and 2.5 mm hex", isolate=True)
     elif name == "p.rating":
         still("Servo supplies", "Illustration only  /  Read the actual labels", view=[.22, 1, -.23])
         still("Check the rated voltage", "Use only matched equipment", id="p.isolate", mark="voltage")
     elif name == "p.isolate":
-        still("One motor only", "H7 example  /  Power off", weight=1.3)
-        detail("Jumper pair", "L.board", [.26, 1, .25], "Waveshare  /  Both on B", mark="jumpers")
-        still("Check orientation", "Ground  /  Voltage  /  Signal", view=[-.34, 1, .48])
+        still("One motor only", "Power and USB disconnected", u=0)
+        detail("Jumper pair", "L.board", [.26, 1, .25], "Waveshare  /  Both on B", mark="jumpers", u=0)
+        still("One motor only", "H7 example  /  Power off", sec=2.14, kind="cable", range=[.21, .79], plain=False)
+        still("Check orientation", "Match the markings at both ends", view=[-.34, 1, .48])
+        still("Keep the bus isolated", "One motor at a time", view=[.05, 1, .08])
     elif name == "p.label":
         for i, act in enumerate(actions):
             parts = act["parts"]
@@ -177,6 +180,10 @@ def shots(st):
         still("Confirm each ID", "Write  /  Read back  /  Disconnect")
     elif name == "p.bus":
         still("Two independent buses", "Check the labels on each controller", mark="bus")
+    elif name == "b.compute":
+        still("Support the modules", "Secure the base  /  Raise both tyres", u=0,
+              detail=["L.base", "H.cam", "H.bracket", "R.base", "WL.wheel", "WR.wheel", "L.jaw", "R.jaw"], pad=1.4)
+        build_shots(st, actions, motion, still, detail)
     elif name in ("L.base", "R.base"):
         still("Arm base", "Clear the pocket", sec=3.3, orbit=(-.23, .22))
         still("Pre-fit one 3-pin lead", "Example  /  Leave one end free", lead=name[0])
@@ -375,7 +382,9 @@ def build_shots(st, actions, move, still, detail):
 
     # Return from a close-up to the finished relationship. For long cable
     # runs show the receiving socket at a useful scale after tracing the path.
-    if name == "x.head":
+    if name.endswith(".j1.shoulder"):
+        still("Neutral position", "Check alignment before tightening", view=[.41, .54, 1])
+    elif name == "x.head":
         detail("H7 and H8", "H.gimbalBase H.gimbalYaw H.s8", "rearLeft", "Check the pan loop", plain=False)
     elif name == "x.wheels":
         detail("W10", "WR.mount WR.s10", "rearRight" if kit else [1, -.39, -.76], "Keep one socket free", plain=False)
@@ -415,6 +424,150 @@ def build_shots(st, actions, move, still, detail):
         still("Check the fit", "Compare with your hardware", weight=1.2)
 
 
+# Preferred cut points, indexed from the first spoken cue in each step.
+# A fractional cue switches tools or sides partway through a longer phrase.
+# Shared across mirrored chapters, with separate cuts for different scripts.
+CUTS = {
+    "o.intro": [1.10, 2.57, 3.82],
+    "o.done": [1],
+    "o.doneKit": [2],
+    "p.kit": [1.44, 2],
+    "p.tools": [1],
+    "p.rating": [2],
+    "p.isolate": [1, 2, 4, 6],
+    "p.label": [.43, .78],
+    "p.ids": [2],
+    "L.base": [2],
+    "L.j1.horns": [1, 2],
+    "L.j1.motor": [1, 2.4],
+    "L.j1.shoulder": [1, 1.62, 2],
+    "L.j2.horns": [.52, 1],
+    "L.j3.horns": [.52, 1],
+    "L.j4.horns": [.52, 1],
+    "L.j5.motor": [1, 2],
+    "L.g.horns": [.49, 1],
+    "L.camMount": [1],
+    "L.cam": [.6, 1.21],
+    "L.board": [1, 2, 3],
+    "L.chain": [4, 4.43, 5, 6, 7, 8],
+    "L.done": [2.61],
+    "a.check": [1.62],
+    "a.releaseL": [3.28, 3.73, 4],
+    "a.nutsL": [1, 2, 2.48, 3],
+    "a.mountL": [1],
+    "a.camL": [.6, 1.21],
+    "h.base": [1, 1.52],
+    "h.seat": [1, 2],
+    "h.yaw": [1],
+    "h.pitch": [1, 2],
+    "h.tilt": [1.51, 2],
+    "h.bracket": [.92, 1.64, 2.49],
+    "h.cam": [1, 2.75],
+    "h.link": [1.56],
+    "t.join": [.25, 1, 1.59, 2],
+    "t.centre": [1, 1.7, 2, 3],
+    "t.neck": [2, 2.53, 3],
+    "t.head": [1.49, 2, 2.79],
+    "t.tables": [1, 1.64],
+    "t.index": [1.45],
+    "t.lockL": [1],
+    "t.armL": [2, 4],
+    "t.turn": [1.47],
+    "w.motor": [1, 2, 2.66, 3.4],
+    "w.horn": [1, 1.55],
+    "w.hub": [2],
+    "w.wheel": [3, 4, 4.90],
+    "w.check": [1.5],
+    "c.frame": [1],
+    "c.trays": [1, 2],
+    "c.middle": [1, 2],
+    "c.upper": [1, 2],
+    "c.castors": [1],
+    "c.wheelL": [.68, 1, 2, 3, 4],
+    "c.stand": [2],
+    "m.mesh": [1],
+    "m.top": [2],
+    "m.compute": [1],
+    "m.power": [1.26],
+    "b.compute": [2, 2.55, 3],
+    "x.head": [2],
+    "x.wheels": [1],
+    "x.axle": [1],
+    "x.usb": [1, 2],
+    "x.cams": [.85, 2],
+    "x.hub": [1, 2],
+    "x.clear": [1.37],
+    "x.power": [2.53, 3],
+    "f.check": [1.5, 4],
+    "f.read": [2],
+    "f.calibrate": [1],
+    "f.focus": [2, 3],
+    "f.test": [2, 3.14, 4, 5, 5.51],
+    "f.cart": [1],
+    "f.kit": [1],
+}
+
+
+def edit_name(st):
+    name = re.sub("^R[.]", "L.", st["id"]).replace("w.right.", "w.")
+    return "w.motor" if name == "w.right" else re.sub("R$", "L", name)
+
+
+def retime(section, target):
+    """Absorb speech length in holds without truncating any movement."""
+    views, cues = section.shots, section.cues
+    name = edit_name(section.step)
+    cuts = CUTS.get(name)
+    if name == "p.label" and len(views) == 2:
+        cuts = [.47]
+
+    def cue(index):
+        i = int(index)
+        if i >= len(cues):
+            raise ValueError(f"Missing cue {index} in {name}")
+        a, b = cues[i]["start"], cues[i]["end"]
+        return round(a + (index - i) * (b - a)) - section.start
+
+    # Wait for the skip instruction before opening a preassembled arm, for
+    # voltage checks before DC wiring and for the safety brief before motion.
+    if name == "a.releaseL":
+        views[0].pre = cue(3)
+    if name == "x.power":
+        views[0].pre = cue(2)
+    if name == "h.tilt":
+        views[0].pre = cue(1)
+    if name == "f.test":
+        views[0].pre = cue(2) - 1
+    for v in views:
+        if not v.motion:
+            v.post += max(0, frames(1.62) - v.length)
+    if cuts and len(views) != len(cuts) + 1:
+        raise ValueError(f"Check cuts for {name}")
+    if not cuts and len(views) > 1 and len(cues) == 2:
+        cuts = [1 + i / (len(views) - 1) for i in range(len(views)-1)]
+    end = max(target, section.length)
+    extra = end - section.length
+    weight = sum(v.weight for v in views)
+    done = 0
+    for i, v in enumerate(views):
+        if i == len(views) - 1:
+            addition = extra
+        elif cuts:
+            ideal = cue(cuts[i]) - frames(.13)
+            addition = min(extra, max(0, ideal - done - v.length))
+        else:
+            addition = round(extra * v.weight / weight)
+        before = min(frames(.37), round(addition * .22)) if v.motion else 0
+        v.pre += before
+        v.post += addition - before
+        done += v.length
+        extra -= addition
+        weight -= v.weight
+    if done != end:
+        raise ValueError(f"Edit length mismatch for {name}")
+
+
+
 def edit(film, voice):
     sections = []
     for st in film["steps"]:
@@ -438,15 +591,7 @@ def edit(film, voice):
             views[0].pre = spoken_start - section.start
         views[0].pre += frames(.28)
         views[-1].post += frames(.38)
-        spare = max(0, target - section.length)
-        weight = sum(v.weight for v in views)
-        for v in views:
-            addition = round(spare * v.weight / weight)
-            before = round(addition * (.25 if v.motion else .5))
-            v.pre += before
-            v.post += addition - before
-            spare -= addition
-            weight -= v.weight
+        retime(section, target)
         if section.cues[-1]["end"] >= section.end:
             raise ValueError(st["id"])
         sections.append(section)
@@ -474,4 +619,3 @@ if __name__ == "__main__":
         total = sections[-1].end
         print(key, f"{total // FPS // 60}:{total // FPS % 60:02d}", f"{total:,} frames", f"{len(jobs) - count:,} new poses")
     print(f"{len(jobs):,} unique poses")
-
