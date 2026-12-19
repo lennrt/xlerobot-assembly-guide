@@ -94,6 +94,8 @@ def figure(section):
             motor = {"upper": "s2", "forearm": "s3", "wrist": "s4"}[link]
             r.update(still=True, range=[r["u"], r["u"]], view=[.7, .66, .9],
                      detail=[side+"."+link, side+"."+motor, side+"."+motor+".hd"])
+        if v.kind == "cable" and r["id"].endswith(".chain") and v.title == "Motor 6 to 5":
+            r["pad"] = 1.33
         if v.kind == "overview" and v.title != "Exploded view":
             # Frame only the seated pose after the parts come together.
             r.pop("range", None)

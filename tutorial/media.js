@@ -1017,7 +1017,7 @@ const SHOTS = {
     {"title": "Controller ports", "still": true, "detail": ["L.board", "R.board"], "view": "rear", "note": "One board per arm"},
   ],
   'a.releaseL': [
-    {"title": "Disconnect motor 6", "range": [2e-06, 0.173911043], "view": [-1, -0.36, -0.12], "detail": ["L.s6", "L.s5", "L.wrist"], "note": "3-pin lead"},
+    {"title": "Disconnect motor 6", "range": [2e-06, 0.173911043], "pad": 1.4, "view": [-0.76, -0.49, -0.62], "detail": ["L.s6", "L.s5", "L.wrist"], "note": "3-pin lead"},
     {"title": "Remove  2  ·  M2 × 6", "range": [0.173915043, 0.399998], "fixing": 0, "note": "Drive side"},
     {"title": "Remove  2  ·  M2 × 6", "range": [0.400002, 0.626084957], "fixing": 1, "note": "Reverse side"},
     {"title": "Motor 6 and jaw", "range": [0.626088957, 0.904345826], "view": "frontRight", "note": "Support both parts"},
@@ -1027,7 +1027,7 @@ const SHOTS = {
     {"title": "Seat motor 6", "range": [0.201344282, 0.416105383], "view": "frontRight", "note": "Check the lead"},
     {"title": "Refit  2  ·  M2 × 6", "range": [0.416109383, 0.590602027], "fixing": 1, "note": "Drive side"},
     {"title": "Refit  2  ·  M2 × 6", "range": [0.590606027, 0.765098671], "fixing": 2, "note": "Reverse side"},
-    {"title": "Reconnect motor 6", "range": [0.765102671, 0.926172497], "view": [-1, -0.36, -0.12], "detail": ["L.s6", "L.s5", "L.wrist"], "note": "3-pin lead"},
+    {"title": "Reconnect motor 6", "range": [0.765102671, 0.926172497], "pad": 1.4, "view": [-0.76, -0.49, -0.62], "detail": ["L.s6", "L.s5", "L.wrist"], "note": "3-pin lead"},
   ],
   'a.mountL': [
     {"title": "Wrist camera mount", "range": [2e-06, 0.453331333]},
@@ -1039,7 +1039,7 @@ const SHOTS = {
     {"title": "Lens direction", "still": true, "detail": ["L.cam", "L.gripper", "L.jaw"], "view": [0.58, 0.37, 1], "note": "Check cable clearance"},
   ],
   'a.releaseR': [
-    {"title": "Disconnect motor 6", "range": [2e-06, 0.173911043], "view": [-0.8, -0.36, -0.66], "detail": ["R.s6", "R.s5", "R.wrist"], "note": "3-pin lead"},
+    {"title": "Disconnect motor 6", "range": [2e-06, 0.173911043], "pad": 1.4, "view": [-0.98, -0.49, 0.014], "detail": ["R.s6", "R.s5", "R.wrist"], "note": "3-pin lead"},
     {"title": "Remove  2  ·  M2 × 6", "range": [0.173915043, 0.399998], "fixing": 0, "note": "Drive side"},
     {"title": "Remove  2  ·  M2 × 6", "range": [0.400002, 0.626084957], "fixing": 1, "note": "Reverse side"},
     {"title": "Motor 6 and jaw", "range": [0.626088957, 0.904345826], "view": "frontLeft", "note": "Support both parts"},
@@ -1049,7 +1049,7 @@ const SHOTS = {
     {"title": "Seat motor 6", "range": [0.201344282, 0.416105383], "view": "frontLeft", "note": "Check the lead"},
     {"title": "Refit  2  ·  M2 × 6", "range": [0.416109383, 0.590602027], "fixing": 1, "note": "Drive side"},
     {"title": "Refit  2  ·  M2 × 6", "range": [0.590606027, 0.765098671], "fixing": 2, "note": "Reverse side"},
-    {"title": "Reconnect motor 6", "range": [0.765102671, 0.926172497], "view": [-0.8, -0.36, -0.66], "detail": ["R.s6", "R.s5", "R.wrist"], "note": "3-pin lead"},
+    {"title": "Reconnect motor 6", "range": [0.765102671, 0.926172497], "pad": 1.4, "view": [-0.98, -0.49, 0.014], "detail": ["R.s6", "R.s5", "R.wrist"], "note": "3-pin lead"},
   ],
   'a.mountR': [
     {"title": "Wrist camera mount", "range": [2e-06, 0.453331333]},

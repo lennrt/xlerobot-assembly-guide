@@ -2,9 +2,9 @@
 // Check the shot list, task clock and cameras without a GPU. Visibility is
 // measured from each moving fixing towards its actual film camera.
 import assert from 'node:assert/strict';
-import { Raycaster, DoubleSide, Matrix4, Vector3 } from '../vendor/three/three.module.min.js';
+import { Raycaster, DoubleSide, Matrix4, Vector3, PerspectiveCamera } from '../vendor/three/three.module.min.js';
 import { loadAssets, BUILDS, compile } from './lib/build.mjs';
-import { arrange, shotState } from '../src/engine/director.js';
+import { arrange, shotState, shotCamera } from '../src/engine/director.js';
 import { fixingViews, fixingPoints, fixingCamera, clampPitches } from '../src/engine/inspection.js';
 import { inspect, benchCamera, benchState } from '../src/engine/workbench.js';
 import { FILMS, shotsFor } from '../tutorial/media.js';
@@ -56,6 +56,33 @@ function visibleHeads(ctx, index, k, view, request) {
   return heads.length;
 }
 
+// Each connection gets a dedicated cut. For removals the full lead is
+// visible at the start. Check the slack and both endpoints in film space.
+function checkLeads(ctx, st, cuts) {
+  const aspect = 1664 / 1440;
+  for (const { act, start, end } of st.timed) {
+    if (act.do !== 'cable') continue;
+    const at = (start + end) / (2 * st.duration);
+    const shot = cuts.find(({ range }) => range && range[0] <= at && at <= range[1]);
+    assert(shot, `Missing cable view for ${act.id}`);
+    const { position, target, fov } = shotCamera(ctx, st.index, { ...shot, aspect, frame: [.94, .82] });
+    const lens = new PerspectiveCamera(fov, aspect, .001, 100);
+    lens.position.copy(position);
+    lens.lookAt(target);
+    lens.updateMatrixWorld();
+    const pose = shotState(ctx, st.index, shot.range[act.to === 0 ? 0 : 1]);
+    ctx.rig.evaluate(pose);
+    ctx.cables.evaluate(pose);
+    const wire = ctx.cables.items.get(act.id);
+    assert(wire.mesh.visible, `Hidden cable ${act.id}`);
+    for (const p of wire.mesh.geometry.parameters.path.getPoints(64)) {
+      p.project(lens);
+      assert(Math.max(Math.abs(p.x), Math.abs(p.y)) <= .96 && Math.abs(p.z) < 1,
+        `Cable ${act.id} out of view`);
+    }
+  }
+}
+
 function sample(ctx, st, position) {
   const detail = position < 0 ? null : inspect(ctx, st.index, position);
   assert(position < 0 || detail, `Missing cut ${position}`);
@@ -100,6 +127,7 @@ for (const { key, variant, arms } of BUILDS) {
         assert(Number.isInteger(n) && n > frame, 'Invalid cut time');
         frame = n;
       }
+      checkLeads(ctx, st, cuts);
       const views = fixingViews(ctx, st.index);
       const shots = cuts.filter((s) => s.fixing != null);
       assert.deepEqual(shots.map((s) => s.fixing), views.map((_, k) => k), 'Missing or repeated hardware shot');

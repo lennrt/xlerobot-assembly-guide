@@ -370,7 +370,8 @@ def build_shots(st, actions, move, still, detail):
             else:
                 reconnect = "nuts" in name
                 move(i, i, ("Reconnect" if reconnect else "Disconnect") + " motor 6", "3-pin lead",
-                     sec=1.5, kind="cable", view=[-1, -.36, -.12] if name[-1] == "L" else [-.8, -.36, -.66],
+                     sec=1.5, kind="cable", pad=1.4,
+                     view=[-.76, -.49, -.62] if name[-1] == "L" else [-.98, -.49, .014],
                      detail=[name[-1]+"."+p for p in ("s6", "s5", "wrist")])
         elif op == "lift":
             move(i, i, "Motor 6 and jaw", "Support both parts", sec=2.0, view="frontRight" if name.endswith('L') else 'frontLeft')
