@@ -387,10 +387,35 @@ test('progress and legacy links', async ({ open }) => {
   await page.close();
 });
 
+test('unavailable modules and static manuals', async ({ context, base }) => {
+  const page = await context.newPage();
+  await page.route('**/src/main.js', (route) => route.abort());
+  await page.goto(base + '/index.html');
+  await page.waitForSelector('.load-card.error');
+  assert.match(await page.textContent('.load-title'), /could not load/);
+  assert.equal(await page.isVisible('.load-bar'), false);
+  const links = await page.locator('#load-manuals a:visible').evaluateAll((a) => a.map((link) => link.href));
+  assert.equal(links.length, 4);
+  for (const url of links) assert.equal((await context.request.head(url)).status(), 200);
+  await page.close();
+
+  const noScript = await context.browser().newContext({ javaScriptEnabled: false });
+  try {
+    const reader = await noScript.newPage();
+    await reader.goto(base + '/index.html');
+    assert.equal(await reader.locator('#load-manuals a:visible').count(), 4);
+  } finally { await noScript.close(); }
+});
+
 test('opened from disk', async ({ context }) => {
   // no server: the browser will not load the modules, and the page has to say what to do
   const page = await context.newPage();
-  await page.goto('file://' + path.join(ROOT, 'index.html'));
+  try {
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+  } catch (e) {
+    if (!e.message.includes('net::ERR_BLOCKED_BY_ADMINISTRATOR')) throw e;
+    return { skipped: 'Local file navigation disabled by browser policy' };
+  }
   await page.waitForFunction('document.querySelector(".load-title").textContent === "This page needs a web server"', null, { timeout: WAIT });
   assert.match(await page.textContent('#load-note'), /tools\/serve\.sh/);
   await page.close();
@@ -417,6 +442,7 @@ async function main() {
   const browser = await launch({ software: flag('software') });
   let failed = 0;
   let ran = 0;
+  let skipped = 0;
   try {
     for (const t of tests) {
       if (only ? !only.has(t.name.split(' ')[0]) && !only.has(t.name) : t.opts.full && !flag('full')) continue;
@@ -437,7 +463,12 @@ async function main() {
       };
       const started = Date.now();
       try {
-        await t.fn({ open, context, base });
+        const result = await t.fn({ open, context, base });
+        if (result?.skipped) {
+          skipped++;
+          console.log(`skip  ${t.name} (${result.skipped})`);
+          continue;
+        }
         assert.deepEqual(problems, [], 'no errors or warnings in the console');
         console.log(`ok    ${t.name} (${((Date.now() - started) / 1000).toFixed(0)} s)`);
       } catch (e) {
@@ -451,7 +482,7 @@ async function main() {
     await browser.close();
     server.close();
   }
-  console.log(failed ? `\n${failed} of ${ran} tests failed.` : `\nAll ${ran} tests passed.`);
+  console.log(`\n${ran - skipped - failed} passed, ${failed} failed, ${skipped} skipped.`);
   process.exit(failed ? 1 : 0);
 }
 

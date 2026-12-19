@@ -80,7 +80,12 @@
         <div class="load-card">
           <div class="load-title">Loading parts</div>
           <div class="load-bar"><i id="load-fill"></i></div>
-          <div class="load-note" id="load-note">Reading part list</div>
+          <div class="load-note" id="load-note" role="status">Reading part list</div>
+          <div class="load-note" id="load-manuals" hidden>
+            <strong>Illustrated instructions</strong><br>
+            <a href="docs/manual-cart.html">Cart</a> · <a href="docs/manual-kit.html">Kit only</a><br>
+            <a href="docs/manual-cart-assembled.html">Cart with prebuilt arms</a> · <a href="docs/manual-kit-assembled.html">Kit with prebuilt arms</a>
+          </div>
         </div>
       </div>
     </section>
@@ -186,18 +191,34 @@
     <footer><a id="film-mp4" download>Download MP4</a><a id="film-srt" download>Subtitles</a><a id="film-transcript" download>Timed text</a><span id="film-status"></span></footer>
   </dialog>
 </div>
-<script type="module" src="src/main.js"></script>
-<!-- page:end -->
-<noscript><p style="position:fixed;inset:auto 0 0 0;margin:0;padding:14px 18px;background:#16202c;color:#fff;font:15px/1.4 system-ui,sans-serif">The 3D view needs JavaScript. The same steps, with pictures, are in the printable manual: <a style="color:#ffb866" href="docs/manual-cart.html">with the IKEA cart</a> or <a style="color:#ffb866" href="docs/manual-kit.html">kit only</a>.</p></noscript>
 <script>
-// Opened straight from disk, a browser refuses to load the page's modules. Say so, instead of
-// showing "Loading parts" for ever.
-if (location.protocol === 'file:') {
-  document.querySelector('.load-card').classList.add('error');
-  document.querySelector('.load-title').textContent = 'This page needs a web server';
-  document.querySelector('.load-bar').hidden = true;
-  document.getElementById('load-note').innerHTML = 'A browser does not load the 3D view from a file on disk. In the guide\'s folder run <code>./tools/serve.sh</code> or <code>python3 -m http.server</code>, then open the address it prints. The printable manuals open directly — <a href="docs/manual-cart.html">with the IKEA cart</a>, <a href="docs/manual-kit.html">kit only</a>.';
-}
+// A missing module fails before the application's own error reporting runs.
+(() => {
+  const card = document.querySelector('.load-card');
+  function unavailable(title, message) {
+    card.classList.add('error');
+    card.querySelector('.load-title').textContent = title;
+    card.querySelector('.load-bar').hidden = true;
+    document.getElementById('load-note').innerHTML = message;
+    document.getElementById('load-manuals').hidden = false;
+  }
+  if (location.protocol === 'file:' && !document.getElementById('packed-guide')) {
+    unavailable('This page needs a web server',
+      'Run <code>./tools/serve.sh</code> or <code>python3 -m http.server --bind 127.0.0.1</code> in the guide folder, then open the address it prints. The manuals open directly from disk.');
+    return;
+  }
+  window.addEventListener('error', (event) => {
+    if (event.target?.id !== 'workbench-entry') return;
+    unavailable('The 3D guide could not load',
+      'Reload the page. If you are hosting the guide, check that the <code>src</code>, <code>tutorial</code> and <code>vendor</code> folders are present and served as JavaScript.');
+  }, true);
+})();
 </script>
+<script type="module" src="src/main.js" id="workbench-entry"></script>
+<noscript>
+  <style>.load-card .load-title, .load-card .load-bar, #load-note {display:none} #load-manuals[hidden] {display:block!important}</style>
+  <p style="position:fixed;inset:auto 0 0 0;margin:0;padding:14px 18px;background:#16202c;color:#fff;font:15px/1.4 system-ui,sans-serif">The 3D view needs JavaScript. You can use any of the illustrated manuals above.</p>
+</noscript>
+<!-- page:end -->
 </body>
 </html>

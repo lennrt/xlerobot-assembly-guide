@@ -65,7 +65,7 @@ async function boot() {
 
   try {
     app.assets = await loadAssets(new URL('../assets/', import.meta.url).href, (p, note) => { $('load-fill').style.width = `${Math.round(p * 100)}%`; $('load-note').textContent = note; });
-  } catch (e) { return fail(`${e.message}. If you opened index.html straight from disk, serve the folder instead: see README.md.`); }
+  } catch (e) { return fail(`${e.message}. Check the files under assets/ and reload.`); }
 
   app.materials = new Materials();
   const fil = store.get('filament', 'frost');
@@ -115,12 +115,8 @@ function fail(message) {
   card.classList.add('error');
   card.querySelector('.load-title').textContent = 'Could not start the 3D view';
   $('load-note').textContent = message;
-  $('load-fill').style.width = '0%';
-  $('load-note').append(' You can still read the illustrated instructions.');
-  const links = document.createElement('p');
-  links.innerHTML = ['cart', 'kit', 'cart-assembled', 'kit-assembled'].map((key, i) =>
-    `<a href="docs/manual-${key}.html">${['With the cart', 'Kit only', 'Cart with prebuilt arms', 'Kit with prebuilt arms'][i]}</a>`).join(' · ');
-  $('load-note').append(links);
+  card.querySelector('.load-bar').hidden = true;
+  $('load-manuals').hidden = false;
 }
 
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -1299,4 +1295,4 @@ function renderTweak() {
   });
 }
 
-boot();
+boot().catch((error) => fail(error.message));
