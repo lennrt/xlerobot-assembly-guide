@@ -343,7 +343,7 @@ export class Rig {
 
   _ghost(item) {
     if (item.ghost) return item.ghost;
-    const mat = new THREE.MeshStandardMaterial({ color: this.ghostColor, emissive: this.ghostColor, emissiveIntensity: 0.45, roughness: 0.55, metalness: 0, transparent: true, opacity: 0, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: this.ghostColor, toneMapped: false, transparent: true, opacity: 0, fog: false });
     // Ghosts are drawn last, after the depth buffer is cleared once per frame: they show through
     // whatever is in front (a motor's seat is inside its pocket) yet still occlude each other.
     const rig = this;
@@ -355,7 +355,7 @@ export class Rig {
         renderer.clearDepth();
       }
     };
-    const dress = (o) => { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
+    const dress = (o) => { o.layers.set(1); o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
     let g;
     if (item.object.isMesh) { g = new THREE.Mesh(item.object.geometry); dress(g); }
     else {
@@ -386,7 +386,7 @@ export class Rig {
     if (on !== undefined) this.ghostOn = !!on;
     if (color !== undefined) {
       this.ghostColor.set(color);
-      for (const g of this.ghosts) { g.userData.mat.color.copy(this.ghostColor); g.userData.mat.emissive.copy(this.ghostColor); }
+      for (const g of this.ghosts) { g.userData.mat.color.copy(this.ghostColor); }
     }
   }
 

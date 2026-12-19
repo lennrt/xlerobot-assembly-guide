@@ -282,11 +282,14 @@ function applyState() {
   app.showLayout = step.focus === 'layout' && !app.detail?.request.isolate;
   for (const mesh of app.layoutScrews) mesh.visible = app.showLayout;
   app.viewer.mat.visible = app.showLayout;
+  app.viewer.floor.visible = step.id !== 'c.fit';
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
+  app.viewer.showGhosts = [...app.rig.ghosts].some((g) => g.visible);
   if (PRESENT && !app.viewer.userMoved) app.viewer.setPose(cameraAt(app.index, app.u));
-  else if ((app.follow || app.detail) && !app.viewer.userMoved && followsGreeting(app)) frameStep(false);
+  else if ((app.follow || app.detail) && !app.viewer.userMoved && !app.viewOverride &&
+           (followsGreeting(app) || (!app.detail && followsPlacement(step)))) frameStep(false);
   if ($('explode-range')) {
     const pct = Math.round((S.get('x.explode') ?? 0) * 100);
     $('explode-range').value = pct;
@@ -317,8 +320,29 @@ function seek(t) {
 }
 
 // ----------------------------------------------------------------------------------- camera
+function followsPlacement(step) {
+  return !step.focus && step.timed.some(({ act }) => ['place', 'seat'].includes(act.do)) &&
+    ['armL', 'armR', 'head', 'wheels', 'top', 'arms'].includes(step.chapter);
+}
+
+function placementCamera(i, u, opts = {}) {
+  const wide = benchCamera(app, i, u, opts);
+  const step = app.tl.steps[i];
+  if (opts.detail || opts.view || !followsPlacement(step) || u <= .68) return wide;
+  // Keep the initial approach on screen, then settle back onto the part
+  // once it is seated. Cap the magnification so nearby features stay visible.
+  const end = benchCamera(app, i, u, { still: true });
+  const t = Math.min(1, (u - .68) / .31);
+  const k = t * t * (3 - 2 * t);
+  const distance = wide.position.distanceTo(wide.target);
+  const scale = Math.max(.72, end.position.distanceTo(end.target) / distance);
+  const target = wide.target.clone().lerp(end.target, k);
+  const position = wide.position.clone().sub(wide.target).multiplyScalar(1 + k * (scale - 1)).add(target);
+  return { target, position };
+}
+
 function frameStep(fly = true) {
-  const pose = benchCamera(app, app.index, app.u, { detail: app.detail, view: app.viewOverride });
+  const pose = placementCamera(app.index, app.u, { detail: app.detail, view: app.viewOverride });
   if (fly && !PRESENT && !reducedMotion) app.viewer.flyTo(pose, .46);
   else app.viewer.setPose(pose);
 }
@@ -355,8 +379,9 @@ function partShot(id, ids = [id]) {
   app.state = S;
   app.rig.evaluate(S);
   app.cables.evaluate(S);
+  app.viewer.showGhosts = [...app.rig.ghosts].some((g) => g.visible);
   for (const m of app.layoutScrews) m.visible = false;
-  app.viewer.mat.visible = true;
+  app.viewer.mat.visible = app.viewer.floor.visible = true;
   app.bare = true; // no labels
   const box = app.rig.boxOf(ids);
   app.viewer.setPose(app.viewer.poseFor(box, [0.5, 0.66, 0.56], { pad: 1.18, minRadius: 0.02 }));
@@ -366,7 +391,7 @@ function partShot(id, ids = [id]) {
 
 // Cut between workstations. Flying from a demonstration 2 m away to the
 // back of a 6 mm screw can put the camera inside a wall of the model.
-function cameraAt(i, u) { return benchCamera(app, i, u); }
+function cameraAt(i, u) { return placementCamera(i, u); }
 
 // How much of the picture the camera may fill. The page keeps clear of the buttons along the
 // top and the hint along the bottom. In presentation mode the caption covers part of the
@@ -476,7 +501,7 @@ function renderPanel() {
   const step = currentStep();
   const ch = app.tl.chapters[step.chapterIndex];
   const chNo = step.chapterIndex + 1;
-  $('p-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>${step.kicker ? `<span>· ${esc(step.kicker)}</span>` : ''}`;
+  $('p-kicker').innerHTML = `<b>${chNo}.${String(step.indexInChapter + 1).padStart(2, '0')}</b><span>${esc(ch.title)}</span>${step.group || step.kicker ? `<span>· ${esc(step.group || step.kicker)}</span>` : ''}`;
   $('p-title').textContent = step.title;
   $('p-text').innerHTML = `<p>${step.text || ''}</p>`;
   const opt = $('p-optional');

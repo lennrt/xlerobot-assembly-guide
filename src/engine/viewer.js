@@ -1,5 +1,6 @@
 // Renderer, camera, lights, ground mat and the render loop. Knows nothing about the robot.
 import * as THREE from '../../vendor/three/three.module.min.js';
+import { ContactPass, softenFloor } from './contact.js';
 import { OrbitControls } from '../../vendor/three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 
@@ -40,13 +41,14 @@ export class Viewer {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = .92;
+    renderer.toneMappingExposure = .76;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.001, 100);
     this.camera.position.set(1.2, 0.9, 1.6);
+    this.camera.layers.enable(1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
@@ -81,6 +83,7 @@ export class Viewer {
     // A transparent shadow catcher leaves the studio gradient uninterrupted.
     // Use the gridded cutting mat only when laying out inventory.
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.ShadowMaterial({ color: 0x13283c, opacity: .23, depthWrite: false }));
+    softenFloor(this.floor.material);
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.y = -0.0012;
     this.floor.receiveShadow = true;
@@ -125,10 +128,10 @@ export class Viewer {
     this.renderer.setClearColor(0, 0);
     this.scene.fog.color.set(bg);
     this.floor.material.color.set(floor);
-    this.floor.material.opacity = dark ? .48 : .24;
-    this.hemi.intensity = dark ? .56 : .72;
-    this.scene.environmentIntensity = dark ? .55 : .66;
-    this.key.intensity = dark ? 1.92 : 2.12;
+    this.floor.material.opacity = dark ? .34 : .16;
+    this.hemi.intensity = dark ? .50 : .53;
+    this.scene.environmentIntensity = dark ? .49 : .54;
+    this.key.intensity = dark ? 1.90 : 1.94;
     this._paintMat();
     this.dirty = true;
   }
@@ -256,7 +259,7 @@ export class Viewer {
     cam.near = 0.05; cam.far = span * 6;
     cam.updateProjectionMatrix();
     this.fill.position.set(t.x + span, t.y + span * .9, t.z - span * 1.45);
-    this.fill.intensity = 1.12;
+    this.fill.intensity = .96;
     this.front.position.copy(this.camera.position);
     this.front.target.position.copy(t);
     this.fill.target.position.copy(t);
@@ -320,7 +323,14 @@ export class Viewer {
   renderNow() {
     this._fitClip();
     this._updateLights();
-    this.renderer.render(this.scene, this.camera);
+    const pixels = this.size[0] * this.size[1] * this.renderer.getPixelRatio() ** 2;
+    if (this.quality === 0 && pixels <= 5000000 && this.renderer.extensions.has('EXT_color_buffer_float')) {
+      this.contact ??= new ContactPass(this.renderer);
+      this.contact.render(this.renderer, this.scene, this.camera, this.camera.position.distanceTo(this.controls.target), this.showGhosts);
+    } else {
+      this.camera.layers.enable(1);
+      this.renderer.render(this.scene, this.camera);
+    }
     this.frames = (this.frames || 0) + 1;
     this.dirty = false;
     this.afterRender?.();
