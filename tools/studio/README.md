@@ -48,3 +48,18 @@ The four builds share identical poses. Budget several hours and at least 15 GB o
 `film.py` lays out the type at twice the output resolution. It measures the narration and makes a second loudness pass targeting −17 LUFS and −1.8 dBTP. The muxer checks frame count, resolution, duration, chapter markers, colour matrix and the selectable English track. Use `--master --out build/masters` for local high-bitrate copies. A normal encode refuses to replace a video with a file larger than GitHub’s 100 MiB limit.
 
 The opening wave is a visual greeting. It uses the same joint hierarchy as the later assembly tests and returns all joints to neutral before the exploded view. It is not a motion file for a physical robot.
+
+## Inspection views and print figures
+
+`guide.py` writes the shot list and the frame at each cut to [tutorial/media.js](../../tutorial/media.js). The browser uses these positions for its close-ups and video player. `stills.py` uses the same views at print resolution. Its panels keep the screw side and the reverse face separate. The clamp comparison projects measurements from the unchanged loose parts.
+
+```sh
+python tools/studio/guide.py
+python tools/studio/guide.py --check
+python tools/studio/stills.py --plan
+python tools/studio/stills.py --out build/proof
+python tools/studio/stills.py
+node tools/export_steps.mjs
+```
+
+Review the proofs before replacing the published images. For one joint use `--step '^L\.j1\.shoulder$'`. For the parts catalogue alone use `--parts-only`. When retiring a step or switching to a shared picture, remove its obsolete files from `docs/steps/`. A build with factory-assembled arms reuses the loose-arm picture only when the selected cameras and poses agree.
