@@ -4,6 +4,7 @@
 // frame-exact video capture) trivial.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { frameChain } from './robot.js';
+import { makeSupports } from '../models/supports.js';
 
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
@@ -33,6 +34,8 @@ export class Rig {
     this._ghostFrame = -1;
     this.root = new THREE.Group();
     this.root.name = 'robot';
+    this.supports = makeSupports(materials);
+    this.root.add(this.supports);
     this.items = new Map(); // part id -> item
     this.frameWorld = new Map();
     this.frameOrder = [];
@@ -101,19 +104,20 @@ export class Rig {
     let tex = this.tagTextures.get(text);
     if (!tex) {
       const c = document.createElement('canvas');
-      c.width = 128; c.height = 80;
+      c.width = 256; c.height = 160;
       const g = c.getContext('2d');
-      g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, 128, 80);
-      g.strokeStyle = '#1b1c1f'; g.lineWidth = 3; g.strokeRect(2.5, 2.5, 123, 75);
-      g.fillStyle = '#16171a'; g.font = '700 50px "Space Grotesk", "Arial Narrow", Arial, sans-serif';
+      g.scale(2, 2);
+      g.fillStyle = '#fafbfc'; g.fillRect(0, 0, 128, 80);
+      g.fillStyle = part.bus === 1 ? '#0085ba' : '#e97425'; g.fillRect(0, 0, 10, 80);
+      g.fillStyle = '#0c1a2c'; g.font = '700 49px "Space Grotesk", Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(text, 64, 43);
+      g.fillText(text, 69, 43, 107);
       tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       this.tagTextures.set(text, tex);
     }
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     const m = this.assets.meshes.get('servo_body');
     // sticker on both long side faces of the servo (native servo frame: +/-Y faces)
     const group = new THREE.Group();
@@ -147,17 +151,21 @@ export class Rig {
     for (const s of this.screwSets.values()) { s.base = counts[s.kind] || 0; counts[s.kind] = s.base + s.anchors.length; }
     for (const [kind, n] of Object.entries(counts)) {
       const geo = this.screwGeometry(kind);
-      const mat = this.materials.get(kind.startsWith('M2') ? 'steel' : 'steelDark').clone();
-      mat.emissive = this.accent.clone();
-      mat.emissiveIntensity = 0;
+      const mat = this.materials.get(kind.startsWith('M2') || kind === 'M3 nut' ? 'steel' : 'steelDark').clone();
+      // A material is shared by all instances of this size. Vary the colour
+      // per screw so one new bolt never lights up the entire finished arm.
+      const metal = mat.color.clone();
+      mat.color.set(0xffffff);
+      mat.metalness = 0.68;
       const mesh = new THREE.InstancedMesh(geo, mat, n);
       mesh.name = 'screws:' + kind;
       mesh.castShadow = true;
-      mesh.receiveShadow = false;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const white = new THREE.Color(1, 1, 1);
-      for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
+      mesh.userData.metal = metal;
+      mesh.userData.highlights = new Float32Array(n);
+      for (let i = 0; i < n; i++) mesh.setColorAt(i, metal);
       mesh.userData.dims = fastenerDims[kind];
       this.root.add(mesh);
       this.screwMeshes.set(kind, mesh);
@@ -250,6 +258,7 @@ export class Rig {
       const id = part.id;
       const vis = S.has(`p.${id}.vis`) ? S.get(`p.${id}.vis`) : 1;
       const stage = S.has(`p.${id}.stage`) ? S.get(`p.${id}.stage`) : 1;
+      if (part.matched) object.geometry = stage >= 1 && !S.has(`p.${id}.display`) ? part.matched : this.assets.meshes.get(part.mesh).geometry;
       const seat = S.has(`p.${id}.seat`) ? S.get(`p.${id}.seat`) : 1;
       if (vis <= 0.001) { object.visible = false; if (item.ghost) item.ghost.visible = false; continue; }
       object.visible = true;
@@ -290,8 +299,13 @@ export class Rig {
         }
       }
       const ride = S.get(`p.${id}.ride`);
-      const rideD = ride ? this._rideOffset(S, ride, ex, 0) : null;
+      // An uncollected part stays in its own slot. Blend in the carrier's
+      // offset on the way to the assembly, including nested wrist parts.
+      const rideD = ride && stage > 0 ? this._rideOffset(S, ride, ex, 0) : null;
+      if (rideD && stage < 1) rideD.multiplyScalar(smooth(stage));
       if (rideD) { const e = object.matrix.elements; e[12] += rideD.x; e[13] += rideD.y; e[14] += rideD.z; }
+      const display = S.get(`p.${id}.display`);
+      if (display) object.matrix.copy(display);
       object.matrixWorldNeedsUpdate = true;
       const hl = S.get(`p.${id}.hl`) || 0;
       this._look(item, hl, vis);
@@ -317,7 +331,7 @@ export class Rig {
       }
       if (item.ghost) {
         item.ghost.visible = ga > 0.004;
-        if (item.ghost.visible) { item.ghost.userData.mat.opacity = 0.4 * ga; item.ghost.matrixWorldNeedsUpdate = true; }
+        if (item.ghost.visible) { item.ghost.userData.mat.opacity = 0.22 * ga; item.ghost.matrixWorldNeedsUpdate = true; }
       }
       if (item.tag) {
         const t = S.get(`p.${id}.tag`) || 0;
@@ -327,11 +341,12 @@ export class Rig {
     }
 
     this._evaluateScrews(S);
+    this.supports.userData.pose(this, S.get('x.supports'));
   }
 
   _ghost(item) {
     if (item.ghost) return item.ghost;
-    const mat = new THREE.MeshStandardMaterial({ color: this.ghostColor, emissive: this.ghostColor, emissiveIntensity: 0.45, roughness: 0.55, metalness: 0, transparent: true, opacity: 0, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: this.ghostColor, toneMapped: false, transparent: true, opacity: 0, fog: false });
     // Ghosts are drawn last, after the depth buffer is cleared once per frame: they show through
     // whatever is in front (a motor's seat is inside its pocket) yet still occlude each other.
     const rig = this;
@@ -343,7 +358,7 @@ export class Rig {
         renderer.clearDepth();
       }
     };
-    const dress = (o) => { o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
+    const dress = (o) => { o.layers.set(1); o.material = mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; o.raycast = () => {}; o.onBeforeRender = prep; };
     let g;
     if (item.object.isMesh) { g = new THREE.Mesh(item.object.geometry); dress(g); }
     else {
@@ -374,7 +389,7 @@ export class Rig {
     if (on !== undefined) this.ghostOn = !!on;
     if (color !== undefined) {
       this.ghostColor.set(color);
-      for (const g of this.ghosts) { g.userData.mat.color.copy(this.ghostColor); g.userData.mat.emissive.copy(this.ghostColor); }
+      for (const g of this.ghosts) { g.userData.mat.color.copy(this.ghostColor); }
     }
   }
 
@@ -399,7 +414,10 @@ export class Rig {
 
   _evaluateScrews(S) {
     const up = new THREE.Vector3(0, 1, 0);
-    for (const mesh of this.screwMeshes.values()) mesh.userData.maxHl = 0;
+    const tint = new THREE.Color();
+    // Keep stable instance indices for picking and the exporter. Skip the
+    // unused tail of each buffer, including whole batches still in storage.
+    for (const mesh of this.screwMeshes.values()) mesh.count = 0;
     for (const set of this.screwSets.values()) {
       const mesh = this.screwMeshes.get(set.kind);
       if (!mesh) continue;
@@ -409,32 +427,44 @@ export class Rig {
       const dims = mesh.userData.dims;
       const len = dims[1];
       const n = set.anchors.length;
+      if (vis > .001) mesh.count = Math.max(mesh.count, set.base + n);
       const rideId = S.get(`s.${set.id}.ride`);
       const rideD = rideId ? this._rideOffset(S, rideId, S.get('x.explode') || 0, 0) : null;
       const exScrew = (S.get('x.explode') || 0) * 0.03;
-      mesh.userData.maxHl = Math.max(mesh.userData.maxHl, hl);
+      tint.copy(mesh.userData.metal).lerp(this.accent, hl);
+      const nut = dims[4] === 'nut';
       for (let i = 0; i < n; i++) {
         const idx = set.base + i;
+        mesh.userData.highlights[idx] = hl;
+        mesh.setColorAt(idx, tint);
         if (vis <= 0.001) { _m.makeScale(0, 0, 0); mesh.setMatrixAt(idx, _m); continue; }
         // stagger: each screw runs in over a 55% window, offset through the set
         const w = n > 1 ? 0.55 : 1;
         const start = n > 1 ? (i / (n - 1)) * (1 - w) : 0;
         const u = smooth(clamp01((seat - start) / w));
         const { pos, dir } = this.anchorWorld(set.anchors[i], _p, _p2);
-        const travel = (len + 0.022) * (1 - u) + (set.proud || 0) + exScrew;
+        // Start inside the available pocket when a rail would otherwise
+        // hide the fastener. The seated transform is always the anchor.
+        const approach = set.approach ?? (len + (set.kind === 'clipNut' ? 0.005 : nut ? 0.013 : 0.017));
+        const travel = approach * (1 - u) + (set.proud || 0) + exScrew;
         pos.addScaledVector(dir, -travel);
         if (rideD) pos.add(rideD);
         _q.setFromUnitVectors(_down, dir);
-        _q2.setFromAxisAngle(up, (1 - u) * Math.PI * 2 * (set.turns ?? 3));
+        _q2.setFromAxisAngle(up, (1 - u) * Math.PI * 2 * (set.turns ?? (nut ? 0 : 2.5)));
         _q.multiply(_q2);
         const sc = 0.001 + 0.999 * smooth(clamp01(vis * 1.5));
         _s2.set(sc, sc, sc);
         _m.compose(pos, _q, _s2);
         mesh.setMatrixAt(idx, _m);
       }
-      mesh.instanceMatrix.needsUpdate = true;
     }
-    for (const mesh of this.screwMeshes.values()) mesh.material.emissiveIntensity = 0.5 * mesh.userData.maxHl;
+    for (const mesh of this.screwMeshes.values()) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
+    }
   }
 
   _look(item, hl, op) {
@@ -449,9 +479,11 @@ export class Rig {
         mesh.userData.fxMat.emissive = this.accent.clone();
       }
       const fx = mesh.userData.fxMat;
-      fx.color.copy(mesh.userData.baseMat.color);
+      const tint = ['pla', 'plaAlt'].includes(mesh.userData.baseMat.name) ? .78
+        : item.part.kind === 'horn' ? .32 : item.part.kind === 'servo' ? .25 : .44;
+      fx.color.copy(mesh.userData.baseMat.color).lerp(this.accent, tint * hl);
       fx.emissive.copy(this.accent);
-      fx.emissiveIntensity = (mesh.userData.baseMat.emissiveIntensity || 0) * (mesh.userData.baseMat.emissive?.getHex() ? 1 : 0) + hl * 0.42;
+      fx.emissiveIntensity = hl * 0.055;
       if (hl <= 0.004 && mesh.userData.baseMat.emissive) { fx.emissive.copy(mesh.userData.baseMat.emissive); fx.emissiveIntensity = mesh.userData.baseMat.emissiveIntensity; }
       const baseOp = mesh.userData.baseMat.opacity ?? 1;
       fx.opacity = baseOp * op;
@@ -466,7 +498,6 @@ export class Rig {
   setAccent(hex) {
     this.accent.set(hex);
     for (const item of this.items.values()) item.look.init = false;
-    for (const mesh of this.screwMeshes.values()) mesh.material.emissive.copy(this.accent);
   }
 
   // After a filament change the shared base materials have new colours; fx clones copy them

@@ -7,10 +7,13 @@
 //
 // It exits with status 1 if anything is wrong. It does not draw anything, so it cannot tell
 // whether a step looks right: for that, open the page.
-import { computeLayout } from '../src/engine/layout.js';
+import { createHash } from 'node:crypto';
+import { Matrix4, Vector3 } from '../vendor/three/three.module.min.js';
+import { distantMeshes } from '../src/engine/motion.js';
+import { arrange } from '../src/engine/director.js';
 import { VIEWS } from '../src/engine/viewer.js';
 import { SCREWS } from '../src/models/dims.js';
-import { VARIANTS, ASSEMBLIES, describe, layoutGroups, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
+import { VARIANTS, ASSEMBLIES, describe, SPOTS, cableKind, FASTENERS, SOURCES } from '../tutorial/kit.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stepHardware, partsCatalogue } from '../tutorial/summary.js';
@@ -31,6 +34,33 @@ for (const [name, m] of Object.entries(manifest.meshes)) {
   if (!m.source) fail('assets', `mesh ${name} does not record its source file`);
 }
 const assets = loadAssets(pack);
+
+// Lighter views must reference this exact pack. Their outer dimensions
+// are identical on all three axes, even for a small loose part.
+const motion = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/motion.json')));
+if (motion.source !== createHash('sha256').update(bin).digest('hex') || motion.originalBytes !== bin.length) {
+  fail('assets', 'motion data is stale. Run tools/build_motion.mjs after rebuilding the CAD pack.');
+}
+const motionData = fs.readFileSync(path.join(ROOT, 'assets/motion.bin'));
+const distant = distantMeshes(assets, motion, motionData.buffer.slice(motionData.byteOffset, motionData.byteOffset + motionData.length));
+for (const [name, mesh] of assets.meshes) {
+  const lite = distant.get(mesh.geometry);
+  if (!lite) continue;
+  const original = mesh.geometry.attributes.position;
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (const i of lite.index.array) {
+    for (let d = 0; d < 3; d++) {
+      low[d] = Math.min(low[d], original.array[3*i + d]);
+      high[d] = Math.max(high[d], original.array[3*i + d]);
+    }
+  }
+  const extent = mesh.half.toArray();
+  for (let d = 0; d < 3; d++) {
+    if (Math.max(Math.abs(low[d] + extent[d]), Math.abs(high[d] - extent[d])) > mesh.half.length() / 32767 + 1e-7) {
+      fail('motion', `${name} axis ${d} exceeds CAD quantisation tolerance`);
+    }
+  }
+}
 
 // ------------------------------------------------------------------------------ static data
 const slug = (id) => id.replace(/[^A-Za-z0-9]+/g, '-');
@@ -144,30 +174,38 @@ for (const build of BUILDS) {
   }
 
   // ---- names and the parts layout
-  const groups = layoutGroups(robot, variant, tl.prebuilt.parts);
-  for (const g of groups) g.parts = g.parts.filter((id) => active.has(id));
-  const kinds = Object.keys(totals).filter((k) => SCREWS[k]);
-  const fg = groups.find((g) => g.id === 'fasteners');
-  if (fg) fg.extras = kinds.map((k) => ({ id: 'screws:' + k, w: 0.115, d: 0.03 }));
-  const layout = computeLayout({ rig, groups, maxWidth: variant === 'cart' ? 2.7 : 2.3, frontZ: -0.5 });
+  const { layout, kinds } = arrange({ rig, robot, tl, variant });
+  const supplied = layout.groups.filter((g) => g.supplied);
+  if (new Set(supplied.map((g) => g.box.z1)).size !== 1) fail(name, 'separately supplied parts should share a row');
+  for (const id of ['o.layout', 'p.kit']) {
+    const step = tl.steps.find((st) => st.id === id);
+    rig.evaluate(tl.stateAt(step.index, 1));
+    for (const [part, slot] of layout.slots) {
+      const { object } = rig.items.get(part);
+      const expected = new Matrix4().compose(slot.p, slot.q, new Vector3(1, 1, 1));
+      if (!object.visible || !object.matrix.elements.every((n, i) => Math.abs(n - expected.elements[i]) < 1e-7)) {
+        fail(at(id), `loose part ${part} is missing from its inventory slot`);
+      }
+    }
+  }
   for (const id of active) {
     if (describe(id).name === id) fail(name, `part ${id} has no name in tutorial/kit.js`);
     if (!layout.slots.has(id) && !tl.prebuilt.parts.has(id)) fail(name, `part ${id} is in no group of the parts layout (layoutGroups in tutorial/kit.js)`);
   }
   for (const k of kinds) if (!layout.extras.has('screws:' + k)) fail(name, `screw size ${k} has no cell in the parts layout`);
 
-  // ---- the parts catalogue and the pictures (made by tools/render_steps.cjs; a note, not a failure)
+  // ---- the parts catalogue and print figures (tools/studio/stills.py)
   const files = new Map();
   for (const sec of partsCatalogue(robot, tl)) for (const it of sec.items) {
     if (files.has(it.file)) fail(name, `parts "${it.name}" and "${files.get(it.file)}" would share the picture ${it.file}`);
     files.set(it.file, it.name);
     if (!it.note) notes.push(`${name}: part "${it.name}" has no description in tutorial/kit.js`);
-    if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run node tools/render_steps.cjs --parts-only`);
+    if (!fs.existsSync(path.join(ROOT, 'docs/parts', it.file))) notes.push(`no picture of the part "${it.name}": run python3 tools/studio/stills.py --parts-only`);
   }
   // a build with assembled arms uses its own picture of a step where it has one, else the loose-arms one
   const pictured = (id) => [name, variant].some((dir) => fs.existsSync(path.join(ROOT, 'docs/steps', dir, `${slug(id)}.jpg`)));
   const unpictured = tl.steps.filter((st) => !pictured(st.id)).map((st) => st.id);
-  if (unpictured.length) notes.push(`${name}: no picture of step ${unpictured.join(', ')}: run node tools/render_steps.cjs --variant ${variant}${arms === 'assembled' ? ' --arms assembled' : ''} --only ${unpictured.join(',')}`);
+  if (unpictured.length) notes.push(`${name}: no picture of step ${unpictured.join(', ')}: run python3 tools/studio/stills.py`);
 
   const bySource = {};
   for (const st of tl.steps) { const k = st.overview ? 'overview' : SOURCES[st.source]?.check ? `check (${st.source})` : st.source; bySource[k] = (bySource[k] || 0) + 1; }

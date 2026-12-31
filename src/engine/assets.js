@@ -1,31 +1,48 @@
 // Loads the quantised mesh pack (assets/meshes.bin + meshes.json) and cad.json.
 import * as THREE from '../../vendor/three/three.module.min.js';
 
-export async function loadAssets(base = 'assets/', onProgress = () => {}) {
-  const get = async (name, kind) => {
+// The downloadable guide embeds exactly these files. The repository uses
+// ordinary requests and falls back to text on sites that reject binary packs.
+function reader(base) {
+  const bundled = document.getElementById('packed-guide');
+  const files = bundled ? JSON.parse(bundled.textContent) : null;
+  const request = async (name) => {
     const res = await fetch(base + name);
     if (!res.ok) throw new Error(`Could not load ${name} (HTTP ${res.status})`);
-    return kind === 'json' ? res.json() : res.arrayBuffer();
+    return res;
   };
+  const json = async (name) => files ? files[name] : (await request(name)).json();
+  const binary = async (stem, bytes) => {
+    const name = stem + '.bin';
+    if (!files) {
+      try {
+        const buf = await (await request(name)).arrayBuffer();
+        if (buf.byteLength === bytes) return buf;
+      } catch { /* try the text file */ }
+    }
+    const encoded = files ? files[name] : await (await request(stem + '.b64.txt')).text();
+    const bin = atob(encoded.trim());
+    if (bin.length !== bytes) throw new Error(`Incomplete geometry file ${name}`);
+    const view = new Uint8Array(bytes);
+    for (let i = 0; i < bytes; i++) view[i] = bin.charCodeAt(i);
+    return view.buffer;
+  };
+  return { json, binary };
+}
+
+export async function loadAssets(base = 'assets/', onProgress = () => {}) {
+  const { json, binary } = reader(base);
   onProgress(0.05, 'Reading part list');
-  const [manifest, cad] = await Promise.all([get('meshes.json', 'json'), get('cad.json', 'json')]);
+  const [manifest, cad] = await Promise.all([json('meshes.json'), json('cad.json')]);
   onProgress(0.2, 'Downloading geometry');
-  // Some static hosts only serve a fixed list of file types. For those the pack is also
-  // published as base64 text (tools/build_hosted_page.py); fall back to it if the binary is not there.
-  let buf;
-  try {
-    buf = await get('meshes.bin', 'bin');
-    if (buf.byteLength !== manifest.bytes) throw new Error('unexpected size');
-  } catch (e) {
-    const res = await fetch(base + 'meshes.b64.txt');
-    if (!res.ok) throw new Error(`Could not load the mesh pack (HTTP ${res.status})`);
-    const bin = atob((await res.text()).trim());
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    buf = bytes.buffer;
-  }
+  const buf = await binary('meshes', manifest.bytes);
   onProgress(0.7, 'Building meshes');
   const assets = parseAssets(manifest, cad, buf);
+  assets.motion = async () => {
+    const index = await json('motion.json');
+    if (index.originalBytes !== manifest.bytes) throw new Error('Different geometry revision');
+    return { index, buf: await binary('motion', index.bytes) };
+  };
   onProgress(1, 'Ready');
   return assets;
 }

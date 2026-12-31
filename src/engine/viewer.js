@@ -1,5 +1,6 @@
 // Renderer, camera, lights, ground mat and the render loop. Knows nothing about the robot.
 import * as THREE from '../../vendor/three/three.module.min.js';
+import { ContactPass, softenFloor } from './contact.js';
 import { OrbitControls } from '../../vendor/three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 
@@ -19,7 +20,7 @@ export const VIEWS = {
 };
 
 // The fixed viewpoints offered as buttons in the 3D view.
-export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top']];
+export const VIEW_BUTTONS = [['front', 'Front'], ['rear', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['under', 'Bottom']];
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -32,7 +33,7 @@ export class Viewer {
     container.prepend(canvas);
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     } catch (e) {
       throw new Error('WebGL is not available in this browser, so the 3D view cannot start.');
     }
@@ -40,19 +41,20 @@ export class Viewer {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = .76;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
+    this.camera = new THREE.PerspectiveCamera(26, 1, 0.001, 100);
     this.camera.position.set(1.2, 0.9, 1.6);
+    this.camera.layers.enable(1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
-    this.controls.minDistance = 0.06;
-    this.controls.maxDistance = 7;
-    this.controls.maxPolarAngle = Math.PI * 0.93;
+    this.controls.minDistance = 0.015;
+    this.controls.maxDistance = 40;
+    this.controls.maxPolarAngle = Math.PI;
     this.controls.zoomSpeed = 0.9;
     this.controls.target.set(0, 0.2, 0);
     this.userMoved = false;
@@ -70,14 +72,18 @@ export class Viewer {
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0002;
-    this.key.shadow.normalBias = 0.012;
+    this.key.shadow.normalBias = .0005;
     this.key.shadow.radius = 3;
     this.scene.add(this.key, this.key.target);
     this.fill = new THREE.DirectionalLight(0xdfe9ff, 0.5);
     this.scene.add(this.fill, this.fill.target);
+    this.front = new THREE.DirectionalLight(0xf8fbff, .74);
+    this.scene.add(this.front, this.front.target);
 
-    // ground: a large matte floor and, on top of it, the cutting mat with a centimetre grid
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.95, metalness: 0 }));
+    // A transparent shadow catcher leaves the studio gradient uninterrupted.
+    // Use the gridded cutting mat only when laying out inventory.
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.ShadowMaterial({ color: 0x13283c, opacity: .23, depthWrite: false }));
+    softenFloor(this.floor.material);
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.y = -0.0012;
     this.floor.receiveShadow = true;
@@ -90,9 +96,11 @@ export class Viewer {
 
     this.dirty = true;
     this.frameCallbacks = [];
-    // graphics level: 0 sharp, 1 lighter, 2 fast. In auto mode it only ever steps down, when
-    // frames stay slow while the picture is moving (see _loop).
+    // 0 sharp, 1 lighter, 2 fast. Auto remembers the level needed for
+    // motion separately so a builder can pause on a full-detail drawing.
     this.quality = 0;
+    this.motionQuality = 0;
+    this._lastDraw = 0;
     this.autoQuality = false;
     this._slowFrames = 0;
     this._frameMs = 16;
@@ -119,12 +127,13 @@ export class Viewer {
 
   setTheme({ bg, floor, mat, grid, gridBold, dark }) {
     this.theme = { bg, floor, mat, grid, gridBold, dark };
-    this.scene.background = new THREE.Color(bg);
+    this.renderer.setClearColor(0, 0);
     this.scene.fog.color.set(bg);
     this.floor.material.color.set(floor);
-    this.hemi.intensity = dark ? 0.38 : 0.55;
-    this.scene.environmentIntensity = dark ? 0.42 : 0.55;
-    this.key.intensity = dark ? 2.0 : 2.3;
+    this.floor.material.opacity = dark ? .34 : .16;
+    this.hemi.intensity = dark ? .50 : .53;
+    this.scene.environmentIntensity = dark ? .49 : .54;
+    this.key.intensity = dark ? 1.90 : 1.94;
     this._paintMat();
     this.dirty = true;
   }
@@ -216,6 +225,7 @@ export class Viewer {
   }
 
   setPose(pose) {
+    this._camAnim = null;
     this.camera.position.copy(pose.position);
     this.controls.target.copy(pose.target);
     this.camera.lookAt(pose.target);
@@ -231,7 +241,7 @@ export class Viewer {
 
   _fitClip() {
     const d = this.camera.position.distanceTo(this.controls.target);
-    this.camera.near = Math.max(0.004, d * 0.02);
+    this.camera.near = Math.max(0.00075, d * 0.012);
     this.camera.far = Math.max(20, d * 12);
     this.camera.updateProjectionMatrix();
     // fog only softens the far floor; it must never reach what the camera is framing
@@ -241,50 +251,78 @@ export class Viewer {
 
   _updateLights() {
     const t = this.controls.target;
-    const d = Math.max(0.35, this.camera.position.distanceTo(t));
-    const span = Math.min(3.2, Math.max(0.35, d * 0.62));
-    this.key.position.set(t.x + span * 0.9, t.y + span * 2.4, t.z + span * 1.3);
+    const d = this.camera.position.distanceTo(t);
+    const span = Math.min(4, Math.max(.075, d * .49 * Math.max(1, this.camera.aspect * .76)));
+    this.key.shadow.normalBias = Math.min(.002, span * .0019);
+    this.key.position.set(t.x - span * 1.35, t.y + span * 2.5, t.z + span * .75);
     this.key.target.position.copy(t);
     const cam = this.key.shadow.camera;
     cam.left = -span; cam.right = span; cam.top = span; cam.bottom = -span;
     cam.near = 0.05; cam.far = span * 6;
     cam.updateProjectionMatrix();
-    this.fill.position.set(t.x - span * 1.6, t.y + span * 1.1, t.z - span * 0.7);
+    this.fill.position.set(t.x + span, t.y + span * .9, t.z - span * 1.45);
+    this.fill.intensity = .96;
+    this.front.position.copy(this.camera.position);
+    this.front.target.position.copy(t);
     this.fill.target.position.copy(t);
   }
 
   onFrame(cb) { this.frameCallbacks.push(cb); }
 
   _loop(now) {
-    const dt = Math.min(0.1, (now - this._last) / 1000);
+    const elapsed = Math.max(0, now - this._last);
+    const dt = Math.min(this.quality === 2 ? .20 : .10, elapsed / 1000);
     this._last = now;
     for (const cb of this.frameCallbacks) cb(dt, now);
     if (this._camAnim) {
       const a = this._camAnim;
       a.t = Math.min(1, a.t + dt / a.seconds);
       const k = a.t * a.t * (3 - 2 * a.t);
-      this.camera.position.lerpVectors(a.from.position, a.to.position, k);
+      // Interpolate an orbit, so a change to the opposite side never
+      // carries the camera through the centre of the part.
+      const start = a.from.position.clone().sub(a.from.target);
+      const end = a.to.position.clone().sub(a.to.target);
+      const dist = (1 - k) * start.length() + k * end.length();
+      const rotation = new THREE.Quaternion().setFromUnitVectors(start.normalize(), end.normalize());
+      const dir = start.applyQuaternion(new THREE.Quaternion().slerp(rotation, k));
       this.controls.target.lerpVectors(a.from.target, a.to.target, k);
+      this.camera.position.copy(this.controls.target).addScaledVector(dir, dist);
       if (a.t >= 1) this._camAnim = null;
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
     const draw = this.dirty;
-    if (draw) this.renderNow();
-    // Only frames that follow a drawn frame say anything about speed: an idle page draws nothing.
-    if (this.autoQuality && draw && this._moving && this.quality < 2) {
-      this._frameMs = this._frameMs * 0.9 + dt * 100;
-      this._slowFrames = this._frameMs > 45 ? this._slowFrames + 1 : 0;
-      if (this._slowFrames >= 40) { this.setQuality(this.quality + 1); this.onQuality?.(this.quality); }
+    if (draw) {
+      // Only consecutive draws measure playback speed. Ignore idle time,
+      // shader compilation on the first draw and returns from hidden tabs.
+      if (this.autoQuality && this._moving && this.quality < 2 && !document.hidden) {
+        this._frameMs = .8 * this._frameMs + .2 * Math.min(elapsed, 500);
+        this._slowFrames = this._frameMs > 45 ? this._slowFrames + 1 : 0;
+        const limit = this._frameMs > 110 ? 3 : 16;
+        if (this._slowFrames >= limit) {
+          this.motionQuality = this.quality + 1;
+          this.onQuality?.(this.motionQuality);
+        }
+      }
+      if (this.autoQuality && this.quality !== this.motionQuality) this._applyQuality(this.motionQuality);
+      this.renderNow();
+      this._lastDraw = performance.now();
+    } else if (this.autoQuality && this.quality > 0 && now - this._lastDraw > 550) {
+      this._applyQuality(0);
+      this.renderNow();
     }
     this._moving = draw;
     requestAnimationFrame(this._loop);
   }
 
-  // 0: full pixel density and soft shadows. 1: fewer pixels, smaller shadow map. 2: one pixel
-  // per CSS pixel and no shadows. Costs one hitch while the shaders are rebuilt.
   setQuality(level) {
-    this.quality = Math.max(0, Math.min(2, level));
+    this.motionQuality = Math.max(0, Math.min(2, level));
+    this._applyQuality(this.motionQuality);
+    this.dirty = true;
+  }
+
+  _applyQuality(level) {
+    this.quality = level;
     this._slowFrames = 0;
     this._frameMs = 16;
     const dpr = window.devicePixelRatio || 1;
@@ -296,7 +334,9 @@ export class Viewer {
       this.key.shadow.map = null;
     }
     this.key.castShadow = this.quality < 2;
-    this._resize();
+    if (this.quality > 0 && this.motion && !this.motion.loading) {
+      this.motion.prepare().then(() => { if (this.quality > 0) this.dirty = true; });
+    }
   }
 
   // Draw the scene right now. The loop calls this when something changed; frame-by-frame
@@ -304,7 +344,16 @@ export class Viewer {
   renderNow() {
     this._fitClip();
     this._updateLights();
-    this.renderer.render(this.scene, this.camera);
+    const pixels = this.size[0] * this.size[1] * this.renderer.getPixelRatio() ** 2;
+    if (this.quality === 0 && pixels <= 5000000 && this.renderer.extensions.has('EXT_color_buffer_float')) {
+      this.contact ??= new ContactPass(this.renderer);
+      this.contact.render(this.renderer, this.scene, this.camera, this.camera.position.distanceTo(this.controls.target), this.showGhosts);
+    } else {
+      this.camera.layers.enable(1);
+      const draw = () => this.renderer.render(this.scene, this.camera);
+      if (this.quality > 0 && this.motion) this.motion.draw(this, draw);
+      else draw();
+    }
     this.frames = (this.frames || 0) + 1;
     this.dirty = false;
     this.afterRender?.();

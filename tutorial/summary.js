@@ -1,6 +1,6 @@
 // Plain-data summaries of a compiled build, shared by the page (src/main.js) and the
 // command-line tools: what a step or a chapter consumes. No drawing, no DOM.
-import { describe, FASTENERS, ASSEMBLIES, cableKind } from './kit.js';
+import { describe, FASTENERS, ASSEMBLIES, cableKind, JOINT_NAMES, MOTOR_PLAN } from './kit.js';
 
 // [[screw size or other hardware, count], ...] for one step of one build option
 export function stepHardware(step, variant) {
@@ -38,7 +38,8 @@ export function chapterNeeds(tl, robot, variant) {
     const tools = new Set();
     for (const st of steps) for (const [k] of stepHardware(st, variant)) if (FASTENERS[k]?.tool) tools.add(FASTENERS[k].tool);
     const cables = new Map();
-    for (const st of steps) for (const id of st.touched) {
+    for (const id of new Set(steps.flatMap((st) => st.touched))) {
+      if (tl.initialState.get(`c.${id.slice(6)}.draw`) === 1) continue;
       const kind = id.startsWith('cable:') ? cableKind(id.slice(6)) : null;
       if (kind) cables.set(kind, (cables.get(kind) || 0) + 1);
     }
@@ -70,7 +71,7 @@ export function partsCatalogue(robot, tl) {
     { title: 'IKEA RÅSKOG cart', supplied: true, ids: ids.filter((id) => id.startsWith('C.')) },
   ];
   const generic = (id) => {
-    if (kind(id) === 'servo') return { name: 'Motor (STS3215)', note: '12 V serial bus servo. All sixteen are the same until each is given its ID.' };
+    if (kind(id) === 'servo') return { name: 'Motor (STS3215)', note: 'Serial bus servo. Check its voltage, gearing and assigned ID before installation.' };
     if (kind(id) === 'horn') return id.endsWith('.hd')
       ? { name: 'Drive horn', note: 'Brass disc for the splined output shaft, held by one M3×6 screw. One per motor.' }
       : { name: 'Idler horn', note: 'Free-turning disc for the back of a motor. No screw. Not every motor gets one.' };
@@ -96,4 +97,19 @@ export function partsCatalogue(robot, tl) {
     if (list.length) out.push({ title: sec.title, note: sec.note, supplied: !!sec.supplied, items: list });
   }
   return out;
+}
+
+// Read the ID list from the model so a wheel on the opposite side of its
+// controller stays on the correct checklist.
+export function motorChecklist(robot, tl) {
+  return MOTOR_PLAN.map(({ title }, i) => ({
+    title,
+    motors: Object.values(robot.parts)
+      .filter((p) => p.kind === 'servo' && p.bus === i + 1 && tl.helpers.partActive.has(p.id))
+      .sort((a, b) => a.servoNum - b.servoNum)
+      .map((p) => ({
+        label: motorLabel(p), id: p.servoNum, joint: JOINT_NAMES[p.servoNum],
+        installed: tl.prebuilt?.parts.has(p.id) || false,
+      })),
+  }));
 }

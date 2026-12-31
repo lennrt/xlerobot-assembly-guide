@@ -6,7 +6,7 @@
 //   * everything joining the two (arm on turntable, top assembly in the cart, wheel modules on
 //     the cart frame): derived below from CAD features and the dimensions in models/dims.js
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { CART, WHEEL, BEARING } from '../models/dims.js';
+import { CART, BEARING } from '../models/dims.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const I4 = () => new THREE.Matrix4();
@@ -83,24 +83,50 @@ export function buildRobot({ meshes, cad }, cartParts) {
   };
   const anchor = (id, frameId, pos, dir) => { anchors[id] = { id, frame: frameId, pos: pos.clone(), dir: dir.clone().normalize() }; };
 
-  // Adds a servo (body + horns) with its anchors. `S` = servo frame -> `frameId` coordinates.
-  // `hornFrame` optionally puts the drive horn (and what bolts to it) in the rotating child frame.
+  // A screw starts at the bearing surface of its head. Offsets through a print are
+  // therefore measured from the motor face outward. Cases stay with the motor.
+  // The shaft, both discs and every fastener on them move with the driven link.
+  const moveOutput = (motor, child, toChild) => {
+    for (const suffix of ['.hd', '.hi']) {
+      const p = parts[motor + suffix];
+      if (!p) continue;
+      p.frame = child;
+      p.local = mul(toChild, p.local);
+    }
+    for (const [key, a] of Object.entries(anchors)) {
+      if (!key.startsWith(motor + ':drive') && !key.startsWith(motor + ':idler')) continue;
+      a.frame = child;
+      a.pos.applyMatrix4(toChild);
+      a.dir.transformDirection(toChild);
+    }
+  };
   const addServo = (id, frameId, S, { horns = 'both', num, bus } = {}) => {
     meshPart(id, frameId, 'servo_body', S, 'servoBody', { kind: 'servo', servoNum: num, bus, servoFrame: S.clone() });
     if (horns === 'both' || horns === 'drive') meshPart(id + '.hd', frameId, 'servo_horn', S, 'brass', { kind: 'horn' });
     if (horns === 'both') meshPart(id + '.hi', frameId, 'servo_horn', mul(S, IDLER_FROM_DRIVE), 'brass', { kind: 'horn' });
     const p = (x, y, z) => V(x, y, z).applyMatrix4(S);
     const d = (x, y, z) => V(x, y, z).transformDirection(S);
-    SERVO.caseTop.forEach(([x, y], i) => anchor(`${id}:caseTop${i}`, frameId, p(x, y, SERVO.topFace), d(0, 0, -1)));
-    SERVO.caseBottom.forEach(([x, y], i) => anchor(`${id}:caseBottom${i}`, frameId, p(x, y, SERVO.bottomFace), d(0, 0, 1)));
+    // Measured thickness under the heads, drive and reverse, in mm.
+    const [a, b] = [[], [2.2, 2.0], [2.2, 2.2], [2.2, 2.2], [2.3, 2.1], [2.5, 0], [2.2, 2.4],
+      [2.5, 0], [0, 2.4], [5.2, 0], [5.2, 0]][num];
+    SERVO.caseTop.forEach(([x, y], i) => anchor(`${id}:caseTop${i}`, frameId, p(x, y, SERVO.topFace + a / 1000), d(0, 0, -1)));
+    SERVO.caseBottom.forEach(([x, y], i) => anchor(`${id}:caseBottom${i}`, frameId, p(x, y, SERVO.bottomFace - b / 1000), d(0, 0, 1)));
     SERVO.hornRing.forEach(([x, y], i) => {
       anchor(`${id}:driveRing${i}`, frameId, p(x, y, SERVO.driveFace), d(0, 0, -1));
       anchor(`${id}:idlerRing${i}`, frameId, p(x, y, SERVO.idlerFace), d(0, 0, 1));
     });
-    anchor(`${id}:driveCentre`, frameId, p(SERVO.axis.x, 0, SERVO.driveFace), d(0, 0, -1));
+    // The splined boss projects 1.5 mm beyond the disc in the motor STL.
+    anchor(`${id}:driveCentre`, frameId, p(SERVO.axis.x, 0, 0.0202), d(0, 0, -1));
     anchor(`${id}:idlerCentre`, frameId, p(SERVO.axis.x, 0, SERVO.idlerFace), d(0, 0, 1));
-    SERVO.sockets.forEach(([x, y], i) => anchor(`${id}:socket${i}`, frameId, p(x, y, SERVO.bottomFace - 0.002), d(0, 0, 1)));
+    SERVO.sockets.forEach(([x, y], i) => anchor(`${id}:socket${i}`, frameId, p(x, y, -0.0144), d(0, 0, 1)));
     anchor(`${id}:label`, frameId, p(-0.008, 0, 0), d(0, 0, 1));
+    // The wheel hub has a cardinal hole pattern. Arm joint 5's URDF zero
+    // includes a 2.79° wrist roll. Index the discs to the receiving holes.
+    const angle = num >= 9 ? Math.PI / 4 : num === 5 ? 0.0486795 : 0;
+    if (angle) {
+      const index = mul(S, TV(SERVO.axis), rotZ(angle), TV(SERVO.axis.clone().negate()), inv(S));
+      moveOutput(id, frameId, index);
+    }
   };
 
   frame('world', null, I4());
@@ -143,9 +169,26 @@ export function buildRobot({ meshes, cad }, cartParts) {
   const tableDefs = [['L', 'xle_turntable_a'], ['R', 'xle_turntable_b']];
   for (const [side, meshName] of tableDefs) {
     const tm = meshes.get(meshName);
-    const pivot = T(tm.center.x, tm.center.y, tm.center.z + tm.half.z); // centre of the top face
-    frame('table' + side, 'top', pivot, { joint: 'z', q: 0 });
-    stepPart('T.table' + side, meshName, 'plaAlt', 'table' + side, inv(pivot));
+    const shaft = findCyl(cad.analytic[side === 'L' ? 'xle_armbase_a' : 'xle_armbase_b'], (c) => c.r === 0.010)[0];
+    const pivot = T(shaft.foot[0], shaft.foot[1], tm.center.z + tm.half.z);
+    const table = 'table' + side;
+    frame(table, 'top', pivot, { joint: 'z', q: 0 });
+    // The discs in the STEP are parked half a turn from the forward-facing
+    // arm. Put their wider-spaced pair of holes under the controller end.
+    const fromCad = mul(rotZ(Math.PI), T(-tm.center.x, -tm.center.y, -(tm.center.z + tm.half.z)));
+    stepPart('T.table' + side, meshName, 'plaAlt', table, fromCad);
+    const holes = findCyl(cad.analytic[meshName], (c) => c.r === 0.0017 && Math.abs(c.dir[2]) > 0.99);
+    const surface = (c, end) => V(c.foot[0], c.foot[1], c.span[end]).applyMatrix4(fromCad);
+    holes.filter((c) => c.span[1] - c.span[0] < 0.007).forEach((c, i) => {
+      const p = surface(c, 0);
+      anchor(`${side}:nut${i}`, table, p, V(0, 0, 1)); // counterbore from below
+      anchor(`${side}:foot${i}`, table, V(p.x, p.y, 0.0133), V(0, 0, -1));
+    });
+    holes.filter((c) => c.span[1] - c.span[0] > 0.009).forEach((c, i) => {
+      const p = surface(c, 1);
+      anchor(`${table}:index${i}`, table, p, V(0, 0, -1));
+      anchor(`${table}:lock${i}`, 'top', V(p.x, p.y, -0.0142).applyMatrix4(pivot), V(0, 0, 1));
+    });
   }
 
   // ---------------------------------------------------------------- head (gimbal on the neck)
@@ -160,41 +203,48 @@ export function buildRobot({ meshes, cad }, cartParts) {
       for (let r = 0; r < 3; r++) e[c * 4 + r] = r === k ? Math.sign(col[k]) : 0;
     }
   }
-  // the gimbal is built on the bench as one sub-assembly and then bolted to the neck
-  const gb = meshes.get('xle_gimbal_base');
-  const headHome = T(gb.center.x, gb.center.y, gb.center.z - gb.half.z);
-  const toHead = inv(headHome);
+  // Register the flange on the neck using all four bores, not the two
+  // dissimilar bounding boxes. STEP exporters leave a sub-mm offset here.
+  const centres = (list, end) => list.reduce((v, c) => v.add(V(...c.foot).addScaledVector(V(...c.dir), c.span[end])), V()).divideScalar(list.length);
+  const flange = findCyl(cad.analytic.xle_gimbal_base, (c) => c.dir[2] > 0.99 && c.r === 0.0017);
+  const neckHoles = findCyl(cad.analytic.xle_neck, (c) => c.dir[2] > 0.99 && c.r >= 0.0014 && c.r <= 0.0021);
+  const neckTop = neckHoles.filter((c) => c.span[0] > 1);
+  const neckSeat = centres(neckTop, 1);
+  const headHome = TV(neckSeat);
+  const toHead = TV(centres(flange, 0).negate());
   frame('head', 'top', headHome, { detachable: true, park: 'work' });
   parts['H.gimbalBase'].frame = 'head';
   parts['H.gimbalBase'].local = mul(toHead, parts['H.gimbalBase'].local);
+  flange.forEach((c, i) => {
+    const p = centres([c], 1).applyMatrix4(toHead).applyMatrix4(headHome);
+    anchor(`head:neck${i}`, 'top', p, V(0, 0, -1));
+    anchor(`head:nut${i}`, 'top', V(p.x, p.y, neckTop[0].span[0]), V(0, 0, 1));
+  });
+  meta.headHoles = flange.length;
+
+  // ICP supplies the orientation. Constrain the pan shaft to the two servo
+  // holes and the yaw link to the actual recess. Its axis in CAD is tilted
+  // by 0.5°, so using the axis foot at z=0 here would be off by almost 1 cm.
+  const yawFix = findCyl(cad.analytic.xle_gimbal_base, (c) => c.dir[2] > 0.99 && c.r === 0.001 && c.span[0] > 1.09 && c.span[1] - c.span[0] < 0.004);
+  S7.setPosition(centres(yawFix, 0).sub(V(0.0165, 0, SERVO.topFace)));
+  const ySeat = findCyl(cad.analytic.xle_gimbal_yaw, (c) => c.r === 0.010 && c.dir[2] > 0.99)[0];
+  const yawAxis = V(...ySeat.dir).normalize();
+  const straighten = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(yawAxis, V(0, 0, 1)));
+  const onHorn = mul(TV(V(SERVO.axis.x, 0, SERVO.driveFace).applyMatrix4(S7)), straighten, TV(centres([ySeat], 1).negate()));
+  const pitchBores = findCyl(cad.analytic.xle_gimbal_yaw, (c) => c.dir[1] > 0.99 && c.r === 0.001 && c.foot[0] > 0.035);
+  const pitchCentre = centres(pitchBores, 0).lerp(centres(pitchBores, 1), 0.5);
+  S8.setPosition(pitchCentre.clone().sub(V(0.0203, 0.0005, 0)));
   addServo('H.s7', 'head', mul(toHead, S7), { horns: 'drive', num: 7, bus: 1 });
   const yawPivot = mul(toHead, S7, TV(SERVO.axis));
   frame('head.yaw', 'head', yawPivot, { joint: 'z', q: 0 });
-  // the drive horn turns with the output shaft
-  parts['H.s7.hd'].frame = 'head.yaw';
-  parts['H.s7.hd'].local = mul(inv(yawPivot), parts['H.s7.hd'].local);
-  const S8h = mul(toHead, S8);
-  stepPart('H.gimbalYaw', 'xle_gimbal_yaw', 'pla', 'head.yaw', mul(inv(yawPivot), toHead));
-  addServo('H.s8', 'head.yaw', mul(inv(yawPivot), S8h), { num: 8, bus: 1 });
-  const pitchPivot = mul(inv(yawPivot), S8h, TV(SERVO.axis));
+  moveOutput('H.s7', 'head.yaw', inv(yawPivot));
+  const yawLocal = mul(inv(yawPivot), toHead, onHorn);
+  stepPart('H.gimbalYaw', 'xle_gimbal_yaw', 'pla', 'head.yaw', yawLocal);
+  const pitchLocal = mul(yawLocal, S8);
+  addServo('H.s8', 'head.yaw', pitchLocal, { num: 8, bus: 1 });
+  const pitchPivot = mul(pitchLocal, TV(SERVO.axis));
   frame('head.pitch', 'head.yaw', pitchPivot, { joint: 'z', q: 0 });
-  for (const h of ['H.s8.hd', 'H.s8.hi']) {
-    parts[h].frame = 'head.pitch';
-    parts[h].local = mul(inv(pitchPivot), parts[h].local);
-  }
-  // gimbal base -> neck: four M3x12 through the base flange corners, nuts under the neck top
-  const neck = meshes.get('xle_neck');
-  const flange = findCyl(cad.analytic.xle_gimbal_base, (c) => Math.abs(c.dir[2]) > 0.99 && c.r > 0.0014 && c.r < 0.0021);
-  const seenHole = [];
-  for (const c of flange) {
-    if (seenHole.some((h) => Math.hypot(h[0] - c.foot[0], h[1] - c.foot[1]) < 0.002)) continue;
-    seenHole.push(c.foot);
-  }
-  seenHole.slice(0, 4).forEach((h, i) => {
-    anchor(`head:neck${i}`, 'top', V(h[0], h[1], gb.center.z - gb.half.z + 0.004), V(0, 0, -1));
-    anchor(`head:nut${i}`, 'top', V(h[0], h[1], neck.center.z + neck.half.z - 0.004), V(0, 0, 1));
-  });
-  meta.headHoles = seenHole.length;
+  moveOutput('H.s8', 'head.pitch', inv(pitchPivot));
 
   // RGB head bracket (the variant with the 28 mm hole pattern for a 32x32 UVC camera module).
   // The STEP file stores it loose, so it is seated here: its ear axis on the pitch servo axis,
@@ -205,21 +255,27 @@ export function buildRobot({ meshes, cad }, cartParts) {
   const hornMid = (SERVO.driveFace + SERVO.idlerFace) / 2;
   const bracketToPitch = mul(T(0, 0, hornMid), basis([1, 0, 0], [0, 0, -1], [0, 1, 0]), T(-ear.foot[0], -earMid, -ear.foot[2]));
   stepPart('H.bracket', 'xle_head_bracket_a', 'pla', 'head.pitch', bracketToPitch);
-  const brMesh = meshes.get('xle_head_bracket_a');
-  const plateX = brMesh.center.x - brMesh.half.x; // front face of the camera plate (STEP -X side)
-  const camHoles = findCyl(br, (c) => Math.abs(c.r - 0.0015) < 3e-4 && Math.abs(c.dir[0]) > 0.99);
-  const plateZ = brMesh.center.z + brMesh.half.z - 0.0164;
-  const camNative = mul(bracketToPitch, T(plateX - 0.0016, earMid, plateZ), basis([0, -1, 0], [0, 0, 1], [-1, 0, 0]));
+  const camHoles = findCyl(br, (c) => c.r === 0.001 && c.dir[0] > 0.99);
+  const normal = V(...camHoles[0].dir).negate().normalize();
+  const right = V(0, -1, 0);
+  const up = normal.clone().cross(right);
+  const centre = centres(camHoles, 0).addScaledVector(normal, 0.0016);
+  const camNative = mul(bracketToPitch, TV(centre), new THREE.Matrix4().makeBasis(right, up, normal));
   meshPart('H.cam', 'head.pitch', 'uvc_camera', camNative, 'camera');
-  [[-0.014, -0.014], [0.014, -0.014], [-0.014, 0.014], [0.014, 0.014]].forEach(([x, y], i) =>
-    anchor(`H.cam:screw${i}`, 'head.pitch', V(x, y, 0.0).applyMatrix4(camNative), V(0, 0, -1).transformDirection(camNative)));
-  // bracket-to-horn screws go in from outside each ear
-  SERVO.hornRing.forEach(([x, y], i) => {
-    const toP = mul(inv(pitchPivot), mul(inv(yawPivot), S8h));
-    anchor(`H.bracket:drive${i}`, 'head.pitch', V(x, y, SERVO.driveFace + 0.004).applyMatrix4(toP), V(0, 0, -1).transformDirection(toP));
-    anchor(`H.bracket:idler${i}`, 'head.pitch', V(x, y, SERVO.idlerFace - 0.004).applyMatrix4(toP), V(0, 0, 1).transformDirection(toP));
-  });
-  void camHoles;
+  const cameraScrews = (id, rear) => {
+    const cam = parts[id];
+    for (let i = 0; i < 4; i++) {
+      const p = V(i & 1 ? 0.0135 : -0.0135, i & 2 ? 0.0135 : -0.0135, rear ? -0.0016 : 0);
+      anchor(`${id}:screw${i}`, cam.frame, p.applyMatrix4(cam.native), V(0, 0, rear ? 1 : -1).transformDirection(cam.native));
+    }
+  };
+  cameraScrews('H.cam', false);
+  for (const face of ['drive', 'idler']) {
+    SERVO.hornRing.forEach((_, i) => {
+      const a = anchors[`H.s8:${face}Ring${i}`];
+      anchor(`H.bracket:${face}${i}`, 'head.pitch', a.pos.clone().addScaledVector(a.dir, -0.0035), a.dir);
+    });
+  }
   meta.head = { S7, S8, yawPivot, pitchPivot };
 
   // ---------------------------------------------------------------- SO-101 arms (URDF)
@@ -227,18 +283,12 @@ export function buildRobot({ meshes, cad }, cartParts) {
   const jointByChild = {};
   for (const [name, j] of Object.entries(urdf.joints)) jointByChild[j.child] = { name, ...j };
 
-  // base footprint in base_link coordinates, used to seat the arm on its turntable
-  const baseVis = urdf.links.base_link.visuals.find((v) => v.mesh === 'so101_base');
-  const baseMesh = meshes.get('so101_base');
-  const baseBox = new THREE.Box3(baseMesh.half.clone().negate(), baseMesh.half.clone())
-    .applyMatrix4(mul(urdfOrigin(baseVis.xyz, baseVis.rpy), TV(baseMesh.center)));
-  const baseFoot = V((baseBox.min.x + baseBox.max.x) / 2, (baseBox.min.y + baseBox.max.y) / 2, baseBox.min.z);
-  meta.armBaseBox = baseBox;
-
+  // At the URDF zero the bottom ribs project 2.4 mm below the support
+  // plane. These nest in the disc's 2.6 mm grooves. Align the wide pair of
+  // mounting holes at x=-13.865 mm in base_link with x=-31.495 on the disc.
   for (const side of ['L', 'R']) {
-    // URDF base_link: Z up, the arm reaches toward +X... the seat puts the base footprint centre on
-    // the turntable centre; turntable rotation picks the facing.
-    const seat = mul(rotZ(0), T(-baseFoot.x, -baseFoot.y, -baseFoot.z));
+    // In base_link the arm reaches along +X, with +Z up.
+    const seat = T(-0.01763, 0, 0);
     frame(side, 'table' + side, seat, { kind: 'arm', detachable: true, park: 'work' });
     const fid = (link) => side + LINK_SHORT[link];
     for (const link of Object.keys(urdf.links)) {
@@ -258,8 +308,7 @@ export function buildRobot({ meshes, cad }, cartParts) {
           addServo(`${side}.s${n}`, fid(link), native, { horns: v.mesh === 'servo' ? 'both' : 'drive', num: n, bus: side === 'L' ? 1 : 2 });
         } else if (MESH_PART[v.mesh]) {
           const name = MESH_PART[v.mesh];
-          const scale = v.mesh === 'so101_cam_mount' ? native : native; // mesh already scaled to metres in the pack
-          meshPart(`${side}.${name}`, fid(link), v.mesh, scale, name === 'cam' ? 'camera' : (['baseHolder', 'shoulderHolder', 'wristHolder', 'plate', 'camMount'].includes(name) ? 'plaAlt' : 'pla'));
+          meshPart(`${side}.${name}`, fid(link), v.mesh, native, name === 'cam' ? 'camera' : (['baseHolder', 'shoulderHolder', 'wristHolder', 'plate', 'camMount'].includes(name) ? 'plaAlt' : 'pla'));
         }
       }
     }
@@ -268,21 +317,20 @@ export function buildRobot({ meshes, cad }, cartParts) {
   // The horn that drives the next link belongs, mechanically, to the child link. Re-home each
   // arm servo's horns into the child frame so they turn with it.
   const hornChild = { 1: 'shoulder_link', 2: 'upper_arm_link', 3: 'lower_arm_link', 4: 'wrist_link', 5: 'gripper_link', 6: 'moving_jaw_so101_v1_link' };
-  const linkOfServo = Object.fromEntries(Object.entries(LINK_SERVO).map(([l, n]) => [n, l]));
   for (const side of ['L', 'R']) {
     for (const n of [1, 2, 3, 4, 5, 6]) {
-      const childFrame = side + LINK_SHORT[hornChild[n]];
-      const parentFrame = side + LINK_SHORT[linkOfServo[n]];
-      if (!frames[childFrame]) continue;
-      const toChild = inv(frames[childFrame].home);
-      // only valid at q = 0 (home is the joint origin); the rig rotates the child about its Z afterwards
-      for (const suffix of ['.hd', '.hi']) {
-        const p = parts[`${side}.s${n}${suffix}`];
-        if (!p || p.frame !== parentFrame) continue;
-        p.frame = childFrame;
-        p.local = mul(toChild, p.local);
-      }
+      const child = side + LINK_SHORT[hornChild[n]];
+      moveOutput(`${side}.s${n}`, child, inv(frames[child].home));
     }
+    // The holder is fixed sideways into the base, away from the horn.
+    [-0.02045, 0.02025].forEach((y, i) =>
+      anchor(`${side}.baseHolder:side${i}`, side, V(-0.010865, y, 0.0459), V(0, -Math.sign(y), 0)));
+    // Hex-nut adapter. The board sits BEHIND the plate with the lens through it.
+    [-0.005, 0.0031].forEach((x, i) => {
+      anchor(`${side}.camMount:nut${i}`, side + '.grip', V(x, 0.02050, -0.0234), V(0, 1, 0));
+      anchor(`${side}.camMount:bolt${i}`, side + '.grip', V(x, 0.02601, -0.0234), V(0, -1, 0));
+    });
+    cameraScrews(side + '.cam', true);
   }
 
   // ---------------------------------------------------------------- drive wheel modules
@@ -330,9 +378,7 @@ export function buildRobot({ meshes, cad }, cartParts) {
     const spinPivot = mul(T(hornFaceX, axisY, axisZ), servoBasis);
     frame(w.id + '.spin', w.id, spinPivot, { joint: 'z', q: 0 });
     const toSpin = inv(spinPivot);
-    const hd = parts[`${w.id}.s${w.servo}.hd`];
-    hd.frame = w.id + '.spin';
-    hd.local = mul(toSpin, hd.local);
+    moveOutput(`${w.id}.s${w.servo}`, w.id + '.spin', toSpin);
     const seated = mul(toSpin, T(axial, 0, 0));
     stepPart(`${w.id}.hub`, 'xle_hub_' + w.s, 'plaAlt', w.id + '.spin', seated);
     stepPart(`${w.id}.cap`, 'xle_cap_' + w.s, 'plaAlt', w.id + '.spin', seated);
@@ -345,19 +391,44 @@ export function buildRobot({ meshes, cad }, cartParts) {
     modelPart(`${w.id}.bearing`, w.id, 'bearing', T(seatBack + out * BEARING.width / 2, axisY, axisZ), { group: 'wheels' });
     const mount = meshes.get('xle_wheel_mount_' + w.s);
     const clip = meshes.get('xle_clip_' + w.s);
-    const clipDrop = (mount.center.y - mount.half.y) - (clip.center.y + clip.half.y); // STEP +Y is down
-    parts[`${w.id}.clip`].local = mul(T(0, clipDrop, 0), parts[`${w.id}.clip`].local);
 
     // fastener anchors
     const capAn = cad.analytic['xle_cap_' + w.s];
     const capBores = findCyl(capAn, (c) => Math.abs(c.r - 0.0035) < 2e-4 && Math.abs(c.dir[0]) > 0.99);
     capBores.forEach((c, i) => anchor(`${w.id}:cap${i}`, w.id + '.spin',
       V(pick(c.span, false) + axial, c.foot[1], c.foot[2]).applyMatrix4(toSpin), V(-out, 0, 0).transformDirection(toSpin)));
-    SERVO.hornRing.forEach(([x, y], i) => anchor(`${w.id}:hub${i}`, w.id + '.spin',
-      V(x, y, SERVO.driveFace + 0.008).applyMatrix4(mul(toSpin, S)), V(0, 0, -1).transformDirection(mul(toSpin, S))));
+    const hubBores = findCyl(hubAn, (c) => c.r === 0.00175 && Math.abs(c.dir[0]) > 0.99);
+    hubBores.forEach((c, i) => anchor(`${w.id}:hub${i}`, w.id + '.spin',
+      V(pick(c.span, true) + axial, c.foot[1], c.foot[2]).applyMatrix4(toSpin), V(0, 0, -1)));
     const clipAn = cad.analytic['xle_clip_' + w.s];
-    findCyl(clipAn, (c) => c.r < 0.0025 && Math.abs(c.dir[1]) > 0.99).forEach((c, i) =>
-      anchor(`${w.id}:clip${i}`, w.id, V(c.foot[0], clip.center.y - clip.half.y + clipDrop, c.foot[2]), V(0, 1, 0)));
+    // Use the lower clamp bores as the datum. The loose cap in the file
+    // has a slightly different pitch, so both sides must be checked dry.
+    const clampHoles = findCyl(an, (c) => c.r === 0.0017 && c.dir[1] > 0.99);
+    const clipHoles = findCyl(clipAn, (c) => c.r < 0.0025 && c.dir[1] > 0.99);
+    const capOffset = centres(clampHoles, 0).sub(centres(clipHoles, 1));
+    const clamp = parts[`${w.id}.clip`];
+    clamp.local = mul(TV(capOffset), TV(clip.center));
+    // Do not animate a bolt passing through solid plastic. The layout and
+    // fit check show the source clip. Only the mounted illustration shows
+    // a *matching* version. Retain the source pack and profile unchanged.
+    clamp.pitch = Math.abs(clipHoles[0].foot[2] - clipHoles[1].foot[2]);
+    clamp.mountPitch = Math.abs(clampHoles[0].foot[2] - clampHoles[1].foot[2]);
+    clamp.matched = clip.geometry.clone();
+    const pos = clamp.matched.attributes.position;
+    for (let j = 0; j < pos.count; ++j) {
+      const z = pos.getZ(j);
+      for (const hole of clipHoles) {
+        const dz = z + clip.center.z - hole.foot[2];
+        const dx = pos.getX(j) + clip.center.x - hole.foot[0];
+        if (Math.hypot(dx, dz) > 0.0035) continue;
+        pos.setZ(j, z - Math.sign(z) * (clamp.pitch - clamp.mountPitch) / 2);
+      }
+    }
+    clampHoles.forEach((c, i) => {
+      const p = centres([c], 0);
+      anchor(`${w.id}:clip${i}`, w.id, centres([c], 1), V(0, -1, 0));
+      anchor(`${w.id}:lock${i}`, w.id, p.clone().add(V(0, -0.00318, 0)), V(0, 1, 0));
+    });
     // castor-stem hole through the mount floor (dia 9), on the bend
     const stem = findCyl(an, (c) => Math.abs(c.r - 0.0045) < 2e-4 && Math.abs(c.dir[1]) > 0.99)[0];
     if (stem) anchor(`${w.id}:stem`, w.id, V(stem.foot[0], mount.center.y + mount.half.y, stem.foot[2]), V(0, -1, 0));
@@ -371,10 +442,10 @@ export function buildRobot({ meshes, cad }, cartParts) {
   const plateMesh = meshes.get('so101_board_plate');
   for (const side of ['L', 'R']) {
     // the plate's rear face is its native z = min side; the board sits on it, components facing rearward
-    const local = mul(plateNative, T(0, 0, plateMesh.center.z - plateMesh.half.z - 0.0005), basis([1, 0, 0], [0, 0, -1], [0, 1, 0]));
+    const local = mul(plateNative, T(0, 0, plateMesh.center.z - plateMesh.half.z - 0.002), basis([1, 0, 0], [0, 0, -1], [0, 1, 0]));
     modelPart(`${side}.board`, side, 'board.busServo', local, { group: 'electronics', kind: 'board', bus: side === 'L' ? 1 : 2 });
-    [[-0.018, -0.014], [0.018, -0.014], [-0.018, 0.014], [0.018, 0.014]].forEach(([x, z], i) =>
-      anchor(`${side}.board:screw${i}`, side, V(x, 0.0018, z).applyMatrix4(local), V(0, -1, 0).transformDirection(local)));
+    [[-0.0185, -0.014], [0.0185, -0.014], [-0.0185, 0.014], [0.0185, 0.014]].forEach(([x, z], i) =>
+      anchor(`${side}.board:screw${i}`, side, V(x, 0.00165, z).applyMatrix4(local), V(0, -1, 0).transformDirection(local)));
     // plate -> base: two screws through the plate's face
     [[-0.019, 0], [0.019, 0]].forEach(([x, y], i) =>
       anchor(`${side}.plate:screw${i}`, side, V(x, y, plateMesh.center.z + plateMesh.half.z).applyMatrix4(plateNative), V(0, 0, -1).transformDirection(plateNative)));
@@ -398,28 +469,21 @@ export function buildRobot({ meshes, cad }, cartParts) {
   // Hole positions are read from the printed parts' CAD; all are vertical (STEP Z).
   const vertical = (name, rMin, rMax) => findCyl(cad.analytic[name], (c) => Math.abs(c.dir[2]) > 0.99 && c.r >= rMin && c.r <= rMax);
   const uniqueXY = (list) => { const out = []; for (const c of list) if (!out.some((h) => Math.hypot(h.foot[0] - c.foot[0], h.foot[1] - c.foot[1]) < 0.002)) out.push(c); return out; };
-  const centre = meshes.get('xle_center_base');
-  // centre shell onto the two arm bases (holes in its two flanges)
-  uniqueXY(vertical('xle_center_base', 0.0014, 0.0022)).forEach((c, i) =>
-    anchor(`top:centre${i}`, 'top', V(c.foot[0], c.foot[1], Math.max(...c.span)), V(0, 0, -1)));
-  // neck foot onto the centre shell
-  uniqueXY(vertical('xle_neck', 0.0014, 0.0022)).filter((c) => Math.min(...c.span) < neck.center.z - neck.half.z + 0.02).forEach((c, i) =>
-    anchor(`top:neck${i}`, 'top', V(c.foot[0], c.foot[1], Math.min(...c.span) + 0.006), V(0, 0, -1)));
-  // the two arm bases to each other (tabs at the joint), from above and from below
-  const joinY = (baseA.center.y - baseA.half.y + baseB.center.y + baseB.half.y) / 2;
-  const nearJoint = (c) => Math.abs(c.foot[1] - joinY) < 0.03;
-  uniqueXY(vertical('xle_armbase_a', 0.0014, 0.0022).filter(nearJoint)).forEach((c, i) =>
-    anchor(`top:joinA${i}`, 'top', V(c.foot[0], c.foot[1], Math.max(...c.span)), V(0, 0, -1)));
-  uniqueXY(vertical('xle_armbase_b', 0.0014, 0.0022).filter(nearJoint)).forEach((c, i) =>
-    anchor(`top:joinB${i}`, 'top', V(c.foot[0], c.foot[1], Math.min(...c.span)), V(0, 0, 1)));
-  // turntable centre screw and the arm base bolted to its turntable
-  for (const side of ['L', 'R']) {
-    anchor(`table${side}:centre`, 'table' + side, V(0, 0, 0.002), V(0, 0, -1));
-    [[0.03, 0.028], [0.03, -0.028], [-0.035, 0.028], [-0.035, -0.028]].forEach(([x, y], i) =>
-      anchor(`${side}:foot${i}`, 'table' + side, V(x, y, 0.004), V(0, 0, -1)));
-  }
+  // Three lower seam holes and one upper tab. Each is a *single* bore
+  // through both parts. Two opposed screws would intersect one another.
+  const seam = vertical('xle_armbase_a', 0.0016, 0.0018).filter((c) => Math.abs(c.foot[1] - stepMidY) < 0.003);
+  const paired = (id, c, dz, length) => {
+    const p = centres([c], 1).add(V(0, 0, dz));
+    anchor(id, 'top', p, V(0, 0, -1));
+    anchor(id + 'Nut', 'top', p.clone().add(V(0, 0, -length)), V(0, 0, 1));
+  };
+  seam.sort((a, b) => a.foot[0] - b.foot[0]).forEach((c, i) =>
+    paired('top:join' + i, c, 0, i === 3 ? 0.0066 : 0.007));
+  // Exclude the four higher neck bores when choosing the six lower flanges.
+  const shell = uniqueXY(vertical('xle_center_base', 0.0014, 0.0022).filter((c) => c.span[1] < 0.76));
+  shell.sort((a, b) => a.foot[1] - b.foot[1]).forEach((c, i) => paired('top:centre' + i, c, 0, 0.0066));
+  neckHoles.filter((c) => c.span[1] < 1).forEach((c, i) => paired('top:neck' + i, c, 0, 0.01209));
   meta.topAnchors = Object.keys(anchors).filter((k) => k.startsWith('top:'));
-  void centre;
 
   return { frames, parts, anchors, meta, SERVO };
 }

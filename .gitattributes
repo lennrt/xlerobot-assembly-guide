@@ -1,0 +1,5 @@
+# The export check compares the manuals and their source stylesheet byte for byte.
+docs/steps-*.md text eol=lf
+docs/manual-*.html text eol=lf
+tools/lib/manual.css text eol=lf
+tools/serve.sh text eol=lf

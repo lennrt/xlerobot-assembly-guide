@@ -5,6 +5,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 // Filament colours offered in the UI. The kit's actual colour is not known from here, so it
 // is a viewer preference, not a statement about the hardware.
 export const FILAMENTS = {
+  frost: { label: 'Frost & slate', color: 0xbed0de, secondary: 0x425d76, accent: 0xff791f },
   graphite: { label: 'Graphite', color: 0x2b2e33, accent: 0xf2a33a },
   white: { label: 'White', color: 0xe9e7e2, accent: 0xe8590c },
   orange: { label: 'Orange', color: 0xe8701a, accent: 0x1f6feb },
@@ -53,7 +54,7 @@ const PRESETS = {
 export class Materials {
   constructor() {
     this.cache = new Map();
-    this.filament = 'graphite';
+    this.filament = 'frost';
   }
 
   // Shared, cached MeshStandardMaterial by preset name. Do not mutate the returned material;
@@ -95,7 +96,8 @@ export class Materials {
     const hsl = {};
     base.getHSL(hsl);
     const l2 = hsl.l < 0.5 ? Math.min(1, hsl.l + 0.07) : Math.max(0, hsl.l - 0.08);
-    this.get('plaAlt').color.setHSL(hsl.h, hsl.s * 0.92, l2);
+    if (f.secondary) this.get('plaAlt').color.set(f.secondary);
+    else this.get('plaAlt').color.setHSL(hsl.h, hsl.s * 0.92, l2);
     return f;
   }
 }

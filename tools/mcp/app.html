@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XLeRobot assembly step</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:light dark;--paper:light-dark(#fff,#111f2d);--ink:light-dark(#102133,#f2f6fb);
+    --muted:light-dark(#476077,#afc3d6);--line:light-dark(#d7e0e8,#34495d);
+    --wash:light-dark(#eff4f8,#1d3043);--accent:light-dark(#00579a,#92ccff);
+    --caution:light-dark(#843004,#ffca9b);--warning:light-dark(#fff2e4,#382819)}
+  body {margin:0;color:var(--ink);font:15px/1.46 system-ui,sans-serif;overflow-wrap:anywhere}
+  main {background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  header,nav,.row {display:flex;align-items:center;gap:8px}
+  header {background:#102133;color:#fff;padding:12px 16px;font-weight:700;font-size:14px}
+  header span {margin-left:auto;font-weight:500;font-size:12px;color:#d2e1ee}
+  article {padding:16px}
+  #eyebrow,small {color:var(--muted);font-size:12px;font-weight:600}
+  #eyebrow {letter-spacing:.06em;text-transform:uppercase}
+  h1 {font-size:clamp(21px,3.7vw,27px);line-height:1.18;margin:5px 0 14px;letter-spacing:-.03em}
+  h2,p,ul {margin:0 0 9px}
+  h2 {font-size:16px} ul {padding-left:20px}
+  .grid {display:grid;gap:15px;align-items:start}
+  .grid>* {min-width:0}
+  @media(min-width:690px){.grid {grid-template-columns:1.12fr 1fr}}
+  #zoom {cursor:zoom-in;display:block;padding:0;width:100%;border:none;overflow:hidden}
+  #picture {display:block;width:100%;max-height:340px;object-fit:contain;background:#edf2f6}
+  .expanded {grid-template-columns:1fr}
+  .expanded #zoom {cursor:zoom-out;overflow:auto}
+  .expanded #picture {min-width:960px;max-height:none}
+  #warning,#problem {color:var(--caution);background:var(--warning);border-radius:8px;
+    border-left:4px solid #f58340;font-weight:550;padding:10px 12px}
+  #checks {padding:14px;background:var(--wash);margin-top:14px;border-radius:10px}
+  #problem {margin:10px}
+  #extra {color:var(--muted);font-size:14px}
+  details {border-top:1px solid var(--line);padding:10px 0 0;margin-top:14px}
+  summary {cursor:pointer;font-weight:600;font-size:14px}
+  .row {flex-wrap:wrap;margin-top:10px}
+  button,input {min-height:40px;border:1px solid var(--line);border-radius:9px;color:inherit;
+    padding:8px 13px;background:var(--paper);font:600 14px/1.25 system-ui,sans-serif}
+  input {flex:1;min-width:100px;font-weight:400}
+  button {cursor:pointer}
+  button:hover:not(:disabled) {background:var(--wash);border-color:var(--accent)}
+  button:disabled {opacity:.48;cursor:default}
+  :focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+  nav {border-top:1px solid var(--line);padding:12px 16px}
+  #next {background:#075c9f;color:white;border-color:transparent;margin-left:auto}
+  #next:hover:not(:disabled) {background:#054679}
+  #done[aria-pressed=true] {color:light-dark(#156545,#94e7b6);background:light-dark(#e6f7ee,#14392b)}
+  #related button {font-size:13px;color:var(--accent);text-align:left}
+  #note {white-space:pre-wrap}
+  #status {margin:0;padding:16px}
+  p:empty,small:empty,[hidden] {display:none!important}
+  @media(max-width:420px){nav,article {padding:12px} nav button {padding:8px;font-size:13px} nav {gap:5px}}
+</style>
+<main>
+  <header>
+    <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="white" d="M1 3H15L47 45H33Z"/><path fill="#ff8747" d="M33 3H47L15 45H1Z"/>
+      <circle cx="24" cy="24" r="8.5" fill="#ff8747"/><circle cx="24" cy="24" r="4" fill="#102133"/>
+    </svg>
+    XLeRobot <span id="count"></span>
+  </header>
+  <p id="status" role="status">Loading the illustrated step…</p>
+  <p id="problem" role="alert"></p>
+  <article hidden>
+    <div id="eyebrow"></div>
+    <h1 aria-live="polite"></h1>
+    <div class="grid">
+      <button id="zoom" aria-label="Enlarge illustration" aria-pressed="false"><img id="picture" alt=""></button>
+      <div>
+        <p id="warning"></p>
+        <p id="instruction"></p>
+        <div id="hardware"></div>
+        <div id="extra"></div>
+        <small id="source"></small>
+        <p id="note"></p>
+      </div>
+    </div>
+    <details id="reference" hidden>
+      <summary id="table-title"></summary>
+      <div id="table-body"></div>
+    </details>
+    <section id="checks" hidden>
+      <h2 id="question"></h2>
+      <p id="stop"></p>
+      <ul id="list"></ul>
+      <div class="row" id="related"></div>
+    </section>
+    <details>
+      <summary>Something doesn’t match?</summary>
+      <div class="row" role="group" aria-label="Check a symptom">
+        <input aria-label="What did you observe?" placeholder="Describe what you see" maxlength="1200" required>
+        <button id="ask" type="button">Check symptom</button>
+      </div>
+    </details>
+  </article>
+  <nav aria-label="Assembly steps" hidden>
+    <button id="previous">← Back</button>
+    <button id="done">Mark done</button>
+    <button id="next">Next →</button>
+  </nav>
+</main>
+<script>/* app */</script>
+</html>
