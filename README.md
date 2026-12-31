@@ -1,5 +1,34 @@
 # XLeRobot 0.4.0 assembly guide
 
+**[Build with an agent over MCP](#build-with-an-agent-over-mcp)** · [See an MCP App in action](docs/preview-mcp-troubleshoot.png) · [Download the offline 3D guide](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/XLeRobot-guide.zip) · [Print a manual](#read-or-print-the-steps)
+
+> “I’m building the cart with loose arms. Show me the clamp step. The holes are 2 mm out of alignment. What should I check?”
+
+Ask for any step by name, part or number. In a chat that supports **MCP Apps**, the step opens as an interactive card. Enlarge the drawing, check the hardware, describe a problem or tick off the work. You can also [link a live 3D view](docs/mcp.md#share-a-3d-view) so your agent sees the step and close-up you select.
+
+[![MCP App showing the clamp comparison, fit warning, troubleshooting control and step navigation](docs/preview-mcp.png)](docs/mcp.md)
+
+## Build with an agent over MCP
+
+Use the source checkout and Node.js 22 or newer. The server works with local [Model Context Protocol](https://modelcontextprotocol.io/) clients over stdio. The offline ZIP is for standalone use.
+
+```sh
+git clone --depth 1 https://github.com/agent-lennrt/xlerobot-assembly-guide.git
+cd xlerobot-assembly-guide
+npm ci
+codex mcp add xlerobot -- node "$PWD/tools/mcp/server.mjs"
+```
+
+The last line registers the server with [Codex CLI](https://developers.openai.com/codex/mcp/). For another host, use [the JSON setup and tool examples](docs/mcp.md). Start a new chat and tell the agent whether you have a workbench or cart and loose or preassembled arms.
+
+- **“Show me the reverse side of the left shoulder in 3D.”** Ask for a viewer link and open it on the same computer.
+- **“W9 is missing from the scan. Which board should I check?”** Get a follow-up question, the wiring references and checks for your build.
+- **“Mark the clamp step blocked and note my measurements.”** [Enable saved progress](docs/mcp.md#resume-a-build) to keep notes and checkmarks between sessions.
+
+Clients without [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) can request the same instructions, structured data and JPEGs. The server has no robot access. It cannot measure parts or verify electrical safety.
+
+## Explore the 3D guide
+
 <a href="https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/video/hello.jpg">
@@ -7,7 +36,7 @@
   </picture>
 </a>
 
-**[Download the interactive guide](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/XLeRobot-guide.zip)** · [Run it](#run-it) · [Watch the build](#watch-the-build) · [Read or print the instructions](#read-or-print-the-steps) · [Sources](#sources)
+**[Run the interactive guide](#run-it)** · [Watch the build](#watch-the-build) · [Read or print the instructions](#read-or-print-the-steps) · [Sources](#sources)
 
 Build the two-wheel servo version on a workbench or an IKEA RÅSKOG cart. Start with loose SO-101 parts or preassembled arms. Inspect the work from any angle, replay an operation and check your progress. The guide runs locally in your browser and sends no commands to the robot.
 
