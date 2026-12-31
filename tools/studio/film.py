@@ -85,14 +85,9 @@ def verify(path, count, chapters):
             raise ValueError((name, chapter))
 
 
-def encode(film, sections, prefix, total, scratch, args):
+def encode_picture(film, sections, total, scratch, output, args, timing=(), tracks=(), reference=None):
+    """Use the same colour conversion, cuts and cadence with or without a soundtrack."""
     count = sections[-1].end - sections[0].start
-    chapters = write_tracks(sections, prefix)
-    meta, source, audio = (scratch / name for name in ("chapters.ffmetadata", "voice.wav", "mix.wav"))
-    metadata(meta, film, sections, chapters)
-    stem(sections, source)
-    master(source, audio, count)
-    output = scratch / "film.mp4"
     # FFmpeg forces the first frame *at or after* each timestamp. Rounding
     # 2/30 up to 0.066667 would put the keyframe one frame into the step.
     starts = [(s.start - sections[0].start) * 1000 // FPS for s in sections]
@@ -102,16 +97,12 @@ def encode(film, sections, prefix, total, scratch, args):
     cadence = f"fps=fps={FPS}:round=near"
     ffmpeg = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "warning", "-y", "-filter_threads", "2"]
     raw = ["-f", "nut", "-i", "pipe:0"]
-    timing = ["-i", str(audio), "-i", str(prefix.with_suffix(".srt")), "-f", "ffmetadata", "-i", str(meta),
-              "-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0", "-map_metadata", "3", "-map_chapters", "3"]
     colour = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     threads = ["-threads:v", str(args.threads)]
     x264 = ["-c:v", "libx264", "-profile:v", "high", "-level:v", "5.0", *threads,
             "-preset", args.preset, "-force_key_frames", force, "-g", str(FPS*30),
             "-x264-params", "aq-mode=3:deblock=-1,-1:ref=4", *colour]
-    mux = ["-c:a", "aac", "-b:a", "72k", "-ar", "48000", "-metadata:s:a:0", "language=eng",
-           "-c:s", "mov_text", "-metadata:s:s:0", "language=eng", "-disposition:s:0", "0",
-           "-movflags", "+faststart", str(output)]
+    mux = [*tracks, "-movflags", "+faststart", str(output)]
 
     def feed(command):
         with sp.Popen(command, stdin=sp.PIPE) as encoder:
@@ -141,11 +132,27 @@ def encode(film, sections, prefix, total, scratch, args):
         sp.run([*source_args, "-map", "0:v:0", *v, "-pass", "1", "-an", "-f", "null", "-"], check=True)
         print("Distribution encode", flush=True)
         sp.run([*source_args, *timing, *v, "-pass", "2", *mux], check=True)
-        if args.keep_reference:
-            cache.replace(prefix.with_suffix(".reference.mp4"))
+        if reference:
+            cache.replace(reference)
     else:
         feed([*ffmpeg, *raw, *timing, "-vf", convert + "," + cadence,
               *x264, "-crf", str(args.crf if args.crf is not None else 19), *mux])
+
+
+def encode(film, sections, prefix, total, scratch, args):
+    count = sections[-1].end - sections[0].start
+    chapters = write_tracks(sections, prefix)
+    meta, source, audio = (scratch / name for name in ("chapters.ffmetadata", "voice.wav", "mix.wav"))
+    metadata(meta, film, sections, chapters)
+    stem(sections, source)
+    master(source, audio, count)
+    output = scratch / "film.mp4"
+    timing = ["-i", str(audio), "-i", str(prefix.with_suffix(".srt")), "-f", "ffmetadata", "-i", str(meta),
+              "-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0", "-map_metadata", "3", "-map_chapters", "3"]
+    tracks = ["-c:a", "aac", "-b:a", "72k", "-ar", "48000", "-metadata:s:a:0", "language=eng",
+              "-c:s", "mov_text", "-metadata:s:s:0", "language=eng", "-disposition:s:0", "0"]
+    reference = prefix.with_suffix(".reference.mp4") if args.keep_reference else None
+    encode_picture(film, sections, total, scratch, output, args, timing, tracks, reference)
     verify(output, count, chapters)
     keys = sp.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
                             "-show_entries", "frame=pts_time", "-of", "json", str(output)])

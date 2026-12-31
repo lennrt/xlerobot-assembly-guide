@@ -166,7 +166,13 @@ def intro(step, film, total, poster=False):
     p.text(EDGE, 323, "TWO-WHEEL SERVO KIT", mono(33), ORANGE)
     p.text(EDGE-6, 416, "XLeRobot", display(150))
     p.text(EDGE, 573, "0.4.0", display(104), MUTED)
-    if poster:
+    if step.get("closing"):
+        face = font(46, 520)
+        y = p.paragraph(EDGE, 789, wrap(step["copy"], face, SPACE), face, TEXT, 63)
+        p.box(EDGE, y + 29, 70, 5, ORANGE)
+        p.text(EDGE, y + 95, "github.com/agent-lennrt/", mono(35), MUTED)
+        p.text(EDGE, y + 151, "xlerobot-assembly-guide", mono(35))
+    elif poster:
         p.text(EDGE, 824, "With RÅSKOG cart" if film["variant"] == "cart" else "Bench build", display(66))
         p.text(EDGE, 924, "Arms as loose parts" if film["arms"] == "loose" else "Arms preassembled",
                font(48, 520), MUTED)

@@ -174,6 +174,12 @@ def decode(path, steps, fps, base, frames, out):
     return samples
 
 
+def check_picture(v, fps, frames):
+    require((v["width"], v["height"], v["codec_name"], v["pix_fmt"], v["color_space"],
+             v["avg_frame_rate"], int(v["nb_frames"])) ==
+            (2560, 1440, "h264", "yuv420p", "bt709", f"{fps}/1", frames), "Picture format or length")
+
+
 def verify(path, steps, fps, out):
     base = steps[0]["cuts"][0]
     frames = steps[-1]["cuts"][-1] - base
@@ -183,9 +189,7 @@ def verify(path, steps, fps, out):
                                        "-show_format", "-of", "json", str(path)]))
     streams = {s["codec_type"]: s for s in info["streams"]}
     v, a, sub = (streams[t] for t in ("video", "audio", "subtitle"))
-    require((v["width"], v["height"], v["codec_name"], v["pix_fmt"], v["color_space"],
-             v["avg_frame_rate"], int(v["nb_frames"])) ==
-            (2560, 1440, "h264", "yuv420p", "bt709", f"{fps}/1", frames), "Picture format or length")
+    check_picture(v, fps, frames)
     require((a["codec_name"], int(a["sample_rate"]), a["channels"], sub["codec_name"]) ==
             ("aac", 48000, 1, "mov_text"), "Audio or subtitle format")
     for stream in (v, a):

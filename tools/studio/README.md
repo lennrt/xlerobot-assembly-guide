@@ -19,6 +19,19 @@ gh release download model-files-v1.1 --repo thewh1teagle/kokoro-onnx \
 
 The two model files are also available on the [release page](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). `narrate.py` checks their SHA-256 hashes before inference. The model, the voice library, the working audio and the frame cache stay under the ignored `build/` directory. All speech synthesis and rendering run locally.
 
+## Render the silent opening
+
+The README film uses the first three cart scenes, then turns around the assembled robot. The panels carry the instructions. You can skip the model download, speech and audio steps for this cut.
+
+```sh
+node tools/studio/script.mjs
+python tools/studio/opening.py --plan
+python tools/studio/opening.py --out build/review/hello.mp4
+python tools/studio/opening.py --check --out docs/video/hello.mp4
+```
+
+The renderer verifies a single silent 1440p video track, checks each cut and decodes every frame before replacing the destination. Review the draft, copy it to `docs/video/hello.mp4`, then run the last command on the published copy. The final view should hold on the complete cart.
+
 ## Make an edit
 
 1. Edit the guide in [tutorial/steps.js](../../tutorial/steps.js). Change the shot list and spoken cue indices in [story.py](story.py) when the action or phrasing changes. Mirrored steps share cut points.

@@ -602,7 +602,7 @@ def edit(film, voice):
 
 
 def script():
-    return json.loads((ROOT / "script.json").read_text())
+    return json.loads((ROOT / "script.json").read_text(encoding="utf-8"))
 
 
 def films():

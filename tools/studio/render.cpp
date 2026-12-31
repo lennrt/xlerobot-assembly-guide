@@ -4,6 +4,10 @@
 #include <chrono>
 #include <cstring>
 #include <omp.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 struct Frame {
     const Scene &s;
@@ -175,6 +179,11 @@ struct Frame {
 };
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    // Neither geometry packets nor RGB pixels can tolerate CR/LF conversion.
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     bool ppm=argc>1 && !strcmp(argv[1],"--ppm");
     if (!getenv("OMP_NUM_THREADS")) omp_set_num_threads(min(4,omp_get_max_threads()));
     RTCDevice dev = rtcNewDevice(nullptr);

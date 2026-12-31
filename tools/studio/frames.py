@@ -43,10 +43,10 @@ def path_for(req):
 def stream(requests):
     """Yield native RGB frames and fail on any short writes in the pipeline."""
     ROOT.mkdir(exist_ok=True, parents=True)
-    with tempfile.NamedTemporaryFile(dir=ROOT, mode="w", suffix=".json") as jobs:
-        json.dump(requests, jobs)
-        jobs.flush()
-        node = sp.Popen(["node", "tools/studio/scene.mjs", jobs.name], stdout=sp.PIPE)
+    with tempfile.TemporaryDirectory(dir=ROOT) as scratch:
+        jobs = Path(scratch) / "scenes.json"
+        jobs.write_text(json.dumps(requests), encoding="utf-8")
+        node = sp.Popen(["node", "tools/studio/scene.mjs", str(jobs)], stdout=sp.PIPE)
         engine = sp.Popen([str(ROOT / "render")], stdin=node.stdout, stdout=sp.PIPE)
         node.stdout.close()
         try:

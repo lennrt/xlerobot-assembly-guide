@@ -3,7 +3,7 @@
 <a href="https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/video/hello.jpg">
-    <img src="docs/video/hello.webp" alt="XLeRobot waves to the camera, taps its gripper twice and lowers its arm as the camera pulls back. Play the narrated opening." width="100%">
+    <img src="docs/video/hello.webp" alt="Play the silent opening. XLeRobot waves, taps its gripper twice and lowers its arm." width="100%">
   </picture>
 </a>
 
@@ -24,14 +24,14 @@ If the instructions conflict, follow the official material for your revision and
 
 ## Watch the build
 
-| The wave and exploded view · 46 s | The first joint · 1 min 3 s |
+| From the first wave to the finished cart · 41 s | The first joint · 1 min 3 s |
 | --- | --- |
 | [![The robot separated into its main assemblies](docs/video/exploded.jpg)](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4) | [![Four M3 screws entering the drive side of the left shoulder](docs/video/shoulder.jpg)](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4) |
-| [Watch the opening](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4) · [Subtitles](docs/video/hello.srt) | [Watch the joint](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4) · [Subtitles](docs/video/first-joint.srt) |
+| [Watch the silent opening](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/hello.mp4) | [Watch the joint](https://raw.githubusercontent.com/agent-lennrt/xlerobot-assembly-guide/main/docs/video/first-joint.mp4) · [Subtitles](docs/video/first-joint.srt) |
 
-The robot waves, taps its gripper twice, then comes apart and reassembles. The joint clip follows the first motor lead, drive horn, idler and shoulder screws from both sides.
+After the wave, the assemblies separate and come back together. The camera turns around the finished robot. The joint clip follows the first motor lead, drive horn, idler and shoulder screws from both sides.
 
-Both excerpts are 1440p with English narration and selectable captions. Your browser may download the MP4 when you select a film.
+Both films are 1440p. The opening uses on-screen instructions. The joint clip includes English narration and selectable captions. Your browser may download the MP4 when you select a film.
 
 The revised 1440p release currently includes the two excerpts above. [Render the full films locally](tools/studio/README.md). The earlier 720p cart videos for [loose arms](docs/video/xlerobot-assembly-with-cart.mp4) and [assembled arms](docs/video/xlerobot-assembly-with-cart-assembled-arms.mp4) follow the previous step order. Use the illustrated instructions below for the revised build.
 
