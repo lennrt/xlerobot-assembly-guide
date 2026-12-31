@@ -6,6 +6,13 @@ import { shotsFor } from '../../tutorial/media.js';
 
 export const buildKey = ({ variant, arms }) => variant + (arms === 'assembled' ? '-assembled' : '');
 
+// A single overview shot offers nothing beyond the step's normal camera.
+export function visibleShots(key, id) {
+  const list = shotsFor(key, id);
+  const first = list[0];
+  return list.length > 1 || first?.fixing != null || first?.detail || first?.view ? list : [];
+}
+
 // Axial presets. Keep a tiny offset at the poles to define screen up.
 const axes = {
   front: [0, 0, 1], rear: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
