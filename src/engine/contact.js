@@ -19,7 +19,9 @@ const fragmentShader = `
   uniform float radius;
 
   vec3 positionAt(vec2 p) {
-    vec4 view = lens * vec4(p * 2. - 1., texture2D(depth,p).r * 2. - 1., 1.);
+    // The depth attachment has one level. Explicit LOD avoids undefined
+    // screen derivatives when adjacent fragments exit the contact pass early.
+    vec4 view = lens * vec4(p * 2. - 1., textureLod(depth, p, 0.).r * 2. - 1., 1.);
     return view.xyz / view.w;
   }
   // Select the nearer neighbour at silhouettes. Crossing the edge for a
@@ -55,7 +57,7 @@ const fragmentShader = `
   void main() {
     vec4 c = texture2D(colour,coord);
     if (c.a < .001) { gl_FragColor = vec4(0.); return; }
-    float visibility = texture2D(depth,coord).r < 1. ? contact() : 1.;
+    float visibility = textureLod(depth, coord, 0.).r < 1. ? contact() : 1.;
     gl_FragColor = vec4(c.rgb * visibility / c.a, c.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
