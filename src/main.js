@@ -8,10 +8,10 @@ import { buildRobot } from './engine/robot.js';
 import { Rig } from './engine/rig.js';
 import { compileTimeline } from './engine/timeline.js';
 import { arrange, layoutFasteners } from './engine/director.js';
-import { benchCamera, benchState, buildKey, followsGreeting, inspect, releaseBench } from './engine/workbench.js';
+import { benchCamera, benchState, buildKey, followsGreeting, inspect, releaseBench, visibleShots } from './engine/workbench.js';
 import { guides } from './guides.js';
 import { initPlayer } from './player.js';
-import { shotsFor } from '../tutorial/media.js';
+import { connectMcp, takeMcpToken } from './mcp.js';
 import { Viewer, VIEWS, VIEW_BUTTONS } from './engine/viewer.js';
 import { Cables } from './engine/cables.js';
 import { buildModel, screwGeometry, cartLayout } from './models/index.js';
@@ -33,9 +33,20 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const CART_COLOURS = { sage: ['Grey-green', 0x8fa39a], white: ['White', 0xe7e5df], yellow: ['Yellow', 0xe2b227], black: ['Black', 0x2a2c30] };
 
 const resolveStep = (id) => Object.hasOwn(STEP_ALIASES, id) ? STEP_ALIASES[id] : id;
+const mcpToken = !portable && !PRESENT && !TWEAK && takeMcpToken();
+let sendToMcp;
+// A linked tab has its own progress. Never mix a server's checklist with
+// work saved in a standalone guide, even if the loopback port is reused.
+const session = mcpToken && new Map();
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('xle.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('xle.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  get(k, d) {
+    if (session) return session.get(k) ?? d;
+    try { const v = localStorage.getItem('xle.' + k); return v === null ? d : JSON.parse(v); } catch { return d; }
+  },
+  set(k, v) {
+    if (session) { session.set(k, v); return; }
+    try { localStorage.setItem('xle.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+  },
 };
 
 const app = {
@@ -109,7 +120,8 @@ async function boot() {
   app.viewer.afterRender = updateLabels;
   app.viewer.onResize = () => { app.poseCache.clear(); presentShift(); if ((app.follow || app.detail) && !app.viewer.userMoved) frameStep(false); };
   app.viewer.onUserCamera = () => { $('hint').classList.add('gone'); if (app.viewOverride) { app.viewOverride = null; syncViewButtons(); } };
-  if (!PRESENT && params.get('film') === '1') $('btn-film').click();
+  if (mcpToken) sendToMcp = connectMcp(mcpToken, applyMcpState);
+  else if (!PRESENT && params.get('film') === '1') $('btn-film').click();
   else if (!reducedMotion && !startId && !params.has('static')) play();
   setTimeout(() => $('hint').classList.add('gone'), 9000);
 }
@@ -189,6 +201,26 @@ function buildVariant(variant, arms = app.arms) {
 // --------------------------------------------------------------------------------- playback
 function currentStep() { return app.tl.steps[app.index]; }
 
+function sharePosition(checked) {
+  sendToMcp?.({ build: buildKey(app), step: currentStep().id, view: app.detail ? app.detail.number + 1 : null }, checked);
+}
+
+function applyMcpState({ build, step, view, completed }) {
+  const changed = build !== buildKey(app);
+  if (changed) {
+    const [variant, arms = 'loose'] = build.split('-');
+    buildVariant(variant, arms);
+  }
+  app.completed = new Set(completed);
+  store.set('done.' + build, completed);
+  const index = app.tl.steps.findIndex((s) => s.id === step);
+  if (index < 0) throw new Error('Unknown MCP step');
+  if (changed || index !== app.index) goTo(index, { u: 1 });
+  else highlightToc();
+  const detail = view === null ? null : view - 1;
+  if (detail !== (app.detail?.number ?? null)) showDetail(detail, false);
+}
+
 // Navigation changes the build clock. Looking at an individual fastener
 // only changes the inspection clock, so returning to the step is lossless.
 function goTo(index, { u = 0, fly = false, autoplay = false, auto = false } = {}) {
@@ -210,6 +242,7 @@ function goTo(index, { u = 0, fly = false, autoplay = false, auto = false } = {}
   if (app.follow || !app.viewer.frames) frameStep(fly);
   if (autoplay) play(); else updateTransport();
   updateHash();
+  sharePosition();
 }
 
 function showDetail(number, autoplay = !reducedMotion) {
@@ -228,6 +261,7 @@ function showDetail(number, autoplay = !reducedMotion) {
   frameStep(false);
   updateTransport();
   if (closing && $('detail-back').matches(':focus')) $('btn-reframe').focus();
+  sharePosition();
 }
 
 function play() {
@@ -469,9 +503,9 @@ function needsRows(needs) {
 
 function renderViews(step) {
   const host = $('p-views');
-  const list = shotsFor(buildKey(app), step.id);
+  const list = visibleShots(buildKey(app), step.id);
   host.replaceChildren();
-  if (list.length <= 1 && list[0]?.fixing == null && !list[0]?.detail && !list[0]?.view) return;
+  if (!list.length) return;
   const h = document.createElement('h2');
   h.textContent = 'Inspect in 3D';
   host.append(h);
@@ -1068,6 +1102,7 @@ function wireUi() {
     if (e.target.checked) app.completed.add(id); else app.completed.delete(id);
     store.set('done.' + buildKey(app), [...app.completed]);
     highlightToc();
+    sharePosition({ [id]: e.target.checked });
   });
   $('toc-unfinished').addEventListener('click', () => {
     const step = pendingStep();
@@ -1249,7 +1284,12 @@ function armsFor(stepId) {
 function updateHash() {
   const st = currentStep();
   const h = `#${app.variant}-${st.id.replace(/[^A-Za-z0-9]+/g, '-')}`;
-  if (location.hash !== h) { try { history.replaceState(null, '', h); } catch { /* sandboxed frame */ } }
+  // Starting parameters from an MCP invite must not override a step link
+  // copied later in the same session. The link itself opens standalone.
+  const url = mcpToken ? '?arms=' + app.arms + h : h;
+  if ((mcpToken ? location.search + location.hash : location.hash) !== url) {
+    try { history.replaceState(null, '', url); } catch { /* sandboxed frame */ }
+  }
   // remember how far the build has got (the overview is not part of the build)
   if (!st.overview && !PRESENT) store.set('pos', { variant: app.variant, step: st.id, arms: app.arms });
 }

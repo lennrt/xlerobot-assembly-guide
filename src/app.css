@@ -214,6 +214,12 @@ main { display: grid; grid-template-areas: "instructions model"; grid-template-c
   scrollbar-width: thin; scrollbar-color: #4f6174 transparent;
 }
 #panel:focus-visible { outline-offset: -3px; }
+#mcp-status { display: flex; align-items: center; gap: 8px; padding: 2px var(--margin); border-bottom: 1px solid var(--hairline); background: var(--surface); font-size: 13px; }
+#mcp-status::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
+#mcp-status[data-state="connected"]::before { background: #66dfb1; }
+#mcp-status[data-state="offline"]::before { background: var(--orange); }
+#mcp-disconnect { margin-left: auto; padding: 10px 0; color: var(--info); font-weight: 560; }
+#mcp-disconnect:hover { text-decoration: underline; }
 .panel-inner { display: flex; flex-direction: column; gap: clamp(14px, 1.9vh, 24px); padding: var(--margin) var(--margin) 36px; overflow-wrap: anywhere; }
 .kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 14px; font-weight: 520; }
 .kicker b { color: var(--orange); font: 400 14px/1 var(--font-mono); border-right: 1px solid #5a6878; padding-right: 11px; margin-right: 5px; }

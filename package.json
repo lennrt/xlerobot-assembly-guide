@@ -6,6 +6,9 @@
   "license": "Apache-2.0",
   "scripts": {
     "start": "tools/serve.sh",
+    "mcp": "node tools/mcp/server.mjs",
+    "test:mcp": "node --test tools/mcp/*.test.mjs",
+    "test:mcp:browser": "node tools/mcp/test-app.mjs && node tools/mcp/test-viewer.mjs",
     "check": "node tools/check.mjs && node tools/export_steps.mjs --check",
     "check:views": "node tools/verify_views.mjs",
     "test": "npm run check && node tools/test_page.cjs",
@@ -17,5 +20,11 @@
     "pictures": "python3 tools/studio/stills.py",
     "pictures:browser": "node tools/render_steps.cjs",
     "record": "node tools/record_video.cjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "esbuild": "0.28.2",
+    "zod": "4.6.7"
   }
 }
